@@ -67,6 +67,7 @@
     "perMachine": false,
     "allowElevation": false,
     "deleteAppDataOnUninstall": false,
+    "include": "windows/installer.nsh",
     "artifactName": "Sauri-${version}-win-x64.${ext}"
   }
 }
