@@ -1,0 +1,89 @@
+# The speaker engine for Windows and Linux (Senko's pipeline on ONNX Runtime, CPU only, no torch).
+# Exports the two ONNX models from Senko's pinned weights (torch only in this throwaway step), checks them against
+# the hashes pinned in onnx_diarizer/models.json, runs the engine tests on the synthetic two-voice dialogue and times
+# one hour of synthetic audio (Requirement 6.4: at most 6 minutes on a 4-core runner).
+
+name: Speaker engine (ONNX)
+
+on:
+  pull_request:
+    paths:
+      - backend/diar-engine/**
+      - backend/tests/diar_engine/**
+      - .github/workflows/diar-onnx.yml
+  push:
+    branches:
+      - main
+    paths:
+      - backend/diar-engine/**
+      - backend/tests/diar_engine/**
+      - .github/workflows/diar-onnx.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  onnx-engine:
+    name: ONNX speaker engine on Linux
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.11"
+      - name: Install ffmpeg
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+      - name: Check out Senko at the pinned commit
+        run: |
+          commit="$(grep -Eo 'senko\.git@[0-9a-f]{40}' backend/diar-engine/requirements-native.txt | cut -d@ -f2)"
+          git init -q "$RUNNER_TEMP/senko"
+          git -C "$RUNNER_TEMP/senko" fetch -q --depth 1 https://github.com/narcotic-sh/senko.git "$commit"
+          git -C "$RUNNER_TEMP/senko" checkout -q FETCH_HEAD
+      - name: Export the ONNX models (build-time torch, CPU wheels)
+        run: |
+          python -m venv "$RUNNER_TEMP/export"
+          "$RUNNER_TEMP/export/bin/pip" install -q --extra-index-url https://download.pytorch.org/whl/cpu \
+            torch==2.8.0 torchaudio==2.8.0 pyannote.audio==3.4.0 onnx onnxruntime
+          "$RUNNER_TEMP/export/bin/python" backend/diar-engine/tools/export_onnx.py \
+            --senko-src "$RUNNER_TEMP/senko" --out "$RUNNER_TEMP/onnx" | tee "$RUNNER_TEMP/export.json"
+      - name: Check the exported models against the pinned hashes
+        run: |
+          python - "$RUNNER_TEMP/export.json" backend/diar-engine/onnx_diarizer/models.json <<'PY'
+          import json, sys
+          exported = json.load(open(sys.argv[1]))
+          pinned = json.load(open(sys.argv[2]))
+          bad = [name for name in ("segmentation", "embedding") if exported[name]["sha256"] != pinned[name]["sha256"]]
+          if bad:
+              sys.exit(f"exported models differ from the pinned hashes: {bad}")
+          PY
+      - name: Install the engine without torch
+        run: |
+          python -m venv "$RUNNER_TEMP/engine"
+          "$RUNNER_TEMP/engine/bin/pip" install -q -e "./backend[dev]" \
+            -r backend/diar-engine/requirements-native-onnx.txt
+          if "$RUNNER_TEMP/engine/bin/python" -c "import torch" 2>/dev/null; then
+            echo "torch must not be installed with the ONNX engine" >&2
+            exit 1
+          fi
+      - name: Engine tests (synthetic two-voice dialogue)
+        working-directory: backend
+        env:
+          SAURI_DIAR_ONNX_MODELS: ${{ runner.temp }}/onnx
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/engine/bin/python" -m pytest -q -rs tests/diar_engine/test_onnx_diarizer.py | tee "$RUNNER_TEMP/pytest.txt"
+          if grep -q skipped "$RUNNER_TEMP/pytest.txt"; then echo "no test may be skipped here" >&2; exit 1; fi
+      - name: One hour of synthetic audio in at most 6 minutes
+        env:
+          SAURI_DIAR_ONNX_MODELS: ${{ runner.temp }}/onnx
+        run: |
+          ffmpeg -v error -i backend/tests/diar_engine/fixtures/two-voices-es.opus -ac 1 -ar 16000 \
+            -c:a pcm_s16le "$RUNNER_TEMP/dialogue.wav"
+          "$RUNNER_TEMP/engine/bin/python" backend/diar-engine/tools/benchmark.py "$RUNNER_TEMP/dialogue.wav" \
+            --minutes 60 --limit-seconds 360
