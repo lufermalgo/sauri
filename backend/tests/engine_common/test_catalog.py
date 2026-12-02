@@ -156,3 +156,16 @@ def test_an_unreadable_file_is_a_catalog_error(tmp_path: Path) -> None:
         load_catalog(tmp_path / "bad.json")
     with pytest.raises(CatalogError):
         load_catalog(tmp_path / "missing.json")
+
+
+def test_bundle_paths_are_read_as_posix_on_windows_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows' os.path.normpath turns "/" into "\\": a bundle path must not be judged by it."""
+    import ntpath
+    import os
+
+    from sauri_engine_common import model_bundle
+
+    monkeypatch.setattr(os, "path", ntpath)
+    assert model_bundle.safe_relative("Encoder.mlmodelc/weights/weight.bin")
+    assert not model_bundle.safe_relative("a/../b")
+    assert not model_bundle.safe_relative("a\\b")
