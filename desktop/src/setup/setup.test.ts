@@ -24,7 +24,7 @@ const FOLDERS = { recordings: "/Users/demo/Sauri/Recordings", database: "/Users/
 function stubApi(overrides: Partial<SetupState> = {}, hardware: HardwareReport = HARDWARE, issue?: FolderInfo["issue"]) {
   let onView: ((view: View) => void) | undefined;
   const api = {
-    state: vi.fn(async (): Promise<SetupState> => ({ mode: "setup", step: "identity", locale: "es", name: "", folders: FOLDERS, ...overrides })),
+    state: vi.fn(async (): Promise<SetupState> => ({ mode: "setup", step: "identity", locale: "es", os: "mac", name: "", folders: FOLDERS, ...overrides })),
     hardware: vi.fn(async () => hardware),
     setLocale: vi.fn(async () => undefined),
     saveName: vi.fn(async () => ({ ok: true })),
@@ -124,6 +124,40 @@ describe("setup window", () => {
     expect(buttons.map((button) => [button.textContent, button.className])).toEqual([["Salir", "primary"]]);
     buttons[0].click();
     expect(api.quit).toHaveBeenCalled();
+  });
+
+  it("keeps the Mac wording of the hardware check and the name step on a Mac", async () => {
+    await open();
+    const rows = [...document.querySelectorAll("ul.group > li.row")].map((row) => row.textContent);
+    expect(rows[0]).toContain("Apple silicon (chip M)");
+    expect(rows[1]).toContain("macOS");
+    byId("hardware-continue").click();
+    await settle();
+    expect(document.querySelector("p.intro")?.textContent).toBe(
+      "Tu nombre aparece en tus reuniones. No necesitas correo ni contraseña: Sauri funciona solo en tu Mac.",
+    );
+  });
+
+  it("names the computer and Windows instead of the Mac on Windows", async () => {
+    await open({ os: "windows" }, { ...HARDWARE, arch: "x64", macosVersion: "10.0.22631" });
+    expect(heading()).toBe("Comprobemos tu equipo");
+    const rows = [...document.querySelectorAll("ul.group > li.row")].map((row) => row.textContent);
+    expect(rows[0]).toContain("x64 (64 bits)");
+    expect(rows[1]).toContain("Windows");
+    expect(document.body.textContent).not.toMatch(/\bMac\b|macOS|Apple/);
+    byId("hardware-continue").click();
+    await settle();
+    expect(document.querySelector("p.intro")?.textContent).toBe(
+      "Tu nombre aparece en tus reuniones. No necesitas correo ni contraseña: Sauri funciona solo en tu equipo.",
+    );
+  });
+
+  it("says the computer cannot run Sauri, without naming a Mac, on Linux", async () => {
+    await open({ os: "linux", locale: "en" }, { ...HARDWARE, arch: "arm64", problems: [{ code: "arch", arch: "arm64" }] });
+    expect(heading()).toBe("Let's check your computer");
+    expect(document.body.textContent).toContain("Sauri cannot run on this computer.");
+    expect(document.body.textContent).toContain("Sauri needs 64-bit Linux on an x64 processor.");
+    expect(document.body.textContent).not.toMatch(/\bMac\b|macOS|Apple/);
   });
 
   it("marks the name field invalid with its error, and moves back with the slide reversed", async () => {

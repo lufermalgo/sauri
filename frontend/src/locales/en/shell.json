@@ -40,7 +40,9 @@
     "starting": "Getting the engines ready…",
     "startingHint": "New meetings start processing as soon as they finish starting.",
     "problem": "Part of Sauri didn't start",
-    "problemHint": "Meetings wait until it recovers; Sauri keeps trying. The details are in “Open logs”, in the Sauri icon on the menu bar."
+    "problemHint": "Meetings wait until it recovers; Sauri keeps trying. The details are in “Open logs”, in the Sauri icon on the menu bar.",
+    "problemHint_windows": "Meetings wait until it recovers; Sauri keeps trying. The details are in “Open logs”, in the Sauri icon in the system tray.",
+    "problemHint_linux": "Meetings wait until it recovers; Sauri keeps trying. The details are in “Open logs”, in the Sauri icon in the system tray."
   },
   "sources": {
     "label": "Library sources",

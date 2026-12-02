@@ -2,6 +2,7 @@ import i18n, { type TFunction } from "i18next";
 import { initReactI18next, useTranslation } from "react-i18next";
 import { es, type Resources } from "../locales/es";
 import { desktopBridge } from "../desktop-bridge";
+import { currentOs, type OsFamily } from "../os";
 import { DEFAULT_LANGUAGE, detectInitialLanguage, storeLanguage, type Language } from "./languages";
 
 export * from "./languages";
@@ -26,7 +27,29 @@ export function withManyForms(tree: Tree, language: string): Tree {
   return out;
 }
 
-const spanish = Object.fromEntries(Object.entries(es).map(([namespace, tree]) => [namespace, withManyForms(tree, "es")]));
+/**
+ * `key_windows` and `key_linux` replace `key` on that system; the plain key is the Mac text, so on a Mac the tree is
+ * returned unchanged.
+ */
+export function withOsForms(tree: Tree, os: OsFamily): Tree {
+  const out: Tree = {};
+  for (const [key, value] of Object.entries(tree)) {
+    const variant = os === "mac" ? undefined : tree[`${key}_${os}`];
+    out[key] = typeof value !== "string" ? withOsForms(value, os) : typeof variant === "string" ? variant : value;
+  }
+  return out;
+}
+
+let textOs: OsFamily = currentOs();
+const sources: Partial<Record<Language, Record<string, Tree>>> = { es };
+
+function prepare(namespaces: Record<string, Tree>, language: Language): Record<string, Tree> {
+  return Object.fromEntries(
+    Object.entries(namespaces).map(([namespace, tree]) => [namespace, withManyForms(withOsForms(tree, textOs), language)]),
+  );
+}
+
+const spanish = prepare(es, "es");
 
 /**
  * Spanish is bundled (default and fallback) and registered synchronously on import, so tests and
@@ -74,10 +97,25 @@ const loaded = new Set<Language>([DEFAULT_LANGUAGE]);
 export async function loadLanguage(language: Language): Promise<void> {
   if (loaded.has(language)) return;
   const { en } = await import("../locales/en");
-  for (const [namespace, resources] of Object.entries(en)) {
-    i18n.addResourceBundle("en", namespace, withManyForms(resources, "en"), true, true);
+  sources.en = en;
+  for (const [namespace, resources] of Object.entries(prepare(en, "en"))) {
+    i18n.addResourceBundle("en", namespace, resources, true, true);
   }
   loaded.add(language);
+}
+
+/** The system the texts name; set at start-up from the desktop app or the browser. Tests switch it before rendering. */
+export function setTextOs(os: OsFamily): void {
+  textOs = os;
+  for (const [language, namespaces] of Object.entries(sources) as [Language, Record<string, Tree>][]) {
+    for (const [namespace, resources] of Object.entries(prepare(namespaces, language))) {
+      i18n.addResourceBundle(language, namespace, resources, true, true);
+    }
+  }
+}
+
+export function currentTextOs(): OsFamily {
+  return textOs;
 }
 
 /** Keeps `<html lang>` and the tab title in step with the active language. */

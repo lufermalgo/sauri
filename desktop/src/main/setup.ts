@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { type BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain } from "electron";
-import { type Locale, type MessageKey, t } from "../i18n.ts";
+import { currentTextOs, type Locale, type MessageKey, t } from "../i18n.ts";
 import { CHANNELS, type FinishResult, type SetupState, validateName, type View } from "../shared/setup-api.ts";
 import { type AppConfig, setupFolders } from "./config.ts";
 import { inspectFolders, prepareFolders } from "./folders.ts";
@@ -98,6 +98,7 @@ export class SetupController {
         mode: this.mode,
         step: config.setupStep === "folders" ? "folders" : "identity",
         locale: config.locale,
+        os: currentTextOs(),
         name: config.localUserName ?? "",
         folders: setupFolders(config, deps.paths),
         view: this.lastView,
