@@ -358,6 +358,8 @@ export const win: Platform = {
       PYTHONSAFEPATH: "1",
       PYTHONUNBUFFERED: "1",
       PYTHONPYCACHEPREFIX: w.join(cacheDir, "pycache"),
+      // numba (the speaker engine's clustering) keeps its compiled code here, not inside the checked component.
+      NUMBA_CACHE_DIR: w.join(cacheDir, "numba"),
       // Windows defaults to cp1252; the services read and write UTF-8.
       PYTHONUTF8: "1",
       // The services stop when Electron closes their stdin (design D2).

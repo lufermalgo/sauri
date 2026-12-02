@@ -149,6 +149,7 @@ describe("win service environment (Requirement 8.5, P6)", () => {
       PYTHONSAFEPATH: "1",
       PYTHONUNBUFFERED: "1",
       PYTHONPYCACHEPREFIX: `${LOCAL}\\Sauri\\cache\\pycache`,
+      NUMBA_CACHE_DIR: `${LOCAL}\\Sauri\\cache\\numba`,
       PYTHONUTF8: "1",
       SAURI_STOP_ON_STDIN_EOF: "1",
     });
@@ -162,6 +163,7 @@ describe("win service environment (Requirement 8.5, P6)", () => {
     "PYTHONSAFEPATH",
     "PYTHONUNBUFFERED",
     "PYTHONPYCACHEPREFIX",
+    "NUMBA_CACHE_DIR",
     "PYTHONUTF8",
     "SAURI_STOP_ON_STDIN_EOF",
   ]);
@@ -276,12 +278,12 @@ describe("win executables, processes and database", () => {
     expect(win.deletesAfterExit).toBe(true);
   });
 
-  // PowerShell reads the version resource, so this one runs on the Windows CI machine.
+  // PowerShell reads the version resource (and starts slowly), so this one runs on the Windows CI machine.
   it.runIf(process.platform === "win32")("reads an installer's version from its version resource", async () => {
     // node.exe carries the same ProductVersion field as the NSIS installer.
     expect(await win.update.stagedVersion(process.execPath)).toBe(process.versions.node);
     expect(await win.update.stagedVersion(path.join(os.tmpdir(), "no-such-installer.exe"))).toBeNull();
-  });
+  }, 60_000);
 });
 
 describe("services on Windows", () => {
