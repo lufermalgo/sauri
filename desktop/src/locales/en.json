@@ -61,6 +61,7 @@
   "hardware.memory": "Memory",
   "hardware.memory.lighter": "With {gib} GB of memory Sauri will use lighter models. The recommended ones need {needed} GB ({missing} GB short).",
   "hardware.memory.none": "With {gib} GB of memory no {process} model fits. At least {needed} GB are needed.",
+  "hardware.os.untested": "Sauri is tested on Ubuntu 22.04 and 24.04. It may work on {name}, but we haven't tested it there yet.",
   "hardware.disk": "Free space",
   "hardware.disk.low": "The recommended models take about {needed}. This disk is {missing} short.",
   "hardware.blocked": "Sauri cannot run on this Mac.",
