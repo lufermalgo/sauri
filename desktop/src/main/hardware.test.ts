@@ -117,6 +117,24 @@ describe("hardware check on Windows and Linux", () => {
     expect(mint.warnings).toEqual([{ code: "os_untested", name: "Linux Mint 22" }]);
   });
 
+  it.each([
+    ["Windows", 7.7, ["memory_lighter"]],
+    ["Windows", 15.3, []],
+    ["Windows", 15.6, []],
+    ["Windows", 31.6, []],
+    ["Linux", 7.7, ["memory_lighter"]],
+    ["Linux", 15.3, []],
+    ["Linux", 31.6, []],
+    ["Windows", 15.2, ["memory_lighter"]],
+  ] as const)("plans a %s PC that reports %s GiB as the size it was sold with", (system, gib, codes) => {
+    const machine = system === "Windows" ? windows({ memoryBytes: gib * GIB }) : linux({ memoryBytes: gib * GIB });
+    expect(checkHardware(machine).warnings.map((warning) => warning.code)).toEqual(codes);
+  });
+
+  it("keeps no margin on a Mac", () => {
+    expect(checkHardware(input({ memoryBytes: 15.9 * GIB })).warnings).toContainEqual({ code: "memory_lighter", gib: 15.9, needed: 16, missing: 1 });
+  });
+
   it("never blocks when the manifest names no minimum", () => {
     expect(checkHardware(windows({ minimumOs: "", osVersion: "6.1.7601" })).problems).toEqual([]);
   });
