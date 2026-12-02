@@ -1,0 +1,104 @@
+/*
+ * Glass material for the extension's functional layer (DESIGN.md). The only stylesheet besides
+ * tokens.css that may use backdrop-filter and gradients: components opt in with these classes.
+ *
+ * The material is painted by ::before, never on the element itself: a backdrop-filter on an
+ * element makes it the backdrop root of its descendants, so a menu inside a glass header would
+ * blur nothing. For the same reason the stacking context comes from `z-index`, not `isolation`
+ * (an isolated group is a backdrop root in Chrome too). The element sets its own `position`.
+ * The overlay loads this file as text into its shadow root, next to tokens.css.
+ */
+.ds-glass {
+  --glass-fill: var(--ds-glass-regular);
+  --glass-solid: var(--ds-surface-raised);
+  --glass-filter: blur(var(--ds-glass-blur)) saturate(170%);
+  --glass-shadow: inset 0 1px 0 var(--ds-glass-edge-light), 0 0 0 0.5px var(--ds-glass-edge-dark);
+  z-index: 0;
+  background: transparent;
+}
+.ds-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-shadow);
+}
+/* Menus, popovers and dialogs. */
+.ds-glass--thick { --glass-fill: var(--ds-glass-thick); }
+/* Floating pieces lift off the page. */
+.ds-glass--float {
+  --glass-shadow: inset 0 1px 0 var(--ds-glass-edge-light), 0 0 0 0.5px var(--ds-glass-edge-dark), var(--ds-shadow-float);
+}
+/* Over somebody else's page or video (the Meet overlay): clear glass on a 55% indigo tint, always dark. */
+.ds-glass--clear {
+  --glass-fill: linear-gradient(var(--ds-glass-clear), var(--ds-glass-clear)), color-mix(in srgb, var(--ds-nav-bg) 55%, transparent);
+  --glass-solid: var(--ds-nav-bg);
+  color-scheme: dark;
+}
+
+/* Scroll edge: content fades and softens under a sticky glass bar instead of meeting a hard line. */
+.ds-scroll-edge::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 16px;
+  pointer-events: none;
+  background: linear-gradient(var(--ds-glass-regular), transparent);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  -webkit-mask-image: linear-gradient(black, transparent);
+  mask-image: linear-gradient(black, transparent);
+  opacity: 0;
+}
+@supports (animation-timeline: scroll()) {
+  .ds-scroll-edge::after {
+    animation: ds-edge-in linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 24px;
+  }
+}
+@keyframes ds-edge-in { to { opacity: 1; } }
+
+/* Glass materializes: the blur and the fill arrive together, the surface grows from its trigger.
+   Never animate opacity on the glass element itself, and never keep a finished animation filling:
+   Chrome turns such an element into a backdrop root and its ::before would blur nothing. */
+.ds-glass-enter { animation: ds-pop var(--ds-duration-spring) var(--ds-ease-spring) backwards; }
+.ds-glass-enter::before { animation: ds-materialize var(--ds-duration-spring) var(--ds-ease-spring) backwards; }
+.ds-glass-enter > * { animation: ds-fade calc(var(--ds-duration-spring) * 0.6) ease-out backwards; }
+@keyframes ds-pop { from { transform: scale(0.96); } }
+@keyframes ds-materialize { from { opacity: 0; -webkit-backdrop-filter: blur(0) saturate(100%); backdrop-filter: blur(0) saturate(100%); } }
+@keyframes ds-fade { from { opacity: 0; } }
+
+/* Reduced motion: a short cross-fade, no scale. */
+@media (prefers-reduced-motion: reduce) {
+  .ds-glass-enter { animation: none; }
+  .ds-glass-enter::before, .ds-glass-enter > * { animation: ds-fade 150ms ease-out backwards; }
+}
+
+/* Fallbacks: no blur support, reduced transparency, more contrast and forced colors get solid surfaces. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ds-glass::before { background: var(--glass-solid); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ds-glass::before { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .ds-scroll-edge::after { display: none; }
+}
+@media (prefers-contrast: more) {
+  .ds-glass::before {
+    background: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: inset 0 0 0 1px var(--ds-border-strong), var(--ds-shadow-float);
+  }
+  .ds-scroll-edge::after { display: none; }
+}
+@media (forced-colors: active) {
+  .ds-glass::before { background: Canvas; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .ds-glass { outline: 1px solid CanvasText; outline-offset: -1px; }
+  .ds-scroll-edge::after { display: none; }
+}

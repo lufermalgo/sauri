@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { NotesList } from "./NotesList";
+import { NotesList, rowStatus } from "./NotesList";
 import { panelCopy as copy } from "../../i18n/spanish";
 import type { NoteDTO } from "../../core/types";
 const notes: NoteDTO[] = [
   { meetingId: "r1", title: "Test A", processState: "completed", createdAt: "2024-05-01T10:00:00Z" },
   { meetingId: "r2", title: null, processState: "transcribing", createdAt: "2024-05-02T10:00:00Z" },
   { meetingId: "r3", title: "Test B", processState: "failed", createdAt: null },
+  { meetingId: "r4", title: "Test C", processState: "recording", createdAt: "2024-05-03T10:00:00Z" },
 ];
 
 beforeEach(() => {
@@ -22,12 +23,28 @@ describe("NotesList approved library", () => {
   });
   it("renders sorted recordings, localized fallback and truthful states without invented progress", async () => {
     render(<NotesList state="withData" notes={notes} onRetry={vi.fn()} onOpenNote={vi.fn()} />);
-    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getAllByRole("listitem")).toHaveLength(4);
     expect(screen.getByText(copy.untitled)).toBeInTheDocument();
-    for (const label of [copy.ready, copy.transcribing, copy.failed]) expect(screen.getByText(label)).toBeInTheDocument();
+    for (const label of [copy.transcribing, copy.failed, copy.recording]) expect(screen.getByText(label)).toBeInTheDocument();
     expect(screen.queryByText(/%/)).not.toBeInTheDocument();
     expect(await screen.findByRole("link", { name: copy.portal })).toHaveAttribute("href", "http://localhost:41750/");
   });
+  it("labels a recording in progress as recording, never as transcribing", () => {
+    render(<NotesList state="withData" notes={[notes[3]]} onRetry={vi.fn()} onOpenNote={vi.fn()} />);
+    const row = screen.getByRole("listitem");
+    expect(row).toHaveTextContent(copy.recording);
+    expect(row).not.toHaveTextContent(copy.transcribing);
+  });
+  it("shows no status on a ready recording, only its title and date", () => {
+    render(<NotesList state="withData" notes={[notes[0]]} onRetry={vi.fn()} onOpenNote={vi.fn()} />);
+    const row = screen.getByRole("listitem");
+    for (const label of [copy.transcribing, copy.queued, copy.failed, copy.recording]) expect(row).not.toHaveTextContent(label);
+    expect(row.querySelector("time")).toHaveAttribute("dateTime", notes[0].createdAt);
+  });
+  it.each([["queued", "queued"], ["joining", "joining"], ["transcribing", "transcribing"], ["failed", "failed"], ["recording", "recording"]] as const)(
+    "maps the %s state to its own label", (state, key) => {
+      expect(rowStatus(state, ((k: string) => k) as never)?.label).toBe(`panel:${key}`);
+    });
   it("filters the loaded list from an inline search and restores it when closed", () => {
     render(<NotesList state="withData" notes={notes} onRetry={vi.fn()} onOpenNote={vi.fn()} />);
     const toggle = screen.getByRole("button", { name: copy.search });
@@ -45,7 +62,7 @@ describe("NotesList approved library", () => {
     expect(screen.getByRole("status")).toHaveTextContent(copy.noResults);
     fireEvent.keyDown(field, { key: "Escape" });
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
-    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getAllByRole("listitem")).toHaveLength(4);
     expect(toggle).toHaveFocus();
   });
   it("matches the fallback title and offers search only when there is a list", async () => {
@@ -84,7 +101,8 @@ describe("NotesList in English", () => {
     render(<NotesList state="withData" notes={notes} onRetry={vi.fn()} onOpenNote={vi.fn()} />);
     expect(screen.getByText("Untitled recording")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "My recordings" })).toBeInTheDocument();
-    for (const label of ["Ready", "Transcribing", "Failed"]) expect(screen.getByText(label)).toBeInTheDocument();
-    expect(screen.getByText(/^5\/1, \d{1,2}:\d{2}\s?(AM|PM)$/i)).toBeInTheDocument();
+    for (const label of ["Recording", "Transcribing", "Failed"]) expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.queryByText("Ready")).not.toBeInTheDocument();
+    expect(screen.getByText(/^May 1 · \d{1,2}:\d{2}\s?(AM|PM)$/i)).toBeInTheDocument();
   });
 });

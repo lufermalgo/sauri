@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from "vitest";
 import * as fc from "fast-check";
-import { displayTitle, formatNoteDate, projectCards, TITLE_PLACEHOLDER } from "./notes";
+import { displayTitle, formatNoteDate, formatNoteStamp, projectCards, TITLE_PLACEHOLDER } from "./notes";
 import type { NoteDTO } from "./types";
 
 describe("displayTitle", () => {
@@ -51,6 +51,20 @@ describe("formatNoteDate", () => {
       ),
       { numRuns: 100 }
     );
+  });
+});
+
+describe("formatNoteStamp", () => {
+  it("joins a short day and month with the time, in the given language", () => {
+    const iso = "2026-11-30T14:48:00Z";
+    const date = new Date(iso);
+    for (const locale of ["es", "en"]) {
+      const [day, time] = formatNoteStamp(iso, locale).split(" · ");
+      expect(day).toBe(new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" }).format(date).replace(/\.$/, ""));
+      expect(time).toBe(new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(date));
+      expect(day).toMatch(/\d/);
+      expect(day).not.toMatch(/\/|\.$/);
+    }
   });
 });
 

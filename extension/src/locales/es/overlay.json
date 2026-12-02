@@ -8,8 +8,8 @@
   "countdownHint": "Todos ven el aviso de que se está grabando.",
   "tabCountdownHint": "Se grabará el contenido de esta pestaña.",
   "cancel": "Cancelar",
-  "cancelRecording": "Cancelar grabación",
-  "confirm": "¿Cancelar la grabación?",
+  "cancelRecording": "Descartar grabación…",
+  "confirm": "¿Descartar la grabación?",
   "discardHint": "Se descartará lo grabado y no se guardará nada.",
   "keep": "Seguir grabando",
   "discard": "Sí, descartar",
@@ -18,10 +18,12 @@
   "paused": "En pausa",
   "stop": "Detener y guardar",
   "controls": "Controles de grabación",
+  "more": "Más opciones",
   "drag": "Arrastrar controles",
   "microphone": "Micrófono activo",
   "noMicrophone": "Sin micrófono",
   "defaultMicrophone": "Micrófono seleccionado",
   "microphoneHint": "El cambio de micrófono se aplica en la siguiente sesión.",
+  "microphoneMenu": "Micrófono de esta grabación",
   "controlError": "No se pudo aplicar el control. Inténtalo de nuevo."
 }

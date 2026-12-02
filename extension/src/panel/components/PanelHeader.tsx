@@ -1,20 +1,20 @@
 import React from "react";
-import type { CaptureState } from "../../core/types";
 import { useT } from "../../i18n";
 import { BrandLogo } from "../../core/design/BrandLogo";
 
 export interface PanelHeaderProps {
-  captureState?: CaptureState;
-  paused?: boolean;
+  /** Icon buttons at the trailing edge (the side panel's recording settings). */
+  actions?: React.ReactNode;
 }
 
-export function PanelHeader({ captureState = "idle", paused }: PanelHeaderProps) {
+/** Sticky glass bar: content scrolls under it and fades at its edge instead of meeting a divider. */
+export function PanelHeader({ actions }: PanelHeaderProps) {
   const { t } = useT();
-  return <header className="panel-header">
+  return <header className="panel-header ds-glass ds-scroll-edge">
     <span className="panel-brand">
-      <BrandLogo height={24} title={t("panel:brandName")} />
+      <BrandLogo height={22} title={t("panel:brandName")} />
       <span className="panel-title panel-ellipsis">{t("panel:panelTitle")}</span>
     </span>
-    {captureState === "recording" && <span className="panel-badge panel-badge-recording"><span className={paused ? "panel-dot" : "panel-dot panel-record-dot"} aria-hidden="true" />{paused ? t("panel:paused") : t("panel:recording")}</span>}
+    {actions && <span className="panel-header-actions">{actions}</span>}
   </header>;
 }

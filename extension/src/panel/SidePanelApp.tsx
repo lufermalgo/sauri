@@ -13,6 +13,7 @@ import { ExtensionNotAllowedError, isLocalAppAvailable } from "../core/local-pai
 import { portalDestination } from "./portal";
 import { useT } from "../i18n";
 import { MicrophoneWarning } from "./components/MicrophoneWarning";
+import { SettingsMenu } from "./components/SettingsMenu";
 import { DEFAULT_RECORDING_SETTINGS, parseRecordingSettings, readRecordingSettings, RECORDING_SETTINGS_KEY, writeRecordingSettings } from "./recordingSettings";
 import { RESOLUTION_DIMENSIONS } from "../core/resolution";
 import type { RecordingSettings } from "../core/types";
@@ -388,7 +389,8 @@ export function SidePanelApp() {
   const notesViewState = deriveViewState(notesRequest);
 
   return <div className="panel-app">
-    <PanelHeader captureState={captureState} paused={backgroundState.paused} />
+    <PanelHeader actions={<SettingsMenu settings={settings} onChange={changeSettings} disabled={!settingsReady || selecting}
+      recording={captureState === "recording" || captureState === "stopping"} error={settingsError} />} />
     <main className="panel-main panel-stack">
       {appAvailable === false && <p role="status">{t("panel:openLocalApp")}</p>}
       {selecting && <p role="status">{startingSource === "picker" ? t("panel:choosing") : t("panel:starting")}</p>}
@@ -402,10 +404,6 @@ export function SidePanelApp() {
         onToggleMicrophone={() => setMicrophoneEnabled(value => !value)}
         source={currentTabSelected ? "current-tab" : captureMode}
         onChangeSource={changeSource}
-        settings={settings}
-        onChangeSettings={changeSettings}
-        settingsDisabled={!settingsReady || selecting}
-        settingsError={settingsError}
         onToggleCapture={() => { if (captureState === "idle") void handleNewNote(); else void sendControl("stop-capture"); }}
         currentTabAvailable={currentTabAvailable}
         onPause={() => { void sendControl(backgroundState.paused ? "resume-capture" : "pause-capture"); }}

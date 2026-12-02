@@ -8,5 +8,4 @@ export * from "./search";
 export * from "./speakerTime";
 export * from "./view";
 export * from "./capture";
-export * from "./detailUrl";
 export * from "./design";

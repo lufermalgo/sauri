@@ -17,9 +17,12 @@ describe("PanelHeader", () => {
     expect(container.querySelector(".panel-brand svg")).toBe(logo);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
-  it.each([false, true])("shows the projected recording badge, paused=%s", paused => {
-    render(<PanelHeader captureState="recording" paused={paused} />);
-    expect(screen.getByText(paused ? copy.paused : copy.recording)).toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  it("is a sticky glass bar with a scroll edge instead of a divider", () => {
+    const { container } = render(<PanelHeader />);
+    expect(container.querySelector("header")).toHaveClass("ds-glass", "ds-scroll-edge");
+  });
+  it("puts the given actions at the trailing edge", () => {
+    render(<PanelHeader actions={<button type="button">{copy.settings}</button>} />);
+    expect(screen.getByRole("button", { name: copy.settings }).closest(".panel-header-actions")).not.toBeNull();
   });
 });
