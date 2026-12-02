@@ -16,6 +16,12 @@
     "desktop:dev": "npm run dev -w desktop"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
+  },
+  "overrides": {
+    "tar": "^8.0.5",
+    "cross-spawn": "^7.1.0",
+    "minimatch@^9.0.0": "^11.0.8",
+    "minimatch@^10.0.0": "^11.0.8"
   }
 }
