@@ -110,44 +110,78 @@ describe.runIf(process.platform !== "win32")("Linux updates", () => {
   });
 });
 
-describe("the update dialog when the app cannot be replaced", () => {
-  async function explain(platform: typeof linux, response: number) {
+describe("installing a Linux update", () => {
+  /** A controller with a verified .deb waiting, as after a download. */
+  async function ready(processing: number | null, openResult = "") {
     const { UpdateController } = await import("./update-menu.ts");
-    const openPath = vi.fn().mockResolvedValue("");
-    showMessageBox.mockResolvedValue({ response });
+    const deb = path.join(dir, "0.3.0", DEB("0.3.0"));
+    fs.mkdirSync(path.dirname(deb), { recursive: true });
+    fs.writeFileSync(deb, debBytes);
+    fs.writeFileSync(path.join(dir, "staged.json"), JSON.stringify({ version: "0.3.0", appPath: deb, zipPath: deb, sha256: "x" }));
+    const calls: string[] = [];
+    const deps = {
+      processing: vi.fn(async () => processing),
+      stopServices: vi.fn(async () => void calls.push("stop services")),
+      restartServices: vi.fn(async () => void calls.push("restart services")),
+    };
     const controller = new UpdateController({
       currentVersion: "0.2.6",
-      source: null,
+      source: { repo: REPO, feedUrl: "http://127.0.0.1:9/feed.json", loopback: true },
       updatesDir: dir,
-      databaseDir: () => null,
+      databaseDir: () => path.join(dir, "Database"),
       bundle: () => null,
       autoCheck: () => false,
       saveAutoCheck: () => undefined,
       locale: () => "es",
-      deps: () => ({}) as Omit<ApplyDeps, "log">,
+      deps: () => deps as unknown as Omit<ApplyDeps, "log">,
       log: () => undefined,
       onChange: () => undefined,
-      platform: () => platform,
-      openPath,
+      platform: () => linux,
+      openPath: vi.fn(async (file: string) => {
+        calls.push(`open ${path.basename(file)}`);
+        return openResult;
+      }),
+      quit: vi.fn(() => void calls.push("quit")),
     });
-    await controller.explainFailure({ state: "ready", current: "0.2.6", autoCheck: false, error: "not_writable", manualZip: "/tmp/Sauri-0.3.0-linux-amd64.deb" });
-    return { openPath, buttons: showMessageBox.mock.calls[0][0].buttons as string[] };
+    return { controller, calls, deps, deb };
   }
 
-  it("offers to open the installer on Linux and opens it when chosen", async () => {
-    const { openPath, buttons } = await explain(linux, 1);
-    expect(buttons).toEqual(["Aceptar", "Abrir el instalador"]);
-    expect(openPath).toHaveBeenCalledWith("/tmp/Sauri-0.3.0-linux-amd64.deb");
+  it("asks with a normal dialog, then stops in order, opens the installer and quits", async () => {
+    const { controller, calls } = await ready(0);
+    expect(controller.status()).toMatchObject({ state: "ready", version: "0.3.0" });
+    expect(controller.menuItems()[0].label).toBe("Instalar Sauri 0.3.0…");
+    showMessageBox.mockResolvedValue({ response: 1 });
+    await controller.applyFromMenu();
+    const dialog = showMessageBox.mock.calls[0][0];
+    expect(dialog.type).toBe("info");
+    expect(dialog.message).toBe("Sauri 0.3.0 está lista para instalarse");
+    expect(dialog.detail).toContain("te pedirá tu contraseña");
+    expect(dialog.buttons).toEqual(["Más tarde", "Instalar"]);
+    expect(calls).toEqual(["stop services", `open ${DEB("0.3.0")}`, "quit"]);
+    expect(showMessageBox).toHaveBeenCalledTimes(1); // no failure dialog
   });
 
-  it("opens nothing when the person only closes the dialog", async () => {
-    const { openPath } = await explain(linux, 0);
-    expect(openPath).not.toHaveBeenCalled();
+  it("does nothing when the person chooses «Más tarde»", async () => {
+    const { controller, calls } = await ready(0);
+    showMessageBox.mockResolvedValue({ response: 0 });
+    await controller.applyFromMenu();
+    expect(calls).toEqual([]);
+    expect(controller.status().state).toBe("ready");
   });
 
-  it("keeps the macOS dialog as it was", async () => {
-    const { openPath, buttons } = await explain(mac, 1);
-    expect(buttons).toEqual(["Aceptar"]);
-    expect(openPath).not.toHaveBeenCalled();
+  it("refuses while a meeting is processing and touches nothing", async () => {
+    const { controller, calls } = await ready(2);
+    const status = await controller.apply(); // the portal's button goes the same way
+    expect(status).toMatchObject({ state: "ready", error: "processing", count: 2 });
+    expect(calls).toEqual([]);
+    const unknown = await (await ready(null)).controller.apply();
+    expect(unknown).toMatchObject({ state: "ready", error: "status_unavailable" });
+  });
+
+  it("brings the services back and stays open when the installer cannot be opened", async () => {
+    const { controller, calls, deb } = await ready(0, "no application for .deb");
+    const status = await controller.apply();
+    expect(status).toMatchObject({ state: "ready", error: "installer_failed", manualZip: deb });
+    expect(calls).toEqual(["stop services", `open ${DEB("0.3.0")}`, "restart services"]);
   });
 });

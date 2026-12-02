@@ -58,10 +58,11 @@ function notOnLinux(): never {
 
 /**
  * A new version arrives as a .deb (Requirement 12.2): downloaded and checked against its .sha256 like on macOS, then
- * kept as it is. /opt/Sauri belongs to root, so the updater never swaps it: it hands the verified file to the person,
- * whose system installer asks for the password; the next start migrates the data (migrateOnStart).
+ * kept as it is. /opt/Sauri belongs to root, so the updater never swaps it: Sauri stops, opens the verified file with
+ * the system installer (which asks for the password) and quits; the next start migrates the data (migrateOnStart).
  */
 const update: UpdateStrategy = {
+  install: "installer",
   assetName: (version) => `Sauri-${version}-linux-amd64.deb`,
   // Nothing to unpack: the verified .deb is what the person installs.
   unpack: async (file) => (fs.existsSync(file) ? file : null),

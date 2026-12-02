@@ -326,6 +326,8 @@ function createUpdater(): UpdateController {
     },
     platform: currentPlatform,
     openPath: (file) => shell.openPath(file),
+    // Services are already stopped; this closes the tray and the log and exits without asking.
+    quit: () => void quitFlow(false),
   });
 }
 

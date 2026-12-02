@@ -206,8 +206,11 @@
     "progressLabel": "Descarga de la actualización",
     "upToDate": "Tienes la versión más reciente.",
     "ready": "Sauri {{version}} está descargada y comprobada. Al reiniciar, Sauri guarda una copia de tu base de datos, la prepara para la versión nueva y se abre otra vez. Si algo falla, todo queda como estaba.",
+    "ready_linux": "Sauri {{version}} está descargada y comprobada. Al instalarla, Sauri se cerrará y se abrirá el instalador de tu sistema, que te pedirá tu contraseña. Cuando termine, abre Sauri otra vez. Tus reuniones se conservan.",
     "apply": "Reiniciar y actualizar a {{version}}",
+    "apply_linux": "Instalar Sauri {{version}}",
     "applying": "Instalando Sauri {{version}}. Sauri se cerrará y se abrirá sola en unos segundos…",
+    "applying_linux": "Abriendo el instalador de Sauri {{version}}. Sauri se cerrará; cuando el instalador termine, ábrela otra vez.",
     "checkFailed": "No pudimos buscar actualizaciones ahora. Lo intentaremos más tarde.",
     "errors": {
       "processing_one": "Hay {{count}} reunión procesándose. Cuando termine, vuelve a intentarlo.",
@@ -215,6 +218,7 @@
       "status_unavailable": "No pudimos comprobar si hay reuniones procesándose, así que no actualizamos.",
       "not_writable": "Sauri no puede reemplazarse en la carpeta donde está. Abre el archivo {{path}}, arrastra la Sauri que aparece a Aplicaciones y ábrela otra vez.",
       "migration_failed": "La base de datos no se pudo preparar para la versión nueva. Restauramos la copia: sigues con la versión actual y tus datos no cambiaron.",
+      "installer_failed": "No pudimos abrir el instalador de tu sistema, así que Sauri sigue con la versión actual. Puedes instalar el archivo {{path}} tú mismo y abrir Sauri otra vez.",
       "generic": "No pudimos instalar la actualización. Sigues con la versión actual y tus datos no cambiaron."
     }
   }
