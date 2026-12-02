@@ -147,6 +147,8 @@ build_pg() {
   done
   cp -R "$src/lib" "$OUT/pg/lib"
   find "$OUT/pg/lib" \( -name '*.lib' -o -name '*.pdb' -o -name '*.a' \) -delete
+  # Sauri uses PL/pgSQL only: the Perl, Python and Tcl languages would need interpreters it does not ship.
+  find "$OUT/pg/lib" \( -iname '*plperl*' -o -iname '*plpython*' -o -iname '*pltcl*' \) -delete
   rm -rf "$OUT/pg/lib/pgxs"
   cp -R "$src/share" "$OUT/pg/share"
   rm -rf "$OUT/pg/share/doc" "$OUT/pg/share/locale"

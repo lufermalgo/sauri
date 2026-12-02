@@ -103,10 +103,13 @@ for dirpath, dirs, files in os.walk(root):
             problems.append(f"torch found: {rel}")
         if not name.lower().endswith((".exe", ".dll", ".pyd")): continue
         binaries += 1
+        # PostgreSQL loads pg\lib modules into postgres.exe, so they resolve against pg\bin.
+        in_pg_lib = os.path.relpath(dirpath, root).replace(os.sep, "/").startswith("pg/lib")
         for dll in imports(path):
             low = dll.lower()
             if low.startswith(("api-ms-win-", "ext-ms-")): continue
             if os.path.exists(os.path.join(dirpath, dll)) or os.path.exists(os.path.join(system, dll)): continue
+            if in_pg_lib and (low == "postgres.exe" or os.path.exists(os.path.join(root, "pg", "bin", dll))): continue
             # Python extension modules find python311.dll and the DLLs folder through the interpreter.
             if name.lower().endswith(".pyd") and os.path.exists(os.path.join(root, "python", dll)): continue
             if os.path.exists(os.path.join(root, "python", "DLLs", dll)): continue
