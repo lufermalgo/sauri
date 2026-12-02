@@ -1,7 +1,33 @@
 # Releasing Sauri
 
-How a maintainer cuts a desktop release today, by hand, on an Apple-silicon Mac. There is no release workflow in CI
-yet: packaging and publishing are local steps. What runs inside the app is in [`HUMAN_MODEL.md`](HUMAN_MODEL.md).
+How a maintainer cuts a desktop release. Sauri ships for three platforms (macOS on Apple silicon, Windows x64, Linux
+x64) and every release follows the same order for all of them ([release order](#release-order)). Today the Mac package
+is built by hand on an Apple-silicon Mac; the Windows and Linux runtimes and packages are built by their workflows in
+`.github/workflows/` on GitHub's runners. What runs inside the app is in [`HUMAN_MODEL.md`](HUMAN_MODEL.md).
+
+## Release order
+
+A feature or fix is not done for users until it reaches every platform. For each release:
+
+1. **Same commit, same version.** Bump the version once (step 1 below) and build every platform from that merged
+   commit of `main`. Never publish one platform from a different commit.
+2. **Every platform green.** The CI on that commit passes on macOS behaviour, `windows-latest` and `ubuntu-22.04`, and
+   each platform's clean-machine end-to-end test passes (Windows and Linux package workflows; the Mac smoke test below).
+   A platform that is not green waits for the next release; say so in the notes.
+3. **Components first.** A downloadable component that changed (the speaker runtime, one per platform) is published as
+   its own `diar-<x>` release with `--latest=false` ([section 5](#5-downloadable-components)).
+4. **Then the catalog.** A pull request adds or updates the component's entry in `scripts/engines/model-catalog.json`
+   with the published asset's real `sha256`, `tree_sha256` and sizes, and `platforms` set. Never point the catalog at
+   an asset that is not published.
+5. **Then the app.** Build the packages from the commit that includes the catalog, then publish one release `v<v>` with
+   every ready platform's files and their `.sha256` (step 3 below). Each installed app looks only for its own
+   platform's file.
+6. **Then the landing.** Update the release config for each platform in `landing/index.html` and `landing/en/index.html`
+   ([section 6](#6-update-the-landing)), and check every link live.
+7. **Then the extension**, if it changed: the publisher submits it to the Chrome Web Store ([section 7](#7-the-chrome-extension)).
+
+Windows and Linux builds are not signed. A first release for a platform is published as a trial version, with a
+visible note on the landing for what has not been tested on a real machine (for example a graphics card).
 
 ## What ships, and where
 
@@ -182,14 +208,16 @@ extension version users already have; store review can take days.
 
 ## Checklist
 
-- [ ] Version bumped in `desktop/package.json` and `package-lock.json`, merged to `main`.
+- [ ] One version for every platform, bumped in `desktop/package.json` and `package-lock.json`, merged to `main`.
+- [ ] CI green on that commit on macOS behaviour, Windows and Linux; each ready platform's clean-machine end-to-end test passed.
+- [ ] Platforms not ready are named in the notes and keep their landing card as «Próximamente».
 - [ ] Cached runtime is current (rebuilt if pins or requirements changed).
 - [ ] `make package` passed, including `verify-package`; `desktop/out/` has the `.dmg`, `.zip` and both `.sha256`.
 - [ ] Smoke test on an isolated home: setup, a short recording, transcript, speakers, summary.
-- [ ] Any new component released first (`diar-<x>`, `--latest=false`) and its catalog entry merged.
+- [ ] Any new component released first (`diar-<x>`, `--latest=false`, one asset per platform) and its catalog entry merged with the published numbers.
 - [ ] Release `v<v>` published (not draft, not pre-release, marked Latest) with the four files and plain notes.
 - [ ] Releases API lists it; the `.zip` URL answers 200.
-- [ ] Landing release config updated (`version`, `downloadUrl`, `fileSize`, `sha256`, `?v=` if assets changed).
+- [ ] Landing release config updated for every published platform (`version`, `downloadUrl`, `fileSize`, `sha256`, `?v=` if assets changed), in both `index.html` and `en/index.html`.
 - [ ] After the Pages deploy, every landing link answers 200.
 - [ ] An installed older version finds the update and applies it.
 - [ ] Extension changes, if any, submitted to the Chrome Web Store and `CHROMEWEBSTORE.md` updated.
