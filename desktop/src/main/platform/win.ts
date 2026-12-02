@@ -417,6 +417,7 @@ export const win: Platform = {
 
   pythonExecutable: (runtimeDir) => w.join(runtimeDir, "python", "python.exe"),
   executable: (dir, name) => w.join(dir, `${name}.exe`),
+  engineToolDirs: { whisper: ["bin", "whisper"], llama: ["bin", "llama"] },
 
   baseEnv({ runtimeDir, home, cacheDir, env }) {
     const root = systemRoot(env);

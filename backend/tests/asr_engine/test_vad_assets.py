@@ -175,3 +175,17 @@ def test_runtime_pins_match_the_desktop_runtime_manifest():
     whisper = next(artifact for artifact in runtime["artifacts"] if artifact["name"] == "whisper.cpp")
     assert asr["runtime_binary"]["sha256"] == whisper["binaries"]["whisper-cli"]["sha256"]
     assert asr["vad"]["runtime_binary"]["sha256"] == whisper["binaries"]["whisper-vad-speech-segments"]["sha256"]
+
+
+def test_a_runtime_vouched_for_by_the_desktop_app_is_accepted_only_with_its_flag(installed, tmp_path, monkeypatch):
+    # Windows and Linux: the desktop app checked the build against its runtime's own manifest and says so.
+    manifest = json.loads(installed["hashes"].read_text())["asr"]["vad"]
+    runtime_cli = tmp_path / "runtime-vad-cli"
+    runtime_cli.write_bytes(b"synthetic windows or linux build")
+    runtime_cli.chmod(0o700)
+    monkeypatch.delenv(assets.RUNTIME_VOUCHED_ENV, raising=False)
+    with pytest.raises(ValueError, match="VAD binary size or SHA-256 mismatch"):
+        assets.vad_binary_record(runtime_cli, manifest)
+    monkeypatch.setenv(assets.RUNTIME_VOUCHED_ENV, "1")
+    record = assets.vad_binary_record(runtime_cli, manifest)
+    assert record == {"vad_binary_sha256": assets.digest(runtime_cli), "vad_model_sha256": manifest["model_sha256"]}

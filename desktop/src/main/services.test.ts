@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { catalogs } from "../i18n.ts";
 import { appPaths, defaultFolders } from "./paths.ts";
+import { mac } from "./platform/index.ts";
 import { portPlan } from "./ports.ts";
 import {
   ASR_MODEL_FILE,
@@ -15,6 +16,7 @@ import {
   engineEnv,
   enginePlans,
   ensureAsrProvenance,
+  treeSha256,
   ensureParakeetProvenance,
   ensureSecrets,
   parakeetActive,
@@ -63,6 +65,8 @@ beforeEach(() => {
     folders: defaultFolders(paths),
     ports: portPlan(18100),
     localUserId: "6f1c2a52-3b2e-4a55-9d5b-1d2f3e4a5b6c",
+    // These tests describe the Mac layout; on a Linux or Windows CI machine the default platform would differ.
+    platform: mac,
   };
 });
 
@@ -285,6 +289,69 @@ describe("engines", () => {
     fs.writeFileSync(path.join(ctx.layout.runtimeDir, "bin", "whisper-cli"), "tampered whisper-cli");
     expect(ensureAsrProvenance(ctx)).toBe(false);
     expect(fs.existsSync(asrProvenanceFile(ctx.paths))).toBe(false);
+  });
+});
+
+describe("whisper.cpp in its own folder (Windows, Linux)", () => {
+  // The macOS platform object with the tool folders of Windows and Linux, so both manifest shapes run on any host.
+  const split = (): ServiceContext => ({ ...ctx, platform: { ...mac, engineToolDirs: { whisper: ["bin", "whisper"], llama: ["bin", "llama"] } } });
+  const toolDir = () => path.join(ctx.layout.runtimeDir, "bin", "whisper");
+  function writeTools() {
+    const cli = writeBinary(path.join(toolDir(), "whisper-cli"), "split whisper-cli");
+    const vad = writeBinary(path.join(toolDir(), "whisper-vad-speech-segments"), "split vad");
+    const ggml = writeBinary(path.join(toolDir(), "ggml-cpu.so"), "split ggml");
+    return { cli, vad, ggml };
+  }
+  function manifest(whisper: Record<string, unknown>) {
+    fs.writeFileSync(path.join(ctx.layout.runtimeDir, "runtime-manifest.json"), JSON.stringify({ artifacts: [{ name: "whisper.cpp", ...whisper }] }));
+  }
+
+  it("points the engines at bin/whisper and bin/llama and tells the ASR engine its runtime was vouched for", () => {
+    const asr = engineEnv(split(), "asr");
+    expect(asr.WHISPER_CLI).toBe(path.join(toolDir(), "whisper-cli"));
+    expect(asr.SAURI_ASR_VAD_CLI).toBe(path.join(toolDir(), "whisper-vad-speech-segments"));
+    expect(asr.SAURI_ASR_RUNTIME_VOUCHED).toBe("1");
+    expect(engineEnv(split(), "llm").SAURI_LLAMA_SERVER).toBe(path.join(ctx.layout.runtimeDir, "bin", "llama", "llama-server"));
+    expect(engineEnv(ctx, "asr").SAURI_ASR_RUNTIME_VOUCHED).toBeUndefined(); // macOS keeps its pins
+  });
+
+  it("hashes a folder exactly as the runtime builds do (Python os.walk: files, then folders, links not followed)", () => {
+    const tree = path.join(dir, "tree");
+    for (const [rel, content] of [["a.txt", "1"], ["sub/b.txt", "2"], ["Zed/c.bin", "3"], ["B.dll", "4"]]) {
+      writeBinary(path.join(tree, rel), content);
+    }
+    fs.symlinkSync("a.txt", path.join(tree, "link-file"));
+    fs.symlinkSync("sub", path.join(tree, "link-dir"));
+    // Computed with the tree() of desktop/scripts/build-runtime-linux.sh on this same tree.
+    expect(treeSha256(tree)).toBe("f4f49b1617b69d2c6ddc39845e691c2006f4e205e0f17de674d2c1dad83d6a54");
+  });
+
+  it("vouches by the folder's tree hash (Linux manifest) and refuses any changed file, backends included", () => {
+    const { cli, vad } = writeTools();
+    manifest({ path: "bin/whisper", tree_sha256: treeSha256(toolDir()) });
+    expect(ensureAsrProvenance(split())).toBe(true);
+    expect(JSON.parse(fs.readFileSync(asrProvenanceFile(ctx.paths), "utf8"))).toMatchObject({
+      binary_sha256: cli.sha256,
+      vad_binary_sha256: vad.sha256,
+    });
+    fs.writeFileSync(path.join(toolDir(), "ggml-cpu.so"), "swapped backend");
+    expect(ensureAsrProvenance(split())).toBe(false);
+  });
+
+  it("vouches by each listed binary (Windows manifest) and needs both programs listed", () => {
+    const { cli, vad, ggml } = writeTools();
+    manifest({ path: "bin/whisper", binaries: { "whisper-cli": cli, "whisper-vad-speech-segments": vad, "ggml-cpu.so": ggml } });
+    expect(ensureAsrProvenance(split())).toBe(true);
+    manifest({ path: "bin/whisper", binaries: { "whisper-cli": cli } });
+    expect(ensureAsrProvenance(split())).toBe(false);
+    manifest({ path: "bin/whisper", binaries: { "whisper-cli": cli, "whisper-vad-speech-segments": { sha256: "0".repeat(64) } } });
+    expect(ensureAsrProvenance(split())).toBe(false);
+  });
+
+  it("vouches for nothing without a runtime manifest", () => {
+    writeTools();
+    fs.rmSync(path.join(ctx.layout.runtimeDir, "runtime-manifest.json"));
+    expect(ensureAsrProvenance(split())).toBe(false);
   });
 });
 
