@@ -26,6 +26,7 @@ from local_models import adopt_on_startup
 from local_models import router as local_models_router
 from providers import build_router
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from sauri_engine_common.portable import watch_stdin_for_shutdown
 from sauri_engine_common.route import RouteError, origin_of
 from sauri_engine_common.secrets import (
     SecretError,
@@ -145,6 +146,7 @@ class HardenedMiddleware:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    watch_stdin_for_shutdown()
     # Full adoption only when asked for; otherwise re-confirm models Sauri already verified (moved folder).
     await adopt_on_startup(reverify_only=not ADOPT_ON_START)
     yield

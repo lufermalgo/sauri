@@ -30,7 +30,7 @@ from sauri_engine_common.keep_awake import KeepAwake, KeepAwakeError
 from sauri_engine_common.local_model_use import LocalModelError, LocalSelection, select_local_model
 from sauri_engine_common.memory import low_memory_mode
 from sauri_engine_common.offered_providers import LOCAL_SERVER_KINDS, OfferedMatrix
-from sauri_engine_common.portable import ProcessTree, child_group_kwargs
+from sauri_engine_common.portable import ProcessTree, child_group_kwargs, watch_stdin_for_shutdown
 from sauri_engine_common.route import LOCAL_KIND, ROUTE_HEADER, Route, RouteError, decode_route, validate_route
 from sauri_engine_common.secrets import SecretError, SecretRecord, SecretStore, default_secret_store
 
@@ -241,6 +241,7 @@ server = LlamaServer()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    watch_stdin_for_shutdown()
     task = asyncio.create_task(server.reap_idle())
     try:
         yield
