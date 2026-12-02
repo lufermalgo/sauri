@@ -281,7 +281,13 @@ describe.runIf(process.platform === "win32")("helper scripts on Windows", () => 
       fs.writeFileSync(script, `@echo off\r\necho ran>"${marker}"\r\n`);
       const launcher = winAfterExitLauncher(script, root, process.env);
       // Attached and with its output kept, so a PowerShell error shows up here rather than nowhere.
-      const result = spawnSync(launcher.command, launcher.args, { cwd: root, windowsHide: true, encoding: "utf8", timeout: 60_000 });
+      const result = spawnSync(launcher.command, launcher.args, {
+        cwd: root,
+        windowsHide: true,
+        encoding: "utf8",
+        timeout: 60_000,
+        env: { ...process.env, ...launcher.env },
+      });
       expect({ status: result.status, stderr: result.stderr.trim(), stdout: result.stdout.trim() }).toEqual({ status: 0, stderr: "", stdout: "" });
       await vi.waitFor(() => expect(fs.readFileSync(marker, "utf8").trim()).toBe("ran"), { timeout: 30_000, interval: 250 });
     } finally {

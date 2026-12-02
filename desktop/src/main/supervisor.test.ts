@@ -147,7 +147,8 @@ describe("Supervisor", () => {
     const pidFile = path.join(dir, "watch.pid");
     const stale = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", JSON.stringify({ pgdata: marker })], { detached: true, stdio: "ignore" });
     fs.writeFileSync(pidFile, `${stale.pid}\n`);
-    const supervisor = supervise(node("setInterval(() => {}, 1000)", { pidFile, processMarker: marker }));
+    // The supervised service also ends when its stdin closes: how Windows asks a service to stop.
+    const supervisor = supervise(node("process.stdin.on('end', () => process.exit(0)); process.stdin.resume(); setInterval(() => {}, 1000)", { pidFile, processMarker: marker }));
     await supervisor.start();
     await vi.waitFor(() => expect(isAlive(stale.pid as number)).toBe(false), { timeout: 20_000, interval: 50 });
   });

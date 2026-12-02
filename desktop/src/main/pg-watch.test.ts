@@ -212,7 +212,12 @@ describe("pg-watch with real processes", () => {
       await vi.waitFor(() => expect(pgCtl(ours, "status")).toBe(0), { timeout: 20_000, interval: 100 });
       const first = pidOf(ours) as number;
       process.kill(first, "SIGKILL"); // a crash: postmaster.pid and its signal file stay behind
-      await vi.waitFor(() => expect([pidOf(ours) !== first, pgCtl(ours, "status")]).toEqual([true, 0]), { timeout: 20_000, interval: 100 });
+      await vi
+        .waitFor(() => expect([pidOf(ours) !== first, pgCtl(ours, "status")]).toEqual([true, 0]), { timeout: 20_000, interval: 100 })
+        .catch((error: Error) => {
+          const log = fs.existsSync(path.join(dir, "postgres.log")) ? fs.readFileSync(path.join(dir, "postgres.log"), "utf8") : "(none)";
+          throw new Error(`${error.message}\nsupervisor: ${supervisor.state}\ncalls: ${calls(ours).join(", ")}\nlog:\n${log}`);
+        });
       expect(calls(ours)).toEqual(["start", "start"]);
     } finally {
       await supervisor.stop();
