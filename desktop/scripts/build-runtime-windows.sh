@@ -13,7 +13,7 @@
 #   SAURI_RUNTIME_WORK  downloads and build folders (default $RUNNER_TEMP/sauri-runtime-build or ~/.cache/…)
 #   FFMPEG_DIR          folder with ffmpeg.exe, ffprobe.exe and licenses/ from build-ffmpeg-windows.sh
 #   VULKAN_SDK          set by the Vulkan SDK installer; needed by `engines`
-#   CUDA_PATH           set by the CUDA Toolkit installer; needed by `cuda`
+#   (the `cuda` piece downloads its own pinned CUDA Toolkit archives)
 #
 # Every download is HTTPS and checked against the SHA-256 pinned below before it is used; git sources are fetched
 # by commit (the same commits as the macOS runtime). whisper.cpp and llama.cpp load their backends (CPU variants,
@@ -47,10 +47,24 @@ LLAMA_REPO="https://github.com/ggml-org/llama.cpp.git"  # commit: engine-hashes.
 
 # Pascal (GTX 10xx) to Blackwell (RTX 50xx); PTX for the newest keeps later cards working through the driver.
 CUDA_ARCHITECTURES="61-real;75-real;86-real;89-real;120"
+# CUDA 12.8.1 from NVIDIA's redistributable archives (redistrib_12.8.1.json), each pinned by its SHA-256.
+CUDA_REDIST="https://developer.download.nvidia.com/compute/cuda/redist"
+CUDA_ARCHIVES=(
+  "cuda_cudart/windows-x86_64/cuda_cudart-windows-x86_64-12.8.90-archive.zip 4a39058fd8519444a81cfc7ae055d136f48d1a31ffa41ae255b35b2edd61e13b"
+  "cuda_nvcc/windows-x86_64/cuda_nvcc-windows-x86_64-12.8.93-archive.zip 9fdc70b4271ed9aad4d64cd7076a7d96ec36512d074b9995fe638de669197391"
+  "cuda_nvrtc/windows-x86_64/cuda_nvrtc-windows-x86_64-12.8.93-archive.zip a63302a077f0248a743a1a7caa7dbd80d0fac56c6cfa9c41fa05fac9b7e5eda5"
+  "libcublas/windows-x86_64/libcublas-windows-x86_64-12.8.4.1-archive.zip 57a470112cec7e112c95253dde8b3c7184d795dbd92b0bde77a4cb7f8c94c8aa"
+  "cuda_cccl/windows-x86_64/cuda_cccl-windows-x86_64-12.8.90-archive.zip bd8548fa1ae82f92910bebc3079e14bd58c5a92aa64596d46bd610a478cb39d7"
+  "cuda_nvtx/windows-x86_64/cuda_nvtx-windows-x86_64-12.8.90-archive.zip 38dbd5941537fcb359137f26fe31b4e3528c504cc2a55fa10a9baaf0ff006187"
+  "cuda_profiler_api/windows-x86_64/cuda_profiler_api-windows-x86_64-12.8.90-archive.zip 0a9d628d2582bd58c78ba92827cd9613d62790924cde1178719f677fc03b6ee2"
+)
+# What ggml upstream builds its CUDA 12 release with (fetched by its CMake at that tag).
+CCCL_VERSION="v3.4.3"
 
 GGML_COMMON=(-DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF
   -DBUILD_SHARED_LIBS=ON -DCMAKE_BUILD_TYPE=Release)
-CMAKE_GENERATOR_ARGS=(-G "Visual Studio 17 2022" -A x64)
+# Ninja with the MSVC environment of the job (ilammy/msvc-dev-cmd), as ggml upstream builds for Windows.
+CMAKE_GENERATOR_ARGS=(-G Ninja)
 
 COMPONENTS=(core host-engine asr-engine llm-engine)
 
@@ -161,7 +175,7 @@ build_ggml_project() {
   cmake --build "$build" --config Release -j "$(nproc)" >>"$WORK/$name-build.log" 2>&1 \
     || { tail -60 "$WORK/$name-build.log" >&2; die "$name build (libraries) failed"; }
   fresh_dir "$dest"
-  local bin="$build/bin/Release"
+  local bin="$build/bin"
   for target in "$@"; do cp "$bin/$target.exe" "$dest/"; done
   cp "$bin"/*.dll "$dest/"
   mkdir -p "$OUT/licenses/$name.cpp"; cp "$src/LICENSE" "$OUT/licenses/$name.cpp/"
@@ -181,9 +195,24 @@ build_engines() {
 
 # The CUDA backend of both projects plus the CUDA runtime libraries they load: the downloadable component
 # gpu-cuda-windows-x64 (design D7), unpacked over runtime\bin by the app.
+install_cuda_toolkit() {  # prints the toolkit folder
+  local cuda="$WORK/cuda-12.8" entry
+  [[ -x "$cuda/bin/nvcc.exe" ]] && { echo "$cuda"; return; }
+  fresh_dir "$cuda"
+  for entry in "${CUDA_ARCHIVES[@]}"; do
+    local rel="${entry%% *}" sha="${entry##* }" zip tmp="$WORK/cuda-unpack"
+    zip="$(fetch "$CUDA_REDIST/$rel" "$sha")"
+    fresh_dir "$tmp"; unzip -q "$zip" -d "$tmp"
+    cp -R "$tmp"/*/. "$cuda/"
+  done
+  rm -rf "$WORK/cuda-unpack"
+  echo "$cuda"
+}
+
 build_cuda() {
-  [[ -n "${CUDA_PATH:-}" ]] || die "CUDA_PATH is not set; install the pinned CUDA Toolkit first"
-  local cuda; cuda="$(cygpath -u "$CUDA_PATH")"
+  local cuda; cuda="$(install_cuda_toolkit)"
+  "$cuda/bin/nvcc.exe" --version | tail -2
+  export CUDA_PATH; CUDA_PATH="$(win "$cuda")"
   fresh_dir "$CUDA_OUT"
   local name repo commit
   for name in whisper llama; do
@@ -192,20 +221,22 @@ build_cuda() {
     local src="$WORK/$name-cuda-src" build="$WORK/$name-cuda-build"
     git_checkout "$repo" "$commit" "$src"; rm -rf "$build"
     log "cuda: building ggml-cuda for $name ($commit), architectures $CUDA_ARCHITECTURES"
-    cmake -S "$src" -B "$build" "${CMAKE_GENERATOR_ARGS[@]}" "${GGML_COMMON[@]}" -DGGML_CUDA=ON \
-      "-DCMAKE_CUDA_ARCHITECTURES=$CUDA_ARCHITECTURES" -DLLAMA_CURL=OFF -DWHISPER_CURL=OFF \
+    cmake -S "$src" -B "$build" "${CMAKE_GENERATOR_ARGS[@]}" "${GGML_COMMON[@]}" -DGGML_CUDA=ON -DGGML_CPU=OFF \
+      "-DCMAKE_CUDA_ARCHITECTURES=$CUDA_ARCHITECTURES" "-DCMAKE_CUDA_COMPILER=$(win "$cuda/bin/nvcc.exe")" \
+      "-DCUDAToolkit_ROOT=$(win "$cuda")" "-DGGML_CUDA_CCCL_VERSION=$CCCL_VERSION" -DLLAMA_CURL=OFF -DWHISPER_CURL=OFF \
       >"$WORK/$name-cuda-configure.log" 2>&1 \
       || { tail -40 "$WORK/$name-cuda-configure.log" >&2; die "$name CUDA configure failed"; }
     cmake --build "$build" --config Release -j "$(nproc)" --target ggml-cuda >"$WORK/$name-cuda-build.log" 2>&1 \
       || { tail -60 "$WORK/$name-cuda-build.log" >&2; die "$name CUDA build failed"; }
     mkdir -p "$CUDA_OUT/$name"
-    cp "$build/bin/Release/ggml-cuda.dll" "$CUDA_OUT/$name/"
+    cp "$build/bin/ggml-cuda.dll" "$CUDA_OUT/$name/"
   done
   local dll
   for dll in cudart64_12.dll cublas64_12.dll cublasLt64_12.dll; do
     cp "$cuda/bin/$dll" "$CUDA_OUT/" || die "missing $dll in the CUDA Toolkit"
   done
-  mkdir -p "$CUDA_OUT/licenses"; cp "$cuda/EULA.txt" "$CUDA_OUT/licenses/CUDA-EULA.txt" 2>/dev/null || true
+  mkdir -p "$CUDA_OUT/licenses"
+  find "$cuda" -maxdepth 1 -iname 'LICENSE*' -exec cp {} "$CUDA_OUT/licenses/" \;
   ls -la "$CUDA_OUT" "$CUDA_OUT"/*/
   log "cuda: component staged in $CUDA_OUT"
 }

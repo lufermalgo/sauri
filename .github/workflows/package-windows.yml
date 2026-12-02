@@ -26,7 +26,6 @@ concurrency:
 env:
   VULKAN_SDK_VERSION: "1.4.363.1"
   VULKAN_SDK_SHA256: "c02932bd9a968b22d404536108adaacac908c081cd6b0113f5bfefc523dd0a6a"
-  CUDA_VERSION: "12.8.1"
 
 jobs:
   ffmpeg:
@@ -75,6 +74,8 @@ jobs:
           path: ffmpeg-windows
       - name: Set up uv
         uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - name: Set up the MSVC environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
       - name: Install the Vulkan SDK (pinned)
         run: |
           installer="$RUNNER_TEMP/vulkansdk.exe"
@@ -109,13 +110,8 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - name: Install the CUDA Toolkit (pinned)
-        uses: Jimver/cuda-toolkit@b8bf9c6c28f8a92fbb04dcfcaee872e60c57462d # v0.2.36
-        with:
-          cuda: ${{ env.CUDA_VERSION }}
-          method: network
-          sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "thrust", "crt", "nvvm", "visual_studio_integration"]'
-          use-github-cache: false
+      - name: Set up the MSVC environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
       - name: Build ggml-cuda for whisper.cpp and llama.cpp
         env:
           SAURI_CUDA_COMPONENT_DIR: ${{ runner.temp }}\gpu-cuda
