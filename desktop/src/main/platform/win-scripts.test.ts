@@ -279,6 +279,9 @@ function removeTestFolder(root: string): void {
   }
 }
 
+// A real script waits for a process, moves folders and starts PowerShell: far more than vitest's 5 s default.
+const REAL_SCRIPT_TIMEOUT_MS = 60_000;
+
 describe.runIf(process.platform === "win32")("helper scripts on Windows", () => {
   /** A stand-in Sauri.exe that opens no window and ends at once. */
   const fakeExe = () => path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "whoami.exe");
@@ -313,7 +316,7 @@ describe.runIf(process.platform === "win32")("helper scripts on Windows", () => 
     } finally {
       removeTestFolder(root);
     }
-  });
+  }, REAL_SCRIPT_TIMEOUT_MS);
 
   it("puts the previous app back and leaves swap-failed.json when the new one is not whole", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-swap-fail-"));
@@ -332,7 +335,7 @@ describe.runIf(process.platform === "win32")("helper scripts on Windows", () => 
     } finally {
       removeTestFolder(root);
     }
-  });
+  }, REAL_SCRIPT_TIMEOUT_MS);
 
   it("sweeps the targets but never follows or removes a junction", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-sweep-"));
@@ -356,7 +359,7 @@ describe.runIf(process.platform === "win32")("helper scripts on Windows", () => 
     } finally {
       removeTestFolder(root);
     }
-  });
+  }, REAL_SCRIPT_TIMEOUT_MS);
 
   it("writes the sweep script into %TEMP% and returns its hidden command", () => {
     const sweep = win.afterExitSweep(999_999, ["C:\\nothing-here"]);
