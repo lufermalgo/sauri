@@ -59,7 +59,7 @@ export interface StopCommand {
 export interface AfterExitCommand {
   command: string;
   args: string[];
-  /** Windows: started detached and with no window (see winAfterExitLauncher). */
+  /** Windows: a launcher run to completion with no window, which starts the real helper (winAfterExitLauncher). */
   hidden?: boolean;
   /** Windows: `args` are already quoted for cmd.exe and pass as they are. */
   verbatimArguments?: boolean;

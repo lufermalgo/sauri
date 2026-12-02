@@ -214,10 +214,9 @@ export function winScriptCommand(script: string, cwd: string, env: NodeJS.Proces
 const psQuote = (value: string) => `'${value.replace(/'/g, "''")}'`;
 
 /**
- * Starts a helper script that must outlive Sauri. Node puts every child it does not detach in a job that Windows
- * kills when Sauri exits, and a detached cmd.exe has no console, so each console program it runs would open a window.
- * So a detached, console-less PowerShell starts the script with a console of its own that has no window
- * (CreateNoWindow) and ends at once. Plain .NET, no cmdlet: loading a module writes progress, which has nowhere to go.
+ * Starts a helper script that must outlive Sauri. Node puts its children in a job that Windows kills when Sauri exits,
+ * but what they start is not in it (the job lets them break away). So a hidden PowerShell, run to completion by
+ * startAfterExit, starts the script in a console of its own that has no window (CreateNoWindow) and ends at once.
  */
 export function winAfterExitLauncher(script: string, cwd: string, env: NodeJS.ProcessEnv): AfterExitCommand {
   const inner = winScriptCommand(script, cwd, env);
