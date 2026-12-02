@@ -75,7 +75,7 @@ cp "$WORK/opus-src/COPYING" "$OUT/licenses/opus/"
 for exe in "$OUT/ffmpeg.exe" "$OUT/ffprobe.exe"; do
   deps="$("$HOST-objdump" -p "$exe" | awk '/DLL Name:/ {print tolower($3)}' | sort -u)"
   echo "$(basename "$exe") imports: $(echo $deps)"
-  bad="$(grep -vE '^(kernel32|user32|advapi32|bcrypt|ws2_32|shell32|ole32|secur32|msvcrt|ucrtbase|api-ms-win-.*)\.dll$' <<<"$deps" || true)"
+  bad="$(grep -vE '^(kernel32|user32|advapi32|bcrypt|ws2_32|shell32|ole32|secur32|psapi|msvcrt|ucrtbase|api-ms-win-.*)\.dll$' <<<"$deps" || true)"
   [[ -z "$bad" ]] || die "$(basename "$exe") needs non-system DLLs: $bad"
 done
 rm -rf "$WORK"
