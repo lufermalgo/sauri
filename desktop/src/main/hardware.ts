@@ -5,6 +5,10 @@ import fs from "node:fs";
 import os from "node:os";
 
 const GIB = 1024 ** 3;
+/** A PC sold with 16 GB reports a little less: within this much, memory counts as the figure (engine-common memory.py). */
+const MEMORY_TOLERANCE_GIB = 0.5;
+/** A Mac reports its exact size and keeps no margin, so its answers stay as they were. */
+const meetsMemory = (gib: number, needed: number, os: HardwareOs) => gib + (os === "mac" ? 0 : MEMORY_TOLERANCE_GIB) >= needed;
 /** Free space reserved on top of the downloads, like host-engine's 120 % rule. */
 const DISK_MARGIN = 1.2;
 
@@ -109,7 +113,7 @@ export function chooseModels(
   const chosen = new Map<string, CatalogModel | null>();
   for (const model of models.filter((entry) => entry.kind === "model" && runsHere(entry, os))) {
     if (!chosen.has(model.process)) chosen.set(model.process, null);
-    const fits = model.min_ram_gib <= memoryGib && (os !== "mac" || (model.min_macos ?? 0) <= macosMajor);
+    const fits = meetsMemory(memoryGib, model.min_ram_gib, os) && (os !== "mac" || (model.min_macos ?? 0) <= macosMajor);
     const current = chosen.get(model.process);
     if (fits && (!current || model.rank > current.rank)) chosen.set(model.process, model);
   }
@@ -149,7 +153,7 @@ export function checkHardware(input: HardwareInput): HardwareReport {
     }
   }
   const fullNeed = Math.max(0, ...models.map((entry) => entry.min_ram_gib));
-  if (fullNeed > memoryGib && !warnings.some((warning) => warning.code === "memory_none")) {
+  if (!meetsMemory(memoryGib, fullNeed, os) && !warnings.some((warning) => warning.code === "memory_none")) {
     warnings.push({ code: "memory_lighter", gib: memoryGib, needed: fullNeed, missing: Math.ceil(fullNeed - memoryGib) });
   }
   const neededBytes = Math.ceil(downloads * DISK_MARGIN);
