@@ -46,7 +46,8 @@ function randomTree(root: string, seed: number): void {
     fs.mkdirSync(current, { recursive: true });
     const files = Math.floor(next() * 6);
     for (let index = 0; index < files; index += 1) {
-      const size = next() < 0.2 ? 0 : Math.floor(next() * 300_000);
+      // Empty files and files spanning several 64 KiB stream chunks, small enough for a Windows runner's slower disk.
+      const size = next() < 0.2 ? 0 : Math.floor(next() * 100_000);
       const bytes = Buffer.alloc(size);
       for (let at = 0; at < size; at += 1) bytes[at] = Math.floor(next() * 256);
       fs.writeFileSync(path.join(current, `file ${index}-${Math.floor(next() * 1000)}.bin`), bytes);
