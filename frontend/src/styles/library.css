@@ -588,3 +588,10 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* In the narrow master list the speaker count would push the date and duration into an ellipsis; the meeting
+   header shows it, so the row drops it below 420px of list and keeps it when the list fills the window. */
+.library-list { container-type: inline-size; container-name: library-list; }
+@container library-list (max-width: 420px) {
+  .library-item-speakers { display: none; }
+}

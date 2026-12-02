@@ -178,7 +178,7 @@ Tokens en un bloque propio de `tokens.css` entre `/* glass:start */` y `/* glass
 | Token `--ds-…` | Claro | Oscuro | Uso |
 |---|---|---|---|
 | `glass-regular` | `rgb(250 249 254 / 0.72)` | `rgb(31 26 51 / 0.70)` | Vidrio normal: barras de herramientas, barras flotantes |
-| `glass-thick` | `rgb(255 255 255 / 0.82)` | `rgb(42 35 66 / 0.82)` | Menús, popovers, diálogos y hojas (más opaco: llevan texto largo) |
+| `glass-thick` | `rgb(255 255 255 / 0.82)` | `rgb(42 35 66 / 0.88)` | Menús, popovers, diálogos y hojas (más opaco: llevan texto largo) |
 | `glass-nav` | `rgb(22 18 35 / 0.80)` | `rgb(16 13 28 / 0.78)` | Panel lateral: vidrio índigo en ambos temas (la navegación sigue siendo índigo) |
 | `glass-clear` | `rgb(22 18 35 / 0.28)` | `rgb(22 18 35 / 0.28)` | Solo sobre video, con desenfoque de 16px y un velo oscuro del 35 % en la parte baja del video |
 | `glass-blur` | `24px` | | Desenfoque del vidrio (`backdrop-filter: blur(var(--ds-glass-blur)) saturate(170%)`) |

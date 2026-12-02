@@ -299,7 +299,7 @@ export function LibraryRow({
                 <RowStatus meeting={meeting} />
                 <span>{formatListDate(meetingDate(meeting, dateField))}</span>
                 {duration !== null && <span className="library-item-duration">{formatDuration(duration)}</span>}
-                {speakers !== null && <span>{t("library:speakers", { count: speakers })}</span>}
+                {speakers !== null && <span className="library-item-speakers">{t("library:speakers", { count: speakers })}</span>}
               </span>
             </span>
           </button>
