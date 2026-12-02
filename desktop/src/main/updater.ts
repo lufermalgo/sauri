@@ -7,13 +7,16 @@
 //            unpacked into updates/<version>/ (ditto on macOS) and its declared version confirmed
 //   apply  → only with nothing processing: stop the services, copy pgdata to <database>/backups/pgdata-<from>
 //            (only the last copy is kept), run `alembic upgrade head` with the staged core, then swap Sauri.app and
-//            relaunch; on any failure restore pgdata from the copy, keep the old app and say why
+//            relaunch; on any failure restore pgdata from the copy, keep the old app and say why. On Windows the
+//            running folder cannot be renamed: a hidden helper swaps it after exit and opens the new version, and a
+//            failure it reports is undone on the next start (recoverFailedSwap)
 //
 // Only HTTP requests leave the Mac (the feed and the files); they carry no user data, cookie or token.
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { currentPlatform, type Platform, PlatformError } from "./platform/index.ts";
+import { currentPlatform, type Platform, PlatformError, type SwapInfo } from "./platform/index.ts";
+import { SWAP_FAILED_FILE } from "./platform/win.ts";
 import { allowedUrl, type ReleaseSource } from "./releases.ts";
 
 export { run } from "./platform/run.ts";
@@ -341,10 +344,18 @@ export function restorePgdata(databaseDir: string, backup: string): void {
   fs.renameSync(incoming, pgdata);
 }
 
-/** Swaps the running app for the staged one; the old one comes back if the new one cannot go in. */
-export async function swapBundle(current: string, staged: string, platform: Platform = currentPlatform()): Promise<void> {
+/**
+ * Swaps the running app for the staged one; the old one comes back if the new one cannot go in. On Windows this only
+ * starts the helper that swaps after exit; `info` lets it report a failure to the next start.
+ */
+export async function swapBundle(
+  current: string,
+  staged: string,
+  info?: SwapInfo,
+  platform: Platform = currentPlatform(),
+): Promise<void> {
   try {
-    await platform.update.swap(current, staged);
+    await platform.update.swap(current, staged, info);
   } catch (error) {
     if (error instanceof PlatformError && error.code === "copy_failed") throw new UpdateError("copy_failed");
     throw error;
@@ -377,10 +388,11 @@ export interface ApplyDeps {
   migrate(stagedApp: string): Promise<boolean>;
   /** The services of the current app again, after a failure. */
   restartServices(): Promise<void>;
-  swap(current: string, staged: string): Promise<void>;
+  swap(current: string, staged: string, info: SwapInfo): Promise<void>;
   /** Saves that the data now belongs to `version`. */
   applied(version: string): void;
-  relaunch(): void;
+  /** Quits; `restart` opens the new version too, unless the platform's swap helper does that (Windows). */
+  relaunch(restart: boolean): void;
   log(line: string): void;
 }
 
@@ -391,8 +403,10 @@ export async function applyUpdate(opts: {
   databaseDir: string;
   fromVersion: string;
   deps: ApplyDeps;
+  platform?: Platform;
 }): Promise<ApplyResult> {
   const { staged, bundle, databaseDir, fromVersion, deps } = opts;
+  const platform = opts.platform ?? currentPlatform();
   // Without a writable app the swap could not happen: nothing is migrated, the person installs it by hand.
   if (!bundle?.writable) return { ok: false, reason: "not_writable", detail: staged.zipPath };
   const count = await deps.processing();
@@ -425,7 +439,7 @@ export async function applyUpdate(opts: {
     return { ok: false, reason: "migration_failed" };
   }
   try {
-    await deps.swap(bundle.path, staged.appPath);
+    await deps.swap(bundle.path, staged.appPath, { version: staged.version, backup });
   } catch (error) {
     restorePgdata(databaseDir, backup);
     deps.log(`update: the app could not be replaced (${error instanceof Error ? error.message : String(error)})`);
@@ -433,12 +447,49 @@ export async function applyUpdate(opts: {
     return { ok: false, reason: "swap_failed" };
   }
   deps.applied(staged.version);
-  deps.log(`update: ${staged.version} in place, relaunching`);
-  deps.relaunch();
+  const restart = !platform.update.relaunchesItself;
+  deps.log(restart ? `update: ${staged.version} in place, relaunching` : `update: ${staged.version} goes in place once Sauri exits`);
+  deps.relaunch(restart);
   return { ok: true, version: staged.version };
 }
 
 // --- startup ---------------------------------------------------------------------------------------------------
+
+/**
+ * Windows: the helper that swaps the app after exit could not put the new version in place and left
+ * `swap-failed.json`. The data had already been migrated for that version, so with the database stopped pgdata comes
+ * back from the copy made before the migration; only a `pgdata-*` folder inside `<database>/backups` is trusted. Null
+ * when there is nothing to recover.
+ */
+export function recoverFailedSwap(opts: {
+  updatesDir: string;
+  databaseDir: string;
+  log(line: string): void;
+}): { version: string; restored: boolean } | null {
+  const file = path.join(opts.updatesDir, SWAP_FAILED_FILE);
+  if (!fs.existsSync(file)) return null;
+  let value: { version?: unknown; backup?: unknown } = {};
+  try {
+    value = JSON.parse(fs.readFileSync(file, "utf8")) as typeof value;
+  } catch {
+    // Unreadable: the update still did not apply.
+  }
+  fs.rmSync(file, { force: true });
+  const version = typeof value.version === "string" ? value.version : "";
+  const backup = typeof value.backup === "string" ? path.resolve(value.backup) : null;
+  const trusted =
+    backup !== null &&
+    path.dirname(backup) === path.join(path.resolve(opts.databaseDir), "backups") &&
+    path.basename(backup).startsWith("pgdata-") &&
+    fs.lstatSync(backup, { throwIfNoEntry: false })?.isDirectory() === true;
+  if (!trusted) {
+    opts.log(`update ${version} was not applied; no usable database copy to restore`);
+    return { version, restored: false };
+  }
+  restorePgdata(opts.databaseDir, backup);
+  opts.log(`update ${version} was not applied; pgdata restored from ${backup}`);
+  return { version, restored: true };
+}
 
 export type StartupMigration =
   | { ok: true; backup: string | null }

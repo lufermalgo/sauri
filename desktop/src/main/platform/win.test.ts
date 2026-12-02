@@ -242,22 +242,20 @@ describe("win executables, processes and database", () => {
     }
   });
 
-  it("creates a private folder (the ACL comes with W4)", () => {
+  it.runIf(process.platform !== "win32")("creates the folder and only logs when the ACL cannot be set (D11)", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-win-"));
+    const lines: string[] = [];
+    win.useLog?.((line) => lines.push(line));
     try {
+      // whoami.exe and icacls.exe do not exist here: the folder is still made and nothing throws.
       win.makePrivateDir(path.join(dir, "a", "b"));
       expect(fs.statSync(path.join(dir, "a", "b")).isDirectory()).toBe(true);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain("private folder ACL not applied");
     } finally {
+      win.useLog?.(() => undefined);
       fs.rmSync(dir, { recursive: true, force: true });
     }
-  });
-
-  it.each([
-    ["update.unpack", () => win.update.unpack("a.zip", "b")],
-    ["update.swap", () => win.update.swap("a", "b")],
-  ])("%s is not available before its unit, and never answers with a macOS value", (_name, call) => {
-    expect(call).toThrow(PlatformError);
-    expect(call).toThrow("not_implemented_on_windows");
   });
 
   // main.ts calls these at start-up and during an uninstall: they must never throw in a packaged Windows app.
@@ -270,14 +268,12 @@ describe("win executables, processes and database", () => {
     ]);
   });
 
-  it("has no second sweep after exit yet, so the uninstall exits normally", () => {
-    expect(win.afterExitSweep(1234, ["C:\\x"])).toBeNull();
-  });
-
-  it("names its release asset and its staged app's files, so an update check finds nothing instead of failing", () => {
+  it("names its release asset and its staged app's files, and opens the new version itself (D10)", () => {
     expect(win.update.assetName("0.3.0")).toBe("Sauri-0.3.0-win-x64.zip");
     expect(win.update.bundleMarker("C:\\u\\app")).toBe("C:\\u\\app\\Sauri.exe");
     expect(win.update.resourcesDir("C:\\u\\app")).toBe("C:\\u\\app\\resources");
+    expect(win.update.relaunchesItself).toBe(true);
+    expect(win.deletesAfterExit).toBe(true);
   });
 
   // Windows paths only resolve on Windows, so this one runs on the Windows CI machine.

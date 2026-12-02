@@ -19,3 +19,8 @@ export function platformFor(os: NodeJS.Platform): Platform {
 export function currentPlatform(): Platform {
   return platformFor(process.platform);
 }
+
+/** Spawn options that keep a console program's window hidden on Windows; empty elsewhere, so other options stay as they were. */
+export function hideWindow(platform: Platform): { windowsHide?: true } {
+  return platform.serviceSpawn.windowsHide ? { windowsHide: true } : {};
+}
