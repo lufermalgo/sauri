@@ -140,6 +140,24 @@ async function main() {
     await waitFor("the setup window", 120_000, () => evaluateInSetup("typeof sauriSetup === 'object'"));
   });
 
+  await stage("first screen: the computer check", async () => {
+    // The setup window's first screen asks main for the hardware report; it must render on Linux with no blocker:
+    // the Continue button, and no failure notice.
+    const screen = await waitFor("the computer check screen", 60_000, () => evaluateInSetup(`(() => {
+      const app = document.getElementById("app");
+      const fail = [...app.querySelectorAll(".notice.fail")].map((node) => node.textContent);
+      return document.getElementById("hardware-continue") || fail.length ? { continue: !!document.getElementById("hardware-continue"), fail } : null;
+    })()`));
+    if (!screen.continue || screen.fail.length) throw new Error(`the computer check screen is blocked: ${JSON.stringify(screen.fail)}`);
+    const result = await evaluateInSetup(`sauriSetup.hardware().then(
+      (report) => ({ ok: true, report }), (error) => ({ ok: false, error: String(error) }))`);
+    if (!result?.ok) throw new Error(`the computer check failed: ${result?.error ?? "no answer"}`);
+    const { report } = result;
+    report.problems ??= [];
+    if (report.problems.length) throw new Error(`the computer check reports a blocker: ${JSON.stringify(report.problems)}`);
+    return { arch: report.arch, memory_gib: report.memoryGib, warnings: report.warnings ?? [] };
+  });
+
   await stage("first-run setup", async () => {
     const folders = { recordings: `${HOME}/Sauri/Recordings`, database: `${HOME}/Sauri/Database`, models: `${HOME}/Sauri/Models` };
     const result = await evaluateInSetup(`(async () => {
