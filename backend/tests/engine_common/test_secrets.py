@@ -34,6 +34,12 @@ KEYS = st.text(max_size=300).map(lambda text: "KEY-" + text)
 SLOW = settings(max_examples=25, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
 
 
+# File modes are POSIX; on Windows the folder ACL protects secrets. The Keychain fake is an executable script,
+# and the Keychain store exists only on macOS.
+POSIX_MODES = pytest.mark.skipif(sys.platform == "win32", reason="Windows protects the folder with its ACL")
+KEYCHAIN_FAKE = pytest.mark.skipif(sys.platform == "win32", reason="the Keychain fake is a script; macOS only")
+
+
 def _mode(path: Path) -> int:
     return stat.S_IMODE(path.stat().st_mode)
 
@@ -74,6 +80,7 @@ def test_valid_refs_are_accepted(ref: str) -> None:
 # --- FileSecretStore --------------------------------------------------------------------------------
 
 
+@POSIX_MODES
 def test_file_store_creates_private_folder_and_file(tmp_path: Path) -> None:
     root = tmp_path / "cfg" / "secrets"
     store = FileSecretStore(root)
@@ -97,6 +104,7 @@ def test_file_store_put_replaces_and_delete_removes(tmp_path: Path) -> None:
     store.delete(REF)  # idempotent
 
 
+@POSIX_MODES
 def test_file_store_tightens_a_loose_folder(tmp_path: Path) -> None:
     root = tmp_path / "secrets"
     root.mkdir(mode=0o755)
@@ -159,7 +167,8 @@ def test_file_store_round_trips_any_key(key: str, ref: str) -> None:
         store.put(ref, record)
         assert store.get(ref) == record
         (path,) = (Path(folder) / "secrets").iterdir()
-        assert _mode(path) == 0o600 and _mode(Path(folder) / "secrets") == 0o700
+        if sys.platform != "win32":
+            assert _mode(path) == 0o600 and _mode(Path(folder) / "secrets") == 0o700
 
 
 @SLOW
@@ -267,6 +276,7 @@ def _argv_calls(tmp_path: Path) -> list[list[str]]:
     return [json.loads(line)["argv"] for line in lines if "argv" in json.loads(line)]
 
 
+@KEYCHAIN_FAKE
 def test_keychain_put_sends_the_secret_by_stdin_never_argv(fake_security: Path, tmp_path: Path) -> None:
     store = KeychainSecretStore(service="sauri-test-unit", binary=str(fake_security))
     key = "sk-very-secret-key-123456"
@@ -284,6 +294,7 @@ def test_keychain_put_sends_the_secret_by_stdin_never_argv(fake_security: Path, 
     store.delete(REF)  # item not found is a no-op
 
 
+@KEYCHAIN_FAKE
 @SLOW
 @given(KEYS)
 def test_keychain_round_trips_awkward_keys(key: str) -> None:
@@ -305,6 +316,7 @@ def test_keychain_round_trips_awkward_keys(key: str) -> None:
             os.environ.pop("FAKE_SECURITY_LOG", None)
 
 
+@KEYCHAIN_FAKE
 def test_keychain_refuses_a_record_that_the_interactive_command_line_would_truncate(
     fake_security: Path, tmp_path: Path
 ) -> None:
@@ -316,6 +328,7 @@ def test_keychain_refuses_a_record_that_the_interactive_command_line_would_trunc
     store.put(REF, SecretRecord(key="K" * 2048, origin="https://" + "a" * 240 + ".com"))  # the host's maximum
 
 
+@KEYCHAIN_FAKE
 def test_keychain_put_detects_a_silent_failure(fake_security: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FAKE_SECURITY_MODE", "silent-drop")
     store = KeychainSecretStore(service="sauri-test-unit", binary=str(fake_security))
@@ -323,6 +336,7 @@ def test_keychain_put_detects_a_silent_failure(fake_security: Path, monkeypatch:
         store.put(REF, SecretRecord(key="k" * 20, origin=ORIGIN))
 
 
+@KEYCHAIN_FAKE
 def test_keychain_timeout_is_secret_unavailable(fake_security: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FAKE_SECURITY_MODE", "hang")
     store = KeychainSecretStore(service="sauri-test-unit", binary=str(fake_security), timeout_s=0.3)
@@ -348,6 +362,7 @@ def test_default_store_is_the_file_store_when_forced_or_off_macos(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # what Path.home() reads on Windows
     monkeypatch.setenv("SAURI_SECRET_STORE", "file")
     store = default_secret_store()
     assert isinstance(store, FileSecretStore) and store.root == tmp_path / ".config" / "sauri" / "secrets"
@@ -356,6 +371,7 @@ def test_default_store_is_the_file_store_when_forced_or_off_macos(
     assert isinstance(default_secret_store(), FileSecretStore)
 
 
+@KEYCHAIN_FAKE
 def test_default_store_uses_the_keychain_on_macos_only_when_it_answers(
     fake_security: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
