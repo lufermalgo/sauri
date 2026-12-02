@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Protocol
 
+from sauri_engine_common.portable import is_link, make_private, make_private_dir, open_nofollow
+
 SECURITY_BINARY: Final = "/usr/bin/security"
 KEYCHAIN_SERVICE: Final = "sauri"
 REF_PATTERN: Final = re.compile(r"[A-Za-z0-9._/-]{1,200}")
@@ -128,9 +130,9 @@ class FileSecretStore:
     def _ensure_root(self) -> None:
         try:
             self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
-            if self.root.is_symlink() or not self.root.is_dir():
+            if is_link(self.root) or not self.root.is_dir():
                 raise SecretUnavailableError
-            os.chmod(self.root, 0o700)
+            make_private_dir(self.root)
         except OSError:
             raise SecretUnavailableError from None
 
@@ -145,7 +147,7 @@ class FileSecretStore:
             raise SecretUnavailableError from None
         try:
             with os.fdopen(fd, "wb") as handle:
-                os.fchmod(handle.fileno(), 0o600)
+                make_private(handle.fileno())
                 handle.write(payload)
                 handle.flush()
                 os.fsync(handle.fileno())
@@ -157,7 +159,7 @@ class FileSecretStore:
     def get(self, ref: str) -> SecretRecord:
         path = self._path(ref)
         try:
-            fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            fd = open_nofollow(path, os.O_RDONLY)
         except OSError:
             raise SecretUnavailableError from None
         try:

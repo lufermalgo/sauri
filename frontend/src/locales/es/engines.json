@@ -346,6 +346,7 @@
       "noModelMemory": "Tu equipo tiene {{memory}} de memoria y el modelo local más pequeño pide al menos {{minimum}} GB.",
       "noModelMacos": "Este proceso solo tiene modelo local para versiones de macOS más recientes que la de tu equipo.",
       "noModelMetal": "Este proceso solo tiene modelo local para equipos con aceleración Metal, y tu equipo no la tiene.",
+      "noModelGpu": "Este proceso solo tiene modelo local para equipos con una tarjeta gráfica que Sauri pueda usar, y tu equipo no la tiene.",
       "generic": "Elegimos el modelo según la memoria y la aceleración de tu equipo.",
       "fits": "Tu equipo tiene {{memory}} de memoria: este modelo cabe sin problema.",
       "fitsMinimum": "Tu equipo tiene {{memory}} de memoria y este modelo pide al menos {{minimum}} GB: cabe sin problema."
@@ -353,7 +354,9 @@
     "limits": {
       "memory": "tu equipo tiene menos memoria de la que pide",
       "metal": "tu equipo no tiene aceleración Metal",
-      "macos": "tu versión de macOS es anterior a la que pide"
+      "macos": "tu versión de macOS es anterior a la que pide",
+      "gpu": "tu equipo no tiene una tarjeta gráfica que Sauri pueda usar",
+      "vram": "tu tarjeta gráfica tiene menos memoria de la que pide"
     },
     "lowMemorySummary": "Para que el Mac vaya más liviano, también puedes enviar los resúmenes a un servicio externo.",
     "lowMemorySummary_windows": "Para que el equipo vaya más liviano, también puedes enviar los resúmenes a un servicio externo.",
@@ -363,6 +366,7 @@
       "lower_quality_expected": "Se espera una calidad menor que con el modelo más grande.",
       "suggest_external_provider": "Si necesitas más calidad, considera un proveedor externo para este proceso.",
       "no_metal_slow": "Sin aceleración Metal este proceso será lento.",
+      "no_gpu_slow": "Sin una tarjeta gráfica que Sauri pueda usar este proceso será lento. Puedes seguir así o usar un proveedor externo.",
       "low_memory_slow": "Con menos de 16 GB de memoria Sauri funciona, pero procesa más despacio y puede volver lento el Mac mientras trabaja. Recomendamos 16 GB o más.",
       "low_memory_slow_windows": "Con menos de 16 GB de memoria Sauri funciona, pero procesa más despacio y puede volver lento el equipo mientras trabaja. Recomendamos 16 GB o más.",
       "low_memory_slow_linux": "Con menos de 16 GB de memoria Sauri funciona, pero procesa más despacio y puede volver lento el equipo mientras trabaja. Recomendamos 16 GB o más."

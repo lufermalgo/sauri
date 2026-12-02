@@ -19,7 +19,7 @@ The installed app is one Electron process that starts and supervises the rest (`
 | **api** | `backend/app/main.py` (`uvicorn app.main:app`) | FastAPI. Serves the portal (`app/portal/static.py`), ingestion, meetings, media, settings. | `127.0.0.1:41750` | Starts after migrations (`alembic upgrade head`). The portal opens once it answers `/health`. |
 | **worker** | `backend/app/worker.py` (`python -m app.worker`) | Consumes queue jobs (`transcribe`, `diarize`, `summarize`), runs sweepers (orphans, stale requests, retention, thumbnails). | none | Starts last, after the engines, so it never sends a job to an engine that is not listening. |
 | **asr-engine** | `backend/asr-engine/native_main.py` | Transcription: Parakeet on Core ML when installed and verified, else whisper.cpp on Metal. | `41751` | Behind the open portal; blocked (not faked) while its model files are missing. |
-| **diar-engine** | `backend/diar-engine/native_main.py` | Speakers: Senko on Core ML. | `41752` | Blocked until the downloadable speaker component is installed. |
+| **diar-engine** | `backend/diar-engine/native_main.py` | Speakers: Senko on Core ML on macOS; the same pipeline on ONNX Runtime (CPU, no torch) elsewhere (`backend/diar-engine/onnx_diarizer/`). | `41752` | Blocked until the downloadable speaker component is installed. |
 | **llm-engine** | `backend/llm-engine/native_main.py` | Authenticated chat gateway for summaries. | `41753` | Always up; it starts `llama-server` on demand. |
 | **llama-server** | runtime `bin/llama-server` | llama.cpp inference, child of llm-engine. | `41754` | Lazy; released after 120 s idle (5 s on low memory). |
 | **host-engine** | `backend/host-engine/native_main.py` | Host administration: model installs, components, provider secrets, engine status, ChatGPT sign-in. | `41755` | Behind the open portal. Every route needs the management token. |
@@ -46,7 +46,7 @@ Other processes:
 | Logs | `~/Library/Logs/Sauri/` | `~/Library/Logs/Sauri-dev/` |
 | Runtime (Python, PostgreSQL, ffmpeg, whisper.cpp, llama.cpp) | inside `Sauri.app/Contents/Resources/runtime` | `~/Library/Caches/sauri-runtime-build/runtime-current` (`SAURI_RUNTIME_DIR`) |
 
-Inside app support (`desktop/src/main/paths.ts`, `appPaths`):
+Inside app support (`desktop/src/main/paths.ts`, `appPaths`; the per-OS values live in `desktop/src/main/platform/`):
 
 | Path | Holds |
 |---|---|
@@ -170,7 +170,7 @@ local apps such as Ollama or LM Studio, Deepgram, AssemblyAI, a ChatGPT plan sig
 
 | Path | What |
 |---|---|
-| `desktop/src/main/` | Electron main: `services.ts` (what runs), `ports.ts`, `paths.ts`, `config.ts`, `setup.ts`, `updater.ts`, `releases.ts`, `tray.ts`, `relocate.ts` (move folders), `uninstall.ts`. |
+| `desktop/src/main/` | Electron main: `services.ts` (what runs), `ports.ts`, `paths.ts`, `config.ts`, `setup.ts`, `updater.ts`, `releases.ts`, `tray.ts`, `relocate.ts` (move folders), `uninstall.ts`, `platform/` (what differs per OS: paths, service environment, process control, database transport, updater; `mac.ts`, `win.ts`). |
 | `desktop/scripts/` | `build-runtime.sh`, `stage.mjs`, `verify-package.mjs`, `package-diar-component.sh`, `dev.mjs`. |
 | `desktop/electron-builder.json`, `runtime-manifest.json` | Packaging config; pinned runtime artifacts. |
 | `backend/app/` | API and worker: `ingestion`, `meetings`, `transcription`, `diarization`, `summaries`, `engines`, `media`, `local`, `auth`, `infra`, `retention`, `thumbnails`, `portal`. |

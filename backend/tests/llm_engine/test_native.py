@@ -197,7 +197,7 @@ async def test_health_success_from_dead_child_is_rejected(native: ModuleType, mo
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
 
-    process = SimpleNamespace(returncode=None)
+    process = SimpleNamespace(returncode=None, pid=-1)  # never signalled: the test resets the server below
     monkeypatch.setattr(native.asyncio, "create_subprocess_exec", AsyncMock(return_value=process))
 
     def respond(request: httpx.Request) -> httpx.Response:
@@ -210,6 +210,7 @@ async def test_health_success_from_dead_child_is_rejected(native: ModuleType, mo
                 await native.server.start(client)
         finally:
             native.server.process = None  # This test uses no actual child PID.
+            native.server.tree = None
 
 
 async def test_stop_kills_process_group_including_helpers(native: ModuleType, tmp_path: Path) -> None:
