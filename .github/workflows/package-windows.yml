@@ -358,6 +358,11 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
+      # The PostgreSQL watcher against the installed runtime's real PostgreSQL: stale pid files and crashes.
+      - name: Check the PostgreSQL watcher on real PostgreSQL
+        if: matrix.account == 'administrator'
+        shell: pwsh
+        run: node desktop/scripts/pg-watch-windows-check.mjs "$env:LOCALAPPDATA\Programs\Sauri\resources\runtime"
       - name: Process the synthetic recording end to end on the CPU, quit and uninstall
         if: matrix.account == 'administrator'
         env:

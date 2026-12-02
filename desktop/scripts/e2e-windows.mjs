@@ -243,6 +243,30 @@ async function main() {
     return { engines };
   });
 
+  await stage("crash, then start again with the server left running", async () => {
+    // A crash ends Sauri and the processes in its job (the watcher, the API, the engines), not PostgreSQL, which pg_ctl
+    // started outside it. The next start must take that server back, not stop at "another program on its port".
+    const pgCtl = path.join(INSTALL_DIR, "resources", "runtime", "pg", "bin", "pg_ctl.exe");
+    const pgdata = path.join(FOLDERS.database, "pgdata");
+    const postmaster = () => Number(fs.readFileSync(path.join(pgdata, "postmaster.pid"), "utf8").split(/\r?\n/)[0]);
+    const left = postmaster();
+    const exited = new Promise((resolve) => app.once("exit", resolve));
+    execFileSync("taskkill.exe", ["/F", "/PID", String(app.pid)], { stdio: "ignore", windowsHide: true });
+    await exited;
+    const stillRunning = spawnSync(pgCtl, ["status", "-D", pgdata], { windowsHide: true }).status === 0;
+    if (!stillRunning) throw new Error("the server did not outlive the crash; this stage tests nothing");
+    app = spawn(APP, [`--remote-debugging-port=${DEVTOOLS_PORT}`], { env: appEnv(), stdio: ["ignore", log, log] });
+    await waitFor("the API after the restart", 180_000, async () => (await fetch(`${API}/health`)).ok);
+    const engines = await waitFor("asr, diar and llm after the restart", 15 * 60_000, async () => {
+      const status = await api("GET", "/api/v1/engines/status");
+      const states = Object.fromEntries(status.engines.map((engine) => [engine.id, engine.state]));
+      return ["asr", "diar", "llm"].every((id) => states[id] === "running") ? states : undefined;
+    }, 5000);
+    const fresh = postmaster();
+    if (fresh === left) throw new Error(`the server left behind (PID ${left}) was not replaced by a fresh start`);
+    return { left_behind_pid: left, fresh_pid: fresh, engines };
+  });
+
   const meetingId = `e2e-${Date.now()}`;
   await stage("upload the synthetic recording", async () => {
     const form = new FormData();
