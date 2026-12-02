@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { HardDrive, LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 import {
   desktopBridge,
   type FolderKind,
@@ -9,7 +9,7 @@ import {
   type SauriDesktop,
 } from "../../desktop-bridge";
 import { UpdateSettings } from "./UpdateSettings";
-import { Button, Card, Icon, ProgressBar, Skeleton } from "../ui";
+import { Button, Icon, ProgressBar, Skeleton } from "../ui";
 import { formatBytes } from "./engineLabels";
 import { t, useT } from "../../i18n";
 
@@ -85,10 +85,14 @@ function BrowserOnly() {
   const { t } = useT();
   return (
     <div className="settings-stack">
-      <Card className="settings-card" aria-labelledby="settings-storage-browser">
-        <h3 id="settings-storage-browser" className="settings-card-title">{t("settings:storage.browserOnly")}</h3>
-        <p className="settings-help">{t("settings:storage.browserOnlyHelp")}</p>
-      </Card>
+      <div className="ui-group">
+        <section className="ui-group-row" aria-labelledby="settings-storage-browser">
+          <div className="settings-row-text">
+            <h3 id="settings-storage-browser" className="settings-row-title">{t("settings:storage.browserOnly")}</h3>
+            <p className="settings-help">{t("settings:storage.browserOnlyHelp")}</p>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
@@ -165,22 +169,21 @@ function DesktopStorage({ bridge }: { bridge: SauriDesktop }) {
           <Button variant="secondary" onClick={read}>{t("settings:storage.retry")}</Button>
         </div>
       )}
-      {load.status === "ready" &&
-        load.folders.map((folder) => {
-          const titleId = `settings-storage-${folder.kind}`;
-          const message = outcome?.folder === folder.kind ? outcome.message : null;
-          return (
-            <Card key={folder.kind} className="settings-card settings-storage" aria-labelledby={titleId}>
-              <div className="settings-storage-row">
-                <Icon icon={HardDrive} />
+      {load.status === "ready" && (
+        <div className="ui-group">
+          {load.folders.map((folder) => {
+            const titleId = `settings-storage-${folder.kind}`;
+            const message = outcome?.folder === folder.kind ? outcome.message : null;
+            return (
+              <section key={folder.kind} className="ui-group-row settings-storage" aria-labelledby={titleId}>
                 <div className="settings-storage-text">
-                  <h3 id={titleId} className="settings-card-title">{kindName(folder.kind)}</h3>
+                  <h3 id={titleId} className="settings-row-title">{kindName(folder.kind)}</h3>
                   <p className="settings-help">{t(`settings:storage.kinds.${folder.kind}.hint`)}</p>
                   <code className="settings-storage-path">{folder.path}</code>
                   {folder.usedBytes === null ? (
                     <p className="ui-field-error">{t("settings:storage.missing")}</p>
                   ) : (
-                    <p className="settings-help">
+                    <p className="settings-help settings-storage-usage">
                       {t("settings:storage.used", { size: formatBytes(folder.usedBytes) })}
                       {folder.freeBytes !== null && ` · ${t("settings:storage.free", { size: formatBytes(folder.freeBytes) })}`}
                     </p>
@@ -202,10 +205,11 @@ function DesktopStorage({ bridge }: { bridge: SauriDesktop }) {
                 >
                   {t("settings:storage.change")}
                 </Button>
-              </div>
-            </Card>
-          );
-        })}
+              </section>
+            );
+          })}
+        </div>
+      )}
       {bridge.updates && <UpdateSettings updates={bridge.updates} />}
     </div>
   );

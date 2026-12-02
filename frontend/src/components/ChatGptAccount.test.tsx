@@ -112,7 +112,8 @@ async function renderReady(
   await waitFor(() => expect(screen.getByRole("button", { name: t("engines:add") })).toBeEnabled());
 }
 
-const card = (name: string) => screen.getByRole("heading", { level: 4, name }).closest("section")!;
+/** A provider's row of the grouped list (the list item its name heads). */
+const card = (name: string) => screen.getByRole("heading", { level: 4, name }).closest("li")!;
 
 beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
@@ -156,7 +157,20 @@ describe("Codex (plan ChatGPT) card", () => {
     expect(within(list).getByText(t("engines:addDialog.none"))).toBeInTheDocument();
   });
 
-  it("offers the connect button on its card, with no key row", async () => {
+  // Regression: the old card's edit and delete buttons overflowed its right edge beside «Conectar con Codex».
+  it("keeps the switch and «›» in the row's control cell and «Conectar» in the wrapping text cell", async () => {
+    await renderReady([planProvider()], DISCONNECTED);
+    const row = card(PLAN);
+    const connect = await within(row).findByRole("button", { name: t("engines:account.connectLabel", NAME) });
+    const controls = row.querySelector(":scope > .engines-provider-controls")!;
+    expect(controls).toContainElement(within(row).getByRole("switch", { name: PLAN }));
+    expect(controls).toContainElement(within(row).getByRole("button", { name: t("engines:card.edit", { name: PLAN }) }));
+    expect(controls).not.toContainElement(connect);
+    expect(row.querySelector(":scope > .engines-provider-main")).toContainElement(connect);
+    expect(within(row).queryByRole("button", { name: t("engines:card.remove", { name: PLAN }) })).toBeNull();
+  });
+
+  it("offers the connect button on its row, with no key row", async () => {
     await renderReady([planProvider()], DISCONNECTED);
     const tile = within(card(PLAN));
     expect(await tile.findByRole("button", { name: t("engines:account.connectLabel", NAME) })).toHaveTextContent(t("engines:account.connect"));

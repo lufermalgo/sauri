@@ -94,7 +94,7 @@ function Suggestions(props: AddModelDialogProps & { allowsCustom: boolean; retur
       {suggestions.length > 0 ? (
         <section className="local-add-section" aria-labelledby={`local-add-suggested-${process}`}>
           <h3 id={`local-add-suggested-${process}`} className="settings-group-title">{t("engines:local.add.suggested")}</h3>
-          <ul className="engines-local-models">
+          <ul className="ui-group engines-local-models">
             {suggestions.map((model, index) => {
               const running = jobRunning && job.model_id === model.id ? job : null;
               const name = displayName(model);
@@ -103,7 +103,7 @@ function Suggestions(props: AddModelDialogProps & { allowsCustom: boolean; retur
               const reason = recommendedHere && recommendation ? reasonText(recommendation, hardware) : shortNote(model, options);
               const room = roomNote(model);
               return (
-                <li key={model.id} className="engines-local-row" aria-labelledby={titleId}>
+                <li key={model.id} className="ui-group-row engines-local-row" aria-labelledby={titleId}>
                   <div className="engines-local-row-main">
                     <div className="engines-local-row-head">
                       <span id={titleId} className="engines-local-model-name">{name}</span>

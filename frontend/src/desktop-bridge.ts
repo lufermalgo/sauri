@@ -103,6 +103,11 @@ export interface WindowState {
 export interface SauriDesktop {
   /** Missing in app versions that kept the system's title bar. */
   titleBar?: TitleBar;
+  /**
+   * `sidebar`: the window draws macOS's sidebar material under a transparent page, so the portal leaves its side
+   * panel see-through. Missing when the app keeps an opaque window (the default).
+   */
+  vibrancy?: "sidebar";
   getWindowState?(): Promise<WindowState>;
   /** Each time the window enters or leaves full screen; returns the function that stops listening. */
   onWindowState?(listener: (state: WindowState) => void): () => void;

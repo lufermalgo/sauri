@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent, Ref } from "react";
-import { ArrowUpDown, CalendarRange, Check, FilterX, Search, X } from "lucide-react";
+import { ArrowUpDown, CalendarRange, FilterX, Search, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { DEFAULT_LIBRARY_SORT, type LibraryQuery, type LibrarySort } from "../library-query";
 import { Button, Icon, Menu, MenuItem, Popover, TextField, useTooltip } from "./ui";
@@ -146,7 +146,6 @@ export function LibraryToolbar({ query, onChange, selectAll }: LibraryToolbarPro
         {SORT_OPTIONS.map((option) => (
           <MenuItem key={option.value} checked={option.value === query.sort}
             onSelect={() => onChange({ ...query, sort: option.value })}>
-            <span className="library-check">{option.value === query.sort && <Icon icon={Check} />}</span>
             {t(option.labelKey)}
           </MenuItem>
         ))}

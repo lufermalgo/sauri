@@ -51,3 +51,26 @@ describe("speaker dock row density", () => {
     expect(name).toMatch(/white-space:\s*nowrap/);
   });
 });
+
+describe("meeting player geometry (Glass 2026)", () => {
+  it("rounds the video at 12px and floats the controls as a capsule", () => {
+    expect(rule(".meeting-player video")).toMatch(/border-radius:\s*var\(--ds-radius-md\)/);
+    expect(rule(".meeting-player-controls")).toMatch(/border-radius:\s*var\(--ds-radius-pill\)/);
+    expect(rule(".meeting-player-frame--video .meeting-player-controls")).toMatch(/position:\s*absolute/);
+  });
+
+  it("dims the bottom of the video with a token color at 35%, never a literal", () => {
+    expect(rule(".meeting-player-frame--video::after")).toMatch(/color-mix\(in srgb, var\(--ds-nav-bg\) 35%, transparent\)/);
+  });
+
+  it("draws the timeline track at 8px and 12px on hover, with a 2px playhead", () => {
+    expect(rule(".meeting-timeline-segments")).toMatch(/height:\s*8px/);
+    expect(css).toMatch(/\.meeting-timeline-segments \{ height: 12px; \}/);
+    expect(rule(".meeting-timeline-position")).toMatch(/width:\s*2px/);
+  });
+
+  it("shows times in the system font with tabular numerals, never in mono", () => {
+    expect(css).not.toMatch(/font-family:\s*var\(--ds-font-mono\)/);
+    expect(rule(".meeting-duration, .meeting-control-time, .meeting-timestamp")).toMatch(/tabular-nums/);
+  });
+});

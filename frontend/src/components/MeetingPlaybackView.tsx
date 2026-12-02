@@ -1,5 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Button, Skeleton, SkeletonLines } from "./ui";
+import React, { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Maximize, Minimize, Pause, Play, Volume1, Volume2, VolumeX } from "lucide-react";
+import { Icon, Menu, MenuItem, Popover, Skeleton, SkeletonLines } from "./ui";
+import { formatClock } from "./ui/TimeChip";
 import "../styles/meeting.css";
 import { SpeakerTimeline, type TimelineTurn } from "./SpeakerTimeline";
 import type { PlaybackManifest } from "../api";
@@ -9,6 +11,7 @@ import {
   type PlaybackState,
 } from "./PlaybackController";
 import { useT } from "../i18n";
+import { formatNumber } from "../i18n/format";
 
 interface MeetingPlaybackViewProps {
   timelineTurns?: TimelineTurn[];
@@ -16,6 +19,8 @@ interface MeetingPlaybackViewProps {
   manifest: PlaybackManifest | null;
   loading: boolean;
   error: string | null;
+  /** The meeting is still being recorded: no recording to load yet, which is not an error. */
+  recordingInProgress?: boolean;
   onRefreshManifest?: (currentTimeMs: number) => Promise<PlaybackManifest>;
   onSeekToReady?: (seekTo: ((timeMs: number, play?: boolean) => void) | undefined) => void;
   onPlayIntervalReady?: (playInterval: ((startMs: number, endMs: number) => Promise<void>) | undefined) => void;
@@ -25,6 +30,9 @@ interface MeetingPlaybackViewProps {
 }
 
 const DEFAULT_VIDEO_RATIO = 16 / 9;
+export const PLAYBACK_RATES = [0.75, 1, 1.25, 1.5, 2] as const;
+/** How long the floating controls stay over a playing video without pointer movement or keyboard focus. */
+export const CONTROLS_HIDE_MS = 2500;
 
 const INITIAL_STATE: PlaybackState = {
   currentTimeMs: 0,
@@ -36,11 +44,19 @@ const INITIAL_STATE: PlaybackState = {
   selectedSourceId: null,
 };
 
-function formatTime(milliseconds: number): string {
-  const totalSeconds = Math.floor(milliseconds / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
+function rateLabel(rate: number): string {
+  return `${formatNumber(rate, { maximumFractionDigits: 2 })}×`;
+}
+
+/** Keyboard focus (not a mouse click) inside the controls keeps them up. */
+function hasKeyboardFocus(container: HTMLElement): boolean {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || !container.contains(active)) return false;
+  try {
+    return active.matches(":focus-visible");
+  } catch {
+    return true;
+  }
 }
 
 export function MeetingPlaybackView({
@@ -49,6 +65,7 @@ export function MeetingPlaybackView({
   keyPointTimes,
   loading,
   error,
+  recordingInProgress = false,
   onRefreshManifest,
   onSeekToReady,
   onPlayIntervalReady,
@@ -69,7 +86,10 @@ export function MeetingPlaybackView({
   const refreshAttempted = useRef(false);
   // The picture, its controls and the timeline go full screen together, so pause and seek stay at hand.
   const stageRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<HTMLFieldSetElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [controlsShown, setControlsShown] = useState(true);
+  const hideTimer = useRef<ReturnType<typeof setTimeout>>();
 
   useEffect(() => {
     const onFullscreenChange = () => setIsFullscreen(
@@ -108,6 +128,7 @@ export function MeetingPlaybackView({
     currentManifest?.muxed_video_source !== undefined;
   const isSeparateWithVideo = mediaMode === "separate" && playableVideoSources.length > 0;
   const needsAudio = mediaMode !== "muxed";
+  const hasVideo = isMuxed || isSeparateWithVideo;
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -175,6 +196,37 @@ export function MeetingPlaybackView({
     };
   }, [currentManifest, isMuxed, isSeparateWithVideo, needsAudio, onSeekToReady, onPlayIntervalReady, onPauseReady, playableVideoSources]);
 
+  // Over a playing video the controls fade out after a pause in activity; an open menu or popover, or keyboard
+  // focus inside them, keeps them up until it ends.
+  const autoHide = hasVideo && state.isPlaying;
+  const scheduleHide = useCallback(() => {
+    clearTimeout(hideTimer.current);
+    const tryHide = () => {
+      const controls = controlsRef.current;
+      if (controls && (controls.querySelector('[aria-expanded="true"]') || hasKeyboardFocus(controls))) {
+        hideTimer.current = setTimeout(tryHide, CONTROLS_HIDE_MS);
+        return;
+      }
+      setControlsShown(false);
+    };
+    hideTimer.current = setTimeout(tryHide, CONTROLS_HIDE_MS);
+  }, []);
+
+  useEffect(() => {
+    if (!autoHide) {
+      clearTimeout(hideTimer.current);
+      setControlsShown(true);
+      return;
+    }
+    scheduleHide();
+    return () => clearTimeout(hideTimer.current);
+  }, [autoHide, scheduleHide]);
+
+  function revealControls() {
+    setControlsShown(true);
+    if (autoHide) scheduleHide();
+  }
+
   async function refreshSource() {
     if (refreshAttempted.current) {
       controllerRef.current?.pause();
@@ -216,6 +268,14 @@ export function MeetingPlaybackView({
     setState(controller.getState());
   }
 
+  /** Applies a controller change that may not fire a media event (rate, volume, mute, source). */
+  function control(change: (controller: PlaybackController) => void) {
+    const controller = controllerRef.current;
+    if (!controller) return;
+    change(controller);
+    setState(controller.getState());
+  }
+
   function toggleFullscreen() {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     else void stageRef.current?.requestFullscreen().catch(() => undefined);
@@ -228,6 +288,10 @@ export function MeetingPlaybackView({
     {sidePanel}
   </div>;
   if (!currentManifest) {
+    if (recordingInProgress) return <>
+      <p role="status" className="meeting-player-notice">{t("meeting:stillRecording")}</p>
+      {sidePanel}
+    </>;
     return <>
       <p role={error ? "alert" : "status"}>{error ? t("meeting:playbackLoadFailed") : t("meeting:playbackUnavailable")}</p>
       {sidePanel}
@@ -236,10 +300,15 @@ export function MeetingPlaybackView({
 
   const activeError = error ? t("meeting:playbackLoadFailed") : playbackError;
   const hasPlayableMedia = isMuxed || needsAudio;
-  const hasVideo = isMuxed || isSeparateWithVideo;
   const manifestDurationMs = currentManifest.duration_seconds > 0 ? currentManifest.duration_seconds * 1000 : null;
   const durationMs = state.durationMs ?? manifestDurationMs;
   const onVideoClick = controlsDisabled ? undefined : togglePlayback;
+  const showQuality = !isMuxed && isSeparateWithVideo && playableVideoSources.length > 1;
+  const selectedSourceId = state.selectedSourceId ?? playableVideoSources[0]?.id ?? "";
+  const selectedSource = playableVideoSources.find(source => source.id === selectedSourceId);
+  const volumeIcon = state.muted || state.volume === 0 ? VolumeX : state.volume < 0.5 ? Volume1 : Volume2;
+  const frameClass = `meeting-player-frame meeting-player-frame--${hasVideo ? "video" : "audio"}` +
+    (controlsShown ? "" : " meeting-player-frame--idle");
 
   return (
     <div className={`meeting-player${sidePanel && hasVideo ? " meeting-player--docked" : ""}`}
@@ -247,7 +316,8 @@ export function MeetingPlaybackView({
       {loading && <p role="status">{t("meeting:playbackMetadataLoading")}</p>}
       {activeError && <p role="alert">{activeError}</p>}
       {!hasPlayableMedia && <p role="status">{t("meeting:playbackUnavailable")}</p>}
-      <div className="meeting-player-stage" ref={stageRef}>
+      <div className="meeting-player-stage" ref={stageRef} onPointerMove={revealControls} onFocus={revealControls}>
+      <div className={frameClass}>
       {isMuxed ? (
         <video
           ref={videoRef}
@@ -282,87 +352,57 @@ export function MeetingPlaybackView({
           )}
         </>
       )}
-      <div className="meeting-player-controls" aria-label={t("meeting:controls")}>
-        <Button variant="ghost" className="meeting-control-button"
-          type="button"
+      <fieldset ref={controlsRef} disabled={controlsDisabled} aria-label={t("meeting:controls")}
+        className={`meeting-player-controls ui-glass ui-glass--float${hasVideo ? " ui-glass--clear" : ""}`}>
+        <button type="button" className="ui-icon-button ui-icon-button--ghost meeting-control-button"
           aria-label={state.isPlaying ? t("meeting:pause") : t("meeting:play")}
-          disabled={controlsDisabled}
           onClick={togglePlayback}
-        ><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
-          <path d={state.isPlaying ? "M4 3h3v10H4zM9 3h3v10H9z" : "M5 3 13 8 5 13Z"} fill="currentColor" />
-        </svg></Button>
-        <label className="meeting-control-seek">
-          <span className="meeting-sr-only">{t("meeting:seek")}</span>
-          <input
-            type="range"
-            aria-label={t("meeting:seek")}
-            min="0"
-            max={durationMs ?? 0}
-            step="100"
-            value={state.currentTimeMs}
-            disabled={controlsDisabled || durationMs === null}
-            onChange={(event) => controllerRef.current?.seekTo(Number(event.currentTarget.value))}
-          />
-        </label>
-        <span className="meeting-control-time" aria-live="off">{formatTime(state.currentTimeMs)} / {durationMs === null ? "--:--" : formatTime(durationMs)}</span>
-        <label className="meeting-control-speed">
-          <span className="meeting-sr-only">{t("meeting:speed")}</span>
-          <select
-            aria-label={t("meeting:speed")}
-            value={state.playbackRate}
-            disabled={controlsDisabled}
-            onChange={(event) => controllerRef.current?.setPlaybackRate(Number(event.currentTarget.value))}
-          >
-            {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => <option key={rate} value={rate}>{rate}×</option>)}
-          </select>
-        </label>
-        <label className="meeting-control-volume">
-          <span className="meeting-sr-only">{t("meeting:volume")}</span>
-          <input
-            type="range"
-            aria-label={t("meeting:volume")}
-            min="0"
-            max="1"
-            step="0.05"
-            value={state.volume}
-            disabled={controlsDisabled}
-            onChange={(event) => controllerRef.current?.setVolume(Number(event.currentTarget.value))}
-          />
-        </label>
-        <Button variant="ghost" className="meeting-control-button"
-          type="button"
-          aria-label={state.muted ? t("meeting:unmute") : t("meeting:mute")}
-          disabled={controlsDisabled}
-          onClick={() => controllerRef.current?.setMuted(!state.muted)}
-        ><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
-          <path d="M2 6h3l4-3v10l-4-3H2Z" fill="currentColor" />
-          <path d={state.muted ? "m11 6 4 4m0-4-4 4" : "M11 5q5 3 0 6"}
-            fill="none" stroke="currentColor" strokeWidth="1.5" />
-        </svg></Button>
-        {!isMuxed && isSeparateWithVideo && playableVideoSources.length > 1 && (
-          <label className="meeting-control-quality">
-            <span className="meeting-sr-only">{t("meeting:quality")}</span>
-            <select
-              aria-label={t("meeting:quality")}
-              value={state.selectedSourceId ?? playableVideoSources[0]?.id ?? ""}
-              disabled={controlsDisabled}
-              onChange={(event) => controllerRef.current?.selectSource(event.currentTarget.value)}
-            >
-              {playableVideoSources.map((source) => <option key={source.id} value={source.id}>{source.label}</option>)}
-            </select>
-          </label>
+        ><Icon icon={state.isPlaying ? Pause : Play} size={16} fill="currentColor" /></button>
+        <span className="meeting-control-time" aria-live="off">
+          {formatClock(state.currentTimeMs)} / {durationMs === null ? "--:--" : formatClock(durationMs)}
+        </span>
+        <Menu label={t("meeting:speedCurrent", { rate: rateLabel(state.playbackRate) })} className="meeting-control-menu"
+          trigger={rateLabel(state.playbackRate)}
+          triggerClassName="ui-icon-button ui-icon-button--ghost meeting-control-button meeting-control-button--text">
+          {PLAYBACK_RATES.map(rate => <MenuItem key={rate} checked={state.playbackRate === rate}
+            onSelect={() => control(controller => controller.setPlaybackRate(rate))}>{rateLabel(rate)}</MenuItem>)}
+        </Menu>
+        <Popover label={t("meeting:volume")} className="meeting-control-volume"
+          triggerClassName="ui-icon-button ui-icon-button--ghost meeting-control-button"
+          trigger={<Icon icon={volumeIcon} size={16} />}>
+          <div className="meeting-volume">
+            <input type="range" aria-label={t("meeting:volume")} min="0" max="1" step="0.05"
+              value={state.muted ? 0 : state.volume}
+              aria-valuetext={`${formatNumber(state.muted ? 0 : state.volume, { style: "percent" })}`}
+              onChange={event => {
+                const volume = Number(event.currentTarget.value);
+                control(controller => {
+                  controller.setVolume(volume);
+                  if (volume > 0 && controller.getState().muted) controller.setMuted(false);
+                });
+              }} />
+            <button type="button" className="ui-icon-button ui-icon-button--ghost"
+              aria-label={state.muted ? t("meeting:unmute") : t("meeting:mute")} aria-pressed={state.muted}
+              onClick={() => control(controller => controller.setMuted(!state.muted))}>
+              <Icon icon={state.muted ? VolumeX : Volume2} size={16} />
+            </button>
+          </div>
+        </Popover>
+        {showQuality && (
+          <Menu label={t("meeting:qualityCurrent", { quality: selectedSource?.label ?? "" })} className="meeting-control-menu"
+            trigger={selectedSource?.label ?? ""}
+            triggerClassName="ui-icon-button ui-icon-button--ghost meeting-control-button meeting-control-button--text">
+            {playableVideoSources.map(source => <MenuItem key={source.id} checked={source.id === selectedSourceId}
+              onSelect={() => control(controller => controller.selectSource(source.id))}>{source.label}</MenuItem>)}
+          </Menu>
         )}
         {hasVideo && document.fullscreenEnabled && (
-          <Button variant="ghost" className="meeting-control-button"
-            type="button"
+          <button type="button" className="ui-icon-button ui-icon-button--ghost meeting-control-button"
             aria-label={isFullscreen ? t("meeting:exitFullscreen") : t("meeting:fullscreen")}
-            disabled={controlsDisabled}
             onClick={toggleFullscreen}
-          ><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
-            <path d={isFullscreen ? "M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" : "M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"}
-              fill="none" stroke="currentColor" strokeWidth="1.5" />
-          </svg></Button>
+          ><Icon icon={isFullscreen ? Minimize : Maximize} size={16} /></button>
         )}
+      </fieldset>
       </div>
       <SpeakerTimeline turns={timelineTurns} durationMs={currentManifest.duration_seconds * 1000}
         currentTimeMs={state.currentTimeMs} keyPointTimes={keyPointTimes} disabled={controlsDisabled}

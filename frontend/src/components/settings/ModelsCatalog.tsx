@@ -45,11 +45,8 @@ export function ModelsCatalog({ providers, canTurnOn, entries, refreshing, onRef
   });
 
   return (
-    <section className="engines-section" aria-labelledby={`${ids}-title`}>
-      <div className="engines-section-head">
-        <h3 id={`${ids}-title`} className="engines-section-title">{t("engines:catalog.title")}</h3>
-        <p className="settings-help">{t("engines:catalog.help")}</p>
-      </div>
+    <section className="settings-section" aria-labelledby={`${ids}-title`}>
+      <h3 id={`${ids}-title`} className="ui-group-title">{t("engines:catalog.title")}</h3>
       <div className="engines-catalog-tools">
         <label className="engines-search">
           <span className="engines-search-label">{t("engines:catalog.search")}</span>
@@ -72,17 +69,17 @@ export function ModelsCatalog({ providers, canTurnOn, entries, refreshing, onRef
         </Button>
       </div>
 
-      {providers.length === 0 && <p className="settings-help">{t(canTurnOn ? "engines:catalog.empty" : "engines:catalog.emptyNone")}</p>}
-      {providers.length > 0 && visible.length === 0 && <p role="status" className="settings-help">{t("engines:catalog.noMatches")}</p>}
+      {providers.length === 0 && <p className="settings-footnote">{t(canTurnOn ? "engines:catalog.empty" : "engines:catalog.emptyNone")}</p>}
+      {providers.length > 0 && visible.length === 0 && <p role="status" className="settings-footnote">{t("engines:catalog.noMatches")}</p>}
       {visible.length > 0 && (
-        <ul className="engines-catalog" aria-label={t("engines:catalog.listLabel")}>
+        <ul className="ui-group engines-catalog" aria-label={t("engines:catalog.listLabel")}>
           {visible.map((provider) => {
             const entry = entries[provider.id] ?? { status: "loading" as const };
             const expanded = open.has(provider.id) || (needle !== "" && entry.status === "ready");
             const panelId = `${ids}-${provider.id}`;
             const models = entry.status === "ready" ? entry.models.filter((model) => !needle || matches(model, needle)) : [];
             return (
-              <li key={provider.id} className="engines-catalog-row">
+              <li key={provider.id} className="ui-group-row engines-catalog-row">
                 <button
                   type="button"
                   className="engines-catalog-head"
@@ -129,6 +126,7 @@ export function ModelsCatalog({ providers, canTurnOn, entries, refreshing, onRef
           })}
         </ul>
       )}
+      <p className="settings-footnote">{t("engines:catalog.help")}</p>
     </section>
   );
 }

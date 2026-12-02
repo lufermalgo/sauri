@@ -1,7 +1,7 @@
 /*
- * Models and engines screen: the linked provider cards and the «Agregar» list, the model catalog, the provider dialog and the
- * engine picker of each process. Only design tokens; the state of a provider is always a word in a badge,
- * never a color alone (DESIGN.md section 10).
+ * Models and engines screen: the linked providers as rows of a grouped list and the «Agregar» list, the model catalog,
+ * the provider dialog and the engine picker of each process. Only design tokens; the state of a provider is always a
+ * word in a badge, never a color alone (DESIGN.md section 10).
  */
 .engines {
   min-width: 0;
@@ -12,40 +12,9 @@
   gap: 2px;
 }
 
-.engines-section {
-  display: grid;
-  gap: var(--ds-space-3);
-  min-width: 0;
-}
-
-.engines-section-head {
-  display: grid;
-  gap: 2px;
-}
-
-.engines-section-title {
-  margin: 0;
-  font-size: var(--ds-text-lg);
-  font-weight: var(--ds-weight-semibold);
-}
-
-.engines-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
-  gap: var(--ds-space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.engines-grid-item {
-  display: flex;
-  min-width: 0;
-}
-
-/* Said when nothing is linked yet, above the «Agregar» tile. */
+/* Said when nothing is linked yet, above the list that holds only «Agregar». */
 .engines-empty {
-  margin: 0;
+  margin: 0 0 var(--ds-space-2) var(--ds-space-3);
   color: var(--ds-fg);
   font-size: var(--ds-text-sm);
 }
@@ -84,152 +53,216 @@
   height: 62%;
 }
 
-.ui-card--dimmed .engines-logo {
-  color: var(--ds-fg-muted);
-  background: transparent;
+/*
+ * A linked provider is a row: logo, name with its state, the facts and uses in small text, and a control cell
+ * (switch, its state in words, «›») that never shrinks, so nothing in it can cross the group's edge.
+ */
+.engines-providers > .ui-group-row + .ui-group-row::before {
+  left: calc(var(--ds-space-3) * 2 + 22px);
 }
 
-.engines-card {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--ds-space-3);
+.ui-group-row.engines-provider {
+  align-items: flex-start;
+  padding-block: 10px;
+}
+
+.engines-provider > .engines-logo {
+  margin-top: 1px;
+}
+
+.engines-provider-main {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
   min-width: 0;
 }
 
-.engines-card-head {
+.engines-provider-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--ds-space-2);
-}
-
-.engines-card-names {
-  flex: 1;
+  gap: 2px var(--ds-space-2);
   min-width: 0;
 }
 
-.engines-card-title {
+.engines-provider-name {
+  min-width: 0;
   margin: 0;
   font-size: var(--ds-text-md);
   font-weight: var(--ds-weight-semibold);
   overflow-wrap: anywhere;
 }
 
-.engines-card-kind {
-  margin: 0;
+.engines-provider-kind {
   color: var(--ds-fg-subtle);
   font-size: var(--ds-text-xs);
 }
 
-.engines-card-help,
-.engines-card-usage {
+.engines-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--ds-space-3);
+  min-width: 0;
   margin: 0;
   color: var(--ds-fg-muted);
-  font-size: var(--ds-text-sm);
+  font-size: var(--ds-text-xs);
+  font-variant-numeric: tabular-nums;
 }
 
-.engines-kv {
-  display: grid;
+.engines-facts > div {
+  display: flex;
   gap: var(--ds-space-1);
-  margin: 0;
-  font-size: var(--ds-text-sm);
+  min-width: 0;
+  max-width: 100%;
 }
 
-.engines-kv > div {
-  display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr);
-  align-items: baseline;
-  gap: var(--ds-space-2);
+/* The address takes its own line and is cut with an ellipsis; the whole address is in its tooltip. */
+.engines-facts > .engines-facts-address {
+  flex: 1 1 100%;
 }
 
-.engines-kv dt {
+.engines-facts dt {
+  flex: none;
   color: var(--ds-fg-subtle);
 }
 
-.engines-kv dd {
-  margin: 0;
+.engines-facts dd {
   min-width: 0;
+  margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.engines-kv-mono {
+.engines-facts-mono {
   font-family: var(--ds-font-mono);
+}
+
+.engines-provider-usage,
+.engines-provider-note {
+  margin: 0;
+  color: var(--ds-fg-muted);
   font-size: var(--ds-text-xs);
 }
 
-.engines-card-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ds-space-2);
-  margin-top: auto;
+.engines-provider-usage > span + span::before {
+  content: "·";
+  margin: 0 var(--ds-space-2);
+  color: var(--ds-fg-subtle);
 }
 
-.engines-card-switch {
-  display: inline-flex;
+.engines-provider-account {
+  margin-top: var(--ds-space-1);
+}
+
+.engines-provider-controls {
+  display: flex;
+  flex: none;
   align-items: center;
   gap: var(--ds-space-2);
+  min-height: 22px;
+}
+
+.engines-provider-state {
+  min-width: 4.5em;
+  color: var(--ds-fg-muted);
+  font-size: var(--ds-text-xs);
+}
+
+.engines-provider-disclosure {
+  position: relative;
+  display: inline-flex;
+  margin: -4px -6px -4px 0;
+}
+
+.engines-provider-edit {
+  color: var(--ds-fg-subtle);
+}
+
+/* Off: calmer name and mark, never below `fg-subtle`. */
+.engines-provider--off .engines-provider-name {
+  color: var(--ds-fg-muted);
+}
+
+.engines-provider--off .engines-logo {
+  color: var(--ds-fg-muted);
+  background: transparent;
+}
+
+/* «Agregar proveedor»: the last row of the list, one button as wide as the row. */
+.ui-group-row.engines-add-item {
+  padding: 0;
+}
+
+.engines-add-row {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px var(--ds-space-3);
   color: var(--ds-fg);
-  font-size: var(--ds-text-sm);
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: background-color var(--ds-duration) var(--ds-ease);
+}
+
+.engines-add-row:hover:not(:disabled) {
+  background: var(--ds-fill-hover);
+}
+
+.engines-add-row:focus-visible {
+  outline: var(--ds-focus-width) solid var(--ds-focus);
+  outline-offset: -2px;
+}
+
+.engines-add-row:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.engines-add-row-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: var(--ds-accent-text);
+  background: var(--ds-accent-soft);
+  border-radius: var(--ds-radius-pill);
+}
+
+.engines-add-row-text {
+  display: grid;
+  min-width: 0;
+}
+
+.engines-add-row-label {
+  color: var(--ds-accent-text);
+  font-size: var(--ds-text-md);
   font-weight: var(--ds-weight-medium);
 }
 
-.engines-card-icons {
-  display: inline-flex;
-  gap: var(--ds-space-1);
-}
-
-.engines-icon-action {
-  position: relative;
-  display: inline-flex;
-}
-
-/* The last tile: a dashed card that is one big button, with a line saying what can be added. */
-.engines-add-card {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--ds-space-1);
-  box-sizing: border-box;
-  min-height: 7rem;
-  padding: var(--ds-space-4);
+.engines-add-row-hint {
   color: var(--ds-fg-muted);
-  font: inherit;
-  text-align: center;
-  background: transparent;
-  border: 1px dashed var(--ds-border-strong);
-  border-radius: var(--ds-radius-card);
-  cursor: pointer;
-  transition: color var(--ds-duration) var(--ds-ease), background-color var(--ds-duration) var(--ds-ease),
-    border-color var(--ds-duration) var(--ds-ease);
+  font-size: var(--ds-text-xs);
 }
 
-.engines-add-card-label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ds-space-2);
-  color: var(--ds-accent-text);
-  font-size: var(--ds-text-md);
-  font-weight: var(--ds-weight-semibold);
+@media (max-width: 639px) {
+  /* The badge already says the state; the words beside the switch give their room to the name. */
+  .engines-provider-state {
+    display: none;
+  }
 }
 
-.engines-add-card-hint {
-  font-size: var(--ds-text-sm);
-}
-
-.engines-add-card:hover:not(:disabled) {
-  color: var(--ds-fg);
-  background: var(--ds-fill);
-  border-color: var(--ds-accent-line);
-}
-
-.engines-add-card:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
+@media (prefers-reduced-motion: reduce) {
+  .engines-add-row {
+    transition: none;
+  }
 }
 
 /* «Agregar proveedor» list: one row per kind, logo, name and a line of where it runs and what it is for. */
@@ -297,6 +330,7 @@
   flex-wrap: wrap;
   align-items: flex-end;
   gap: var(--ds-space-2);
+  margin-bottom: var(--ds-space-2);
 }
 
 .engines-search {
@@ -334,19 +368,11 @@
   background: transparent;
 }
 
-.engines-catalog {
-  display: grid;
-  gap: var(--ds-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.engines-catalog-row {
+/* One row per provider of the grouped list; the row is its own disclosure button, its models open below it. */
+.ui-group-row.engines-catalog-row {
+  display: block;
   min-width: 0;
-  background: var(--ds-surface);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-card);
+  padding: 0;
 }
 
 .engines-catalog-head {
@@ -355,14 +381,19 @@
   gap: var(--ds-space-2);
   box-sizing: border-box;
   width: 100%;
-  padding: var(--ds-space-2) var(--ds-space-3);
+  min-height: 44px;
+  padding: 6px var(--ds-space-3);
   color: var(--ds-fg);
   font: inherit;
   text-align: left;
   background: transparent;
   border: 0;
-  border-radius: var(--ds-radius-card);
   cursor: pointer;
+}
+
+.engines-catalog-head:focus-visible {
+  outline: var(--ds-focus-width) solid var(--ds-focus);
+  outline-offset: -2px;
 }
 
 .engines-catalog-head:disabled {
@@ -370,7 +401,7 @@
 }
 
 .engines-catalog-head:not(:disabled):hover {
-  background: var(--ds-fill);
+  background: var(--ds-fill-hover);
 }
 
 .engines-catalog-chevron {
@@ -392,17 +423,18 @@
 
 .engines-catalog-name {
   font-size: var(--ds-text-md);
-  font-weight: var(--ds-weight-semibold);
+  font-weight: var(--ds-weight-medium);
   overflow-wrap: anywhere;
 }
 
 .engines-catalog-meta {
   color: var(--ds-fg-muted);
   font-size: var(--ds-text-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 .engines-catalog-body {
-  padding: 0 var(--ds-space-3) var(--ds-space-3);
+  padding: 0 var(--ds-space-3) var(--ds-space-2) calc(var(--ds-space-3) * 2 + 22px);
 }
 
 .engines-catalog-body[hidden] {
@@ -427,7 +459,10 @@
   gap: 0 var(--ds-space-3);
   padding: var(--ds-space-1) 0;
   font-size: var(--ds-text-sm);
-  border-bottom: 1px solid var(--ds-border);
+}
+
+.engines-catalog-models li + li {
+  border-top: 1px solid var(--ds-border);
 }
 
 .engines-model-name {
@@ -535,14 +570,18 @@
   background: var(--ds-fill);
 }
 
-/* Engine and model of a process (transcription, speakers, summaries) */
+/* Engine and model of a process (transcription, speakers, summaries): «Hoy usa», the picker and the fallback switch
+ * as rows of one group. The group lets the picker's popover overflow it. */
 .engines-process {
   min-width: 0;
 }
 
-.engines-current {
-  display: grid;
-  gap: var(--ds-space-1);
+.ui-group.engines-process-group {
+  overflow: visible;
+}
+
+.ui-group-row.engines-current {
+  padding-block: 10px;
 }
 
 .engines-current-line {
@@ -554,11 +593,42 @@
   font-size: var(--ds-text-md);
 }
 
-.engines-selector {
-  display: grid;
-  gap: var(--ds-space-3);
-  max-width: 34rem;
+.engines-current-line strong {
+  font-weight: var(--ds-weight-semibold);
+}
+
+.ui-group-row.engines-picker-row {
+  padding-block: var(--ds-space-2);
+}
+
+/* In a row the picker reads label left, trigger right; on a narrow column the trigger wraps under the label. */
+.engines-picker-row .engines-picker {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px var(--ds-space-3);
   min-width: 0;
+}
+
+.engines-picker-row .engines-picker-label {
+  color: var(--ds-fg);
+  font-size: var(--ds-text-md);
+  font-weight: var(--ds-weight-regular);
+}
+
+.engines-picker-row .engines-picker-trigger {
+  flex: 0 1 22rem;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.engines-picker-row .engines-picker-panel {
+  right: 0;
+  left: auto;
+  transform-origin: top right;
 }
 
 .engines-no-providers {
@@ -645,10 +715,15 @@
   width: min(100%, 26rem);
   min-width: min(18rem, calc(100vw - 2 * var(--ds-space-3)));
   padding: var(--ds-space-2);
-  background: var(--ds-surface-raised);
-  border: 1px solid var(--ds-border);
   border-radius: var(--ds-radius-md);
-  box-shadow: var(--ds-shadow-md);
+  transform-origin: top left;
+}
+
+/* The popover materializes from its trigger like the shared menus (thick glass from `.ui-glass--thick`). */
+@media (prefers-reduced-motion: no-preference) {
+  .engines-picker-panel {
+    animation: ui-materialize var(--ds-duration-spring) var(--ds-ease-spring);
+  }
 }
 
 .engines-picker-search {
@@ -820,11 +895,10 @@
   overflow-wrap: anywhere;
 }
 
-/* Local models card */
-.engines-local {
-  display: grid;
-  gap: var(--ds-space-3);
-  min-width: 0;
+/* «En este equipo»: a titled section with the installed models, the supporting files and the external choice, each a
+ * grouped list. */
+.settings-section.engines-local {
+  gap: var(--ds-space-2);
 }
 
 .engines-local-section {
@@ -861,6 +935,10 @@
   gap: var(--ds-space-2);
 }
 
+.engines-local-head > .ui-group-title {
+  margin-bottom: 0;
+}
+
 .engines-local-recognizing:empty {
   display: none;
 }
@@ -874,38 +952,23 @@
   border-radius: var(--ds-radius-sm);
 }
 
-.engines-local-models {
-  display: grid;
-  gap: var(--ds-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* The rows' «⋯» menus open past the group's edge, so this group does not clip. */
+.ui-group.engines-local-models {
+  overflow: visible;
 }
 
-/* A local option, compact like APX: name and size, state in words, one description line, the action on the right. */
-.engines-local-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
+/* A local option, compact like APX: name and size, state in words, one description line, the action on the right. A
+ * running job's progress takes the full width under them. */
+.ui-group-row.engines-local-row {
+  flex-wrap: wrap;
   gap: var(--ds-space-1) var(--ds-space-3);
   min-width: 0;
-  padding: var(--ds-space-2) var(--ds-space-3);
-  background: var(--ds-bg);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-thumb);
-}
-
-.engines-local-row--active {
-  background: var(--ds-accent-soft);
-  border-left: 3px solid var(--ds-accent-line);
-}
-
-.engines-local-row--active .settings-help {
-  color: var(--ds-accent-soft-fg);
+  padding-block: var(--ds-space-2);
 }
 
 .engines-local-row-main {
   display: grid;
+  flex: 1 1 14rem;
   gap: 2px;
   min-width: 0;
 }
@@ -936,17 +999,17 @@
 
 .engines-local-size {
   color: var(--ds-fg-subtle);
-  font-family: var(--ds-font-mono);
-  font-size: var(--ds-text-xs);
   font-variant-numeric: tabular-nums;
 }
 
 .engines-local-row-actions {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--ds-space-2);
+  margin-left: auto;
 }
 
 .engines-local-row-actions .settings-help {
@@ -992,10 +1055,8 @@
   margin: 0;
 }
 
-.engines-local-support {
-  display: flex;
+.ui-group-row.engines-local-support {
   flex-wrap: wrap;
-  align-items: center;
   gap: var(--ds-space-1) var(--ds-space-2);
 }
 
@@ -1004,13 +1065,12 @@
 }
 
 .engines-local-external {
-  padding-top: var(--ds-space-2);
-  border-top: 1px solid var(--ds-border);
+  margin-top: var(--ds-space-2);
 }
 
 .engines-local-progress {
   display: grid;
-  grid-column: 1 / -1;
+  flex: 1 1 100%;
   gap: var(--ds-space-1);
   justify-items: start;
 }
@@ -1022,21 +1082,6 @@
 .engines-local-progress .ui-progress {
   width: 100%;
   max-width: 24rem;
-}
-
-@media (max-width: 520px) {
-  .engines-local-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .engines-local-row-actions {
-    justify-content: flex-start;
-  }
-
-  /* A model card keeps its «⋯» beside the name: the menu is a single small button. */
-  .engines-local-models > .engines-local-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
 }
 
 .engines-missing {
@@ -1074,7 +1119,7 @@
   background: var(--ds-surface);
   color: var(--ds-fg);
   border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-xs);
+  border-radius: var(--ds-radius-sm);
   overflow-wrap: anywhere;
 }
 
@@ -1093,9 +1138,15 @@
 
 .engines-account-code {
   margin: 0;
-  font-family: var(--ds-font-mono, ui-monospace, monospace);
-  font-size: var(--ds-text-xl, 1.5rem);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xl);
   letter-spacing: 0.18em;
-  font-weight: 600;
+  font-weight: var(--ds-weight-semibold);
   user-select: all;
+}
+
+/* «Eliminar» of a provider's sheet: apart from «Listo» and «Guardar», at the start of the actions, in danger. */
+.ui-button.engines-dialog-delete {
+  margin-right: auto;
+  color: var(--ds-danger-text);
 }

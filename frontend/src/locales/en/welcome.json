@@ -2,6 +2,8 @@
   "title": "Welcome to Sauri",
   "intro": "Two steps are left: Sauri installs the AI models that process your meetings on this Mac, and then you connect the Chrome extension that records them.",
   "step": "Step {{n}} of 2",
+  "steps": "Setup steps",
+  "language": "Language: {{language}}",
   "models": {
     "title": "Models for this Mac",
     "intro": "Sauri picks and installs the models that work best on this Mac on its own. They download once, and from then on everything is processed here, without sending anything out.",
@@ -43,13 +45,16 @@
         "title": "Summaries"
       }
     },
-    "continue": "Continue"
+    "continue": "Continue",
+    "continueHint": "You can continue once the installation finishes."
   },
   "extension": {
     "title": "Connect the Chrome extension",
     "intro": "The extension records your Google Meet meetings and sends them to Sauri on this Mac.",
+    "storeLabel": "Chrome extension",
     "install": "Install from the Chrome Web Store",
     "how": "After installing it, open it once in Chrome: it connects to this Mac on its own.",
+    "checking": "Checking whether the extension is connected…",
     "paired": "The extension is connected.",
     "waiting": "Waiting for the extension. This notice changes on its own once it connects.",
     "statusError": "I couldn't check whether the extension is connected.",

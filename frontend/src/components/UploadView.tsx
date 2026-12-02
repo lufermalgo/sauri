@@ -3,7 +3,8 @@ import type { DragEvent } from "react";
 import { fileModifiedIso, uploadWithProgress } from "../api";
 import type { RecordingUploadData, UploadProgress } from "../api";
 import { durationText, fileSizeText, transferredText } from "../upload-format";
-import { Button, Card, ProgressBar } from "./ui";
+import { onUploadFileOffered, takeUploadFile } from "../upload-drop";
+import { Button, Card, Dialog, ProgressBar } from "./ui";
 import "../styles/upload.css";
 import { useT } from "../i18n";
 
@@ -66,6 +67,19 @@ export function UploadView({ onUploaded, onBack }: UploadViewProps) {
     if (objectUrl) URL.revokeObjectURL(objectUrl);
   }, [objectUrl]);
 
+  // A file dropped anywhere in the window opened this sheet (or landed while it is open): take it.
+  const uploadingRef = useRef(uploading);
+  uploadingRef.current = uploading;
+  useEffect(() => {
+    const take = () => {
+      if (uploadingRef.current) return;
+      const file = takeUploadFile();
+      if (file) selectFile(file);
+    };
+    take();
+    return onUploadFileOffered(take);
+  }, []);
+
   // Single entry point for both the file input and drag-and-drop.
   function selectFile(file: File | undefined) {
     setRecording(file ? {
@@ -112,15 +126,11 @@ export function UploadView({ onUploaded, onBack }: UploadViewProps) {
   const percent = progress?.total ? Math.floor(progress.loaded * 100 / progress.total) : undefined;
   const canRetry = Boolean(error && recording?.data && !uploading);
 
+  // A sheet over the library (DESIGN.md 6, Subir); it cannot be dismissed while the file is on its way.
   return (
-    <section className="app-view upload-view" aria-labelledby="upload-heading">
-      <header className="ui-pane-header">
-        <Button variant="ghost" size="sm" className="upload-back" onClick={onBack} disabled={uploading}>
-          {`← ${t("upload:back")}`}
-        </Button>
-        <h1 id="upload-heading" className="ui-pane-title">{t("upload:heading")}</h1>
-      </header>
-      <div className="app-view-body upload-body">
+    <Dialog title={t("upload:heading")} closeLabel={t("upload:close")} onClose={() => { if (!uploading) onBack(); }}
+      initialFocus={() => document.querySelector<HTMLElement>(".upload-file-input")}>
+      <div className="upload-body upload-sheet">
       <p className="upload-intro">{t("upload:intro")}</p>
 
       <Card
@@ -133,7 +143,7 @@ export function UploadView({ onUploaded, onBack }: UploadViewProps) {
         <span className="upload-dropzone-icon"><UploadIcon /></span>
         <p className="upload-dropzone-title">{t("upload:dropTitle")}</p>
         <p className="upload-dropzone-hint">{t("upload:dropHint")}</p>
-        <label className="ui-button ui-button--primary ui-button--md upload-pick">
+        <label className="ui-button ui-button--primary ui-button--md ui-button--capsule upload-pick">
           {t("upload:fileLabel")}
           <input
             className="upload-file-input"
@@ -148,7 +158,8 @@ export function UploadView({ onUploaded, onBack }: UploadViewProps) {
       {recording && (
         <Card className="upload-selected" aria-label={t("upload:selectedFileHeading")}>
           <span className="upload-file-icon" aria-hidden="true">
-            <FileIcon video={recording.file.type.startsWith("video/") || recording.data?.video_presence === "muxed"} />
+            {/* What the browser found decides (an audio-only WebM is typed video/webm); the type only until then. */}
+            <FileIcon video={recording.data ? recording.data.video_presence === "muxed" : recording.file.type.startsWith("video/")} />
           </span>
           <div className="upload-file">
             <p className="upload-file-name">{recording.file.name}</p>
@@ -183,11 +194,11 @@ export function UploadView({ onUploaded, onBack }: UploadViewProps) {
             onError={() => setError(t("upload:errors.unreadableRecording"))}
           />
           <div className="upload-actions">
-            <Button variant="ghost" size="sm" onClick={() => selectFile(undefined)} disabled={uploading}>
+            <Button variant="ghost" size="sm" className="ui-button--capsule" onClick={() => selectFile(undefined)} disabled={uploading}>
               {t("upload:remove")}
             </Button>
             {!canRetry && (
-              <Button variant="primary" size="sm" onClick={submitUpload} disabled={!recording.data || uploading}>
+              <Button variant="primary" size="sm" className="ui-button--capsule" onClick={submitUpload} disabled={!recording.data || uploading}>
                 {uploading ? t("upload:uploading") : t("upload:submit")}
               </Button>
             )}
@@ -220,7 +231,12 @@ export function UploadView({ onUploaded, onBack }: UploadViewProps) {
           {canRetry && <Button variant="secondary" size="sm" className="upload-retry" onClick={submitUpload}>{t("upload:retry")}</Button>}
         </Card>
       )}
+      <div className="upload-sheet-actions">
+        <Button variant="ghost" size="sm" className="ui-button--capsule upload-back" onClick={onBack} disabled={uploading}>
+          {t("upload:back")}
+        </Button>
       </div>
-    </section>
+      </div>
+    </Dialog>
   );
 }

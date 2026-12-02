@@ -3,8 +3,9 @@ import { deleteMeeting, renameMeeting } from "../api";
 import { notifyLibraryChanged } from "../library-events";
 import { navigate } from "../router";
 import { stageLabel, type DetectedStage } from "../processing-estimate";
-import { ArrowLeft, Pencil, Trash2, UsersRound } from "lucide-react";
-import { ConfirmDialog, Icon, StatusBadge, useTooltip } from "./ui";
+import { ArrowLeft, CircleAlert, Pencil, Trash2, UsersRound } from "lucide-react";
+import { ConfirmDialog, Icon, useTooltip } from "./ui";
+import { formatClock } from "./ui/TimeChip";
 import { MeetingDownloads, type MeetingDownloadsProps } from "./MeetingDownloads";
 import "../styles/meeting.css";
 import { t, useT } from "../i18n";
@@ -56,10 +57,9 @@ function datesTooltip(recordedAt: string | null, createdAt: string | null): stri
 export function MeetingHeader({ title, createdAt, recordedAt, stage, processState, speakerCount, speakerReview, onBack, ...downloads }: MeetingHeaderProps) {
   const { t } = useT();
   const duration = downloads.manifest?.duration_seconds;
-  const totalSeconds = duration === undefined ? null : Math.max(0, Math.floor(duration));
-  const durationLabel = totalSeconds === null ? null : totalSeconds >= 3600
-    ? `${Math.floor(totalSeconds / 3600)}:${String(Math.floor(totalSeconds / 60) % 60).padStart(2, "0")}:${String(totalSeconds % 60).padStart(2, "0")}`
-    : `${String(Math.floor(totalSeconds / 60)).padStart(2, "0")}:${String(totalSeconds % 60).padStart(2, "0")}`;
+  const durationLabel = duration === undefined ? null : formatClock(duration * 1000);
+  // «Lista» is the normal state and says nothing; only a meeting still working, recording or failed shows one.
+  const status = stage && stage !== "done" ? stage : null;
   const [renamedTitle, setRenamedTitle] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [editing, setEditing] = useState(false);
@@ -182,59 +182,58 @@ export function MeetingHeader({ title, createdAt, recordedAt, stage, processStat
     }
   }
 
-  return <header className="meeting-header" aria-busy={busy || undefined}>
-    <div className="meeting-heading-row">
-      {onBack && <button type="button" className="ui-icon-button ui-icon-button--ghost meeting-back"
-        aria-label={t("meeting:backToList")} onClick={onBack}><Icon icon={ArrowLeft} /></button>}
-      <div className="meeting-heading">
-        <div className={`meeting-title-row${editing ? " meeting-title-row--editing" : ""}`}>
-          <h1 title={currentTitle} onDoubleClick={startEditing}>
-            {editing ? <span className="meeting-title-field" data-value={draft || currentTitle}>
-              <input ref={input} value={draft} maxLength={MAX_TITLE_LENGTH} readOnly={busy} autoComplete="off"
-                spellCheck={false} placeholder={t("meeting:untitled")} aria-label={t("meeting:titleLabel")} aria-busy={busy || undefined}
-                onChange={event => setDraft(event.target.value)} onKeyDown={onTitleKeyDown}
-                onBlur={() => { void commit(false); }} />
-            </span> : currentTitle}
-          </h1>
-          <span className="meeting-title-edit" aria-hidden={editing || undefined}>
-            <button type="button" ref={pencil} className="ui-icon-button ui-icon-button--ghost"
-              aria-label={t("meeting:renameTitle")} disabled={editing} {...pencilTip.triggerProps}
-              onClick={() => { pencilTip.hide(); startEditing(); }}><Icon icon={Pencil} size={16} /></button>
-            {pencilTip.tooltip}
-          </span>
-          <span className="meeting-actions-divider" aria-hidden="true" />
-          <div className="meeting-actions">
-            {speakerReview && <span className="meeting-speakers">
-              <button type="button" className={`ui-icon-button ui-icon-button--ghost${speakerReview.pendingCount > 0 ? " ui-icon-button--alert" : ""}`}
-                aria-label={speakersLabel} aria-expanded={speakerReview.open} aria-controls={speakerReview.open ? SPEAKER_DOCK_ID : undefined}
-                {...speakersTip.triggerProps} onClick={() => { speakersTip.hide(); speakerReview.onToggle(); }}>
-                <Icon icon={UsersRound} />
-              </button>
-              {speakersTip.tooltip}
-            </span>}
-            <MeetingDownloads {...downloads} title={renamedTitle ?? title} />
-            <span className="meeting-delete">
-              <button type="button" className="ui-icon-button ui-icon-button--ghost ui-icon-button--danger"
-                aria-label={t("meeting:deleteRecording")} disabled={busy || editing} {...deleteTip.triggerProps}
-                onClick={() => { deleteTip.hide(); setConfirming(true); setError(null); }}>
-                <Icon icon={Trash2} />
-              </button>
-              {deleteTip.tooltip}
-            </span>
-          </div>
-        </div>
-        <div className="meeting-details">
-        {stage && <StatusBadge tone={stage === "done" ? "success" : stage === "failed" ? "error" : "progress"}>
-          {stageLabel(stage, processState)}
-        </StatusBadge>}
+  return <header className="meeting-header ui-toolbar" aria-busy={busy || undefined}>
+    {onBack && <button type="button" className="ui-icon-button ui-icon-button--ghost meeting-back"
+      aria-label={t("meeting:backToList")} onClick={onBack}><Icon icon={ArrowLeft} /></button>}
+    <div className="meeting-heading">
+      <div className={`meeting-title-row${editing ? " meeting-title-row--editing" : ""}`}>
+        <h1 title={currentTitle} onDoubleClick={startEditing}>
+          {editing ? <span className="meeting-title-field" data-value={draft || currentTitle}>
+            <input ref={input} value={draft} maxLength={MAX_TITLE_LENGTH} readOnly={busy} autoComplete="off"
+              spellCheck={false} placeholder={t("meeting:untitled")} aria-label={t("meeting:titleLabel")} aria-busy={busy || undefined}
+              onChange={event => setDraft(event.target.value)} onKeyDown={onTitleKeyDown}
+              onBlur={() => { void commit(false); }} />
+          </span> : currentTitle}
+        </h1>
+        <span className="meeting-title-edit" aria-hidden={editing || undefined}>
+          <button type="button" ref={pencil} className="ui-icon-button ui-icon-button--ghost"
+            aria-label={t("meeting:renameTitle")} disabled={editing} {...pencilTip.triggerProps}
+            onClick={() => { pencilTip.hide(); startEditing(); }}><Icon icon={Pencil} size={16} /></button>
+          {pencilTip.tooltip}
+        </span>
+      </div>
+      <div className="meeting-details">
+        {status && <span className={`meeting-status meeting-status--${status === "failed" ? "error" : status === "live" ? "live" : "progress"}`}>
+          {status === "failed" && <Icon icon={CircleAlert} size={12} />}
+          {status === "live" && <span aria-hidden="true" className="meeting-status-dot" />}
+          {stageLabel(status, processState)}
+        </span>}
         {(recordedAt ?? createdAt) && <time className="meeting-date" dateTime={recordedAt ?? createdAt ?? undefined}
           title={datesTooltip(recordedAt ?? null, createdAt)}>
           {formatDate(new Date((recordedAt ?? createdAt)!), { day: "numeric", month: "long", year: "numeric" })}
         </time>}
         {durationLabel !== null && <span className="meeting-duration">{durationLabel}</span>}
         {speakerCount !== undefined && <span>{t("meeting:speakerCount", { count: speakerCount })}</span>}
-        </div>
       </div>
+    </div>
+    <div className="meeting-actions ui-segmented">
+      {speakerReview && <span className="meeting-speakers">
+        <button type="button" className={`ui-icon-button ui-icon-button--ghost${speakerReview.pendingCount > 0 ? " ui-icon-button--alert" : ""}`}
+          aria-label={speakersLabel} aria-expanded={speakerReview.open} aria-controls={speakerReview.open ? SPEAKER_DOCK_ID : undefined}
+          {...speakersTip.triggerProps} onClick={() => { speakersTip.hide(); speakerReview.onToggle(); }}>
+          <Icon icon={UsersRound} />
+        </button>
+        {speakersTip.tooltip}
+      </span>}
+      <MeetingDownloads {...downloads} title={renamedTitle ?? title} />
+      <span className="meeting-delete">
+        <button type="button" className="ui-icon-button ui-icon-button--ghost ui-icon-button--danger"
+          aria-label={t("meeting:deleteRecording")} disabled={busy || editing} {...deleteTip.triggerProps}
+          onClick={() => { deleteTip.hide(); setConfirming(true); setError(null); }}>
+          <Icon icon={Trash2} />
+        </button>
+        {deleteTip.tooltip}
+      </span>
     </div>
     <p role="status" className="meeting-sr-only">{notice}</p>
     {busy && <p role="status" className={confirming ? undefined : "meeting-sr-only"}>

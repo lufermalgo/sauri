@@ -7,6 +7,7 @@ import {
   type PortalDesktopApi,
   portalTitleBar,
   relocateProgressOf,
+  VIBRANCY_ARG,
   servicesStatusOf,
   updateStatusOf,
   windowStateOf,
@@ -26,6 +27,7 @@ function listen<T>(channel: string, check: (value: unknown) => T | null, listene
 
 const api: PortalDesktopApi = {
   titleBar: portalTitleBar(process.platform),
+  ...(process.argv.includes(VIBRANCY_ARG) ? { vibrancy: "sidebar" as const } : {}),
   getWindowState: () => ipcRenderer.invoke(PORTAL_CHANNELS.windowState),
   onWindowState: (listener) => listen(PORTAL_CHANNELS.windowChanged, windowStateOf, listener),
   getPaths: () => ipcRenderer.invoke(PORTAL_CHANNELS.getPaths),

@@ -4,7 +4,7 @@
   "retry": "Reintentar",
   "heading": "Subir una grabación",
   "intro": "Elige el audio o el video de tu reunión y Sauri se encarga del resto.",
-  "back": "Volver a la biblioteca",
+  "back": "Cancelar",
   "dropTitle": "Arrastra aquí tu grabación",
   "dropHint": "o elígela desde tu equipo",
   "fileLabel": "Elegir archivo",
@@ -32,5 +32,7 @@
     "failed": "No se pudo subir la grabación. Reintentá la carga.",
     "invalidDuration": "No se pudo leer la duración de la grabación. Elegí otro archivo de audio o video.",
     "unreadableRecording": "No se pudo leer la grabación. Elegí otro archivo de audio o video compatible."
-  }
+  },
+  "dropToUpload": "Suelta para subir",
+  "close": "Cerrar"
 }

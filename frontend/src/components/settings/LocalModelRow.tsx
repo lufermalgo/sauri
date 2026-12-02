@@ -102,7 +102,7 @@ export function ModelRow(props: RowProps) {
   const size = diskSize(model);
 
   return (
-    <li className={`engines-local-row${state === "active" ? " engines-local-row--active" : ""}`} aria-labelledby={titleId}>
+    <li className="ui-group-row engines-local-row" aria-labelledby={titleId}>
       <div className="engines-local-row-main">
         <div className="engines-local-row-head">
           <span id={titleId} className="engines-local-model-name">{name}</span>
@@ -122,19 +122,20 @@ export function ModelRow(props: RowProps) {
               {t("engines:local.use")}
             </Button>
           )}
+          {/* Text-only items; the destructive one goes last, in danger, after a separator. */}
           <Menu label={t("engines:local.moreLabel", { name })}>
             {canReinstall && <MenuItem onSelect={() => onInstall(model)} disabled={blocked}>{t("engines:local.install")}</MenuItem>}
+            {present && <MenuItem onSelect={() => onVerify(model)} disabled={blocked}>{t("engines:local.verify")}</MenuItem>}
+            <MenuItem onSelect={() => setDetailsOpen(true)}>{t("engines:local.details.open")}</MenuItem>
             {present && (
               <>
-                <MenuItem onSelect={() => onVerify(model)} disabled={blocked}>{t("engines:local.verify")}</MenuItem>
+                <MenuSeparator />
                 <MenuItem tone="danger" onSelect={() => onRemove(model)} disabled={blocked || removal !== null} hint={removal ?? undefined}>
                   {t("engines:local.remove")}
                 </MenuItem>
                 {removal && <p role="presentation" className="engines-local-menu-note">{removal}</p>}
               </>
             )}
-            {(canReinstall || present) && <MenuSeparator />}
-            <MenuItem onSelect={() => setDetailsOpen(true)}>{t("engines:local.details.open")}</MenuItem>
           </Menu>
         </div>
       )}
@@ -255,7 +256,7 @@ export function SupportLine({ model, job, busy, cancelling, onInstall, onCancel 
   const state = running ? t("engines:local.states.installing") : availability === "installed" ? t("engines:local.states.installed") : availability === "available" ? t("engines:local.states.available") : t("engines:local.states.unverified");
   const canInstall = availability === "available" && !running;
   return (
-    <div className="engines-local-support">
+    <div className="ui-group-row engines-local-support">
       <p className="settings-help">{t("engines:local.auxiliaryLine", { name, state })}</p>
       {canInstall && (
         <Button variant="secondary" size="sm" aria-label={t("engines:local.installLabel", { id: name })} disabled={jobRunning || busy} onClick={() => onInstall(model)}>
@@ -273,7 +274,7 @@ export function EngineLine({ process, model }: { process: EngineProcess; model: 
   const installed = availabilityOf(model) === "installed";
   const name = translateIfKnown(`engines:local.managedTitle.${process}`) ?? model.id;
   return (
-    <div className="engines-local-support">
+    <div className="ui-group-row engines-local-support">
       <p className="settings-help">
         {t("engines:local.engineLine", { name, state: t(installed ? "engines:local.states.installed" : "engines:local.states.notReady") })}
       </p>

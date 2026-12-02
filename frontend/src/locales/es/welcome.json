@@ -2,6 +2,8 @@
   "title": "Te damos la bienvenida a Sauri",
   "intro": "Faltan dos pasos: Sauri instala en este Mac los modelos de IA que procesan tus reuniones y después conectas la extensión de Chrome que las graba.",
   "step": "Paso {{n}} de 2",
+  "steps": "Pasos de la configuración",
+  "language": "Idioma: {{language}}",
   "models": {
     "title": "Modelos para este Mac",
     "intro": "Sauri elige e instala solo los modelos que mejor funcionan en este Mac. Se descargan una vez y después todo se procesa aquí, sin enviar nada fuera.",
@@ -43,13 +45,16 @@
         "title": "Resúmenes"
       }
     },
-    "continue": "Continuar"
+    "continue": "Continuar",
+    "continueHint": "Podrás continuar cuando termine la instalación."
   },
   "extension": {
     "title": "Conecta la extensión de Chrome",
     "intro": "La extensión graba tus reuniones de Google Meet y las envía a Sauri en este Mac.",
+    "storeLabel": "Extensión de Chrome",
     "install": "Instalar desde Chrome Web Store",
     "how": "Después de instalarla, ábrela una vez en Chrome: se conecta sola con este Mac.",
+    "checking": "Comprobando si la extensión está conectada…",
     "paired": "La extensión está conectada.",
     "waiting": "Esperando a la extensión. Este aviso cambia solo cuando se conecte.",
     "statusError": "No pude comprobar si la extensión está conectada.",

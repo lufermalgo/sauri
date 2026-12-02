@@ -6,7 +6,8 @@ import { TranscriptView } from "./TranscriptView";
 import { useLibraryPaneHidden, WORKSPACE_WIDE_QUERY } from "./useLibraryPane";
 import { hiddenPaneAttributes, LIBRARY_PANE_ID } from "./useSecondaryPane";
 import { useMediaQuery } from "./useMediaQuery";
-import { Button } from "./ui";
+import { PanelsTopLeft } from "lucide-react";
+import { Button, Icon } from "./ui";
 import "../styles/workspace.css";
 import { useT } from "../i18n";
 
@@ -85,7 +86,10 @@ export function LibraryWorkspace({ meetingId, restored = false }: LibraryWorkspa
               </Button>
             </div>
           ) : (
-            <p className="workspace-empty">{t("library:selectHint")}</p>
+            <div className="workspace-empty workspace-empty--hint">
+              <span className="workspace-empty-symbol" aria-hidden="true"><Icon icon={PanelsTopLeft} size={22} /></span>
+              <p className="workspace-empty-text">{t("library:selectHint")}</p>
+            </div>
           )}
         </div>
       )}

@@ -86,6 +86,17 @@ export function contrastRatio(a: string, b: string): number {
 }
 
 /** Resolves `rgb(r g b / a)` over pure white and returns the opaque #rrggbb. */
+/** `rgb(r g b / a)` laid over an opaque `#rrggbb` base, as an opaque hex color. */
+export function compositeOver(color: string, base: string): string {
+  const match = color.match(/^rgb\(\s*(\d+)\s+(\d+)\s+(\d+)\s*\/\s*([\d.]+)\s*\)$/);
+  if (!match) throw new Error(`Expected rgb(r g b / a), got "${color}"`);
+  const alpha = Number(match[4]);
+  const under = [1, 3, 5].map((at) => parseInt(base.slice(at, at + 2), 16));
+  return `#${[match[1], match[2], match[3]]
+    .map((v, i) => Math.round(Number(v) * alpha + under[i] * (1 - alpha)).toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
 export function compositeOverWhite(color: string): string {
   const match = color.match(/^rgb\(\s*(\d+)\s+(\d+)\s+(\d+)\s*\/\s*([\d.]+)\s*\)$/);
   if (!match) throw new Error(`Expected rgb(r g b / a), got "${color}"`);

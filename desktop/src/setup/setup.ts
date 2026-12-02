@@ -3,6 +3,7 @@ import { formatGigabytes, type Locale, type MessageKey, t } from "../i18n.ts";
 import type { HardwareReport } from "../main/hardware.ts";
 import { FOLDER_KINDS, type UserFolders } from "../shared/folders.ts";
 import type { FolderInfo, SetupApi, SetupState, View } from "../shared/setup-api.ts";
+import { menuButton } from "./menu.ts";
 
 declare global {
   interface Window {
@@ -12,6 +13,14 @@ declare global {
 
 const api = window.sauriSetup;
 const root = document.getElementById("app") as HTMLElement;
+const languageSlot = document.getElementById("language") as HTMLElement;
+
+const STEPS = 3;
+/** Each language written in itself (the endonym), whatever the interface language. */
+const LANGUAGES: readonly { value: Locale; text: string }[] = [
+  { value: "es", text: "Español" },
+  { value: "en", text: "English" },
+];
 
 type Screen = "hardware" | "identity" | "folders" | "view";
 let state: SetupState;
@@ -22,6 +31,9 @@ let current: View | undefined;
 let nameError = "";
 let finishError = "";
 let busy = false;
+let shownScreen: Screen | undefined;
+let shownStep = 0;
+let refocusLanguage = false;
 
 type Child = Node | string | null | undefined | false;
 
@@ -39,29 +51,30 @@ function h(tag: string, attrs: Record<string, string | boolean | ((event: Event)
 const L = (key: MessageKey, vars?: Record<string, string | number>) => t(state.locale, key, vars);
 const gb = (bytes: number) => formatGigabytes(state.locale, bytes);
 
-function header(step?: number): HTMLElement {
-  const select = h(
-    "select",
-    {
-      id: "locale",
-      onchange: (event) => void changeLocale((event.target as HTMLSelectElement).value as Locale),
-    },
-    h("option", { value: "es", selected: state.locale === "es" }, "Español"),
-    h("option", { value: "en", selected: state.locale === "en" }, "English"),
+function languageMenu(): HTMLElement {
+  const current = LANGUAGES.find((language) => language.value === state.locale) ?? LANGUAGES[0];
+  return menuButton({
+    id: "locale",
+    label: L("setup.language.current", { language: current.text }),
+    options: LANGUAGES.map((language) => ({ ...language, lang: language.value })),
+    value: state.locale,
+    onSelect: (value) => void changeLocale(value as Locale),
+  });
+}
+
+/** Step dots: the current step is a wider capsule; each dot names its step for screen readers. */
+function stepDots(step: number): HTMLElement {
+  const dots = Array.from({ length: STEPS }, (_, index) =>
+    h("li", { class: "dot", "aria-current": index + 1 === step ? "step" : false }, h("span", { class: "sr-only" }, L("setup.step", { n: index + 1 }))),
   );
-  return h(
-    "header",
-    {},
-    h("span", { class: "brand" }, L("app.name")),
-    step ? h("span", { class: "step" }, L("setup.step", { n: step })) : null,
-    h("label", { for: "locale" }, L("setup.language"), select),
-  );
+  return h("ol", { class: "steps", "aria-label": L("setup.steps") }, ...dots);
 }
 
 async function changeLocale(locale: Locale): Promise<void> {
   await api.setLocale(locale);
   state.locale = locale;
   document.documentElement.lang = locale;
+  refocusLanguage = true;
   render();
 }
 
@@ -72,7 +85,13 @@ function hardwareScreen(): HTMLElement[] {
   const memory = report.warnings.find((warning) => warning.code.startsWith("memory"));
   const disk = report.warnings.find((warning) => warning.code === "disk_low");
   const row = (label: string, value: string, mark: "ok" | "warn" | "fail") =>
-    h("div", { class: "row" }, h("span", { class: "label" }, label), h("span", {}, value), h("span", { class: `mark ${mark}` }, mark === "ok" ? "✓" : "!"));
+    h(
+      "li",
+      { class: "row" },
+      h("span", { class: "label" }, label),
+      h("span", { class: "value" }, value),
+      h("span", { class: `mark ${mark}`, role: "img", "aria-label": L(`hardware.status.${mark}`) }, mark === "ok" ? "✓" : "!"),
+    );
   const notices: HTMLElement[] = [];
   if (arch) notices.push(h("p", { class: "notice fail" }, L("hardware.arch.fail")));
   if (macos && macos.code === "macos") {
@@ -92,8 +111,8 @@ function hardwareScreen(): HTMLElement[] {
     h("h1", {}, L("hardware.title")),
     h("p", { class: "intro" }, L("hardware.intro")),
     h(
-      "div",
-      { class: "rows" },
+      "ul",
+      { class: "group" },
       row(L("hardware.arch"), arch ? report.arch : L("hardware.arch.ok"), arch ? "fail" : "ok"),
       row(L("hardware.macos"), report.macosVersion, macos ? "fail" : "ok"),
       row(L("hardware.memory"), `${report.memoryGib} GB`, memory ? "warn" : "ok"),
@@ -105,8 +124,8 @@ function hardwareScreen(): HTMLElement[] {
       "div",
       { class: "actions" },
       blocked
-        ? h("button", { class: "secondary", onclick: () => void api.quit() }, L("action.quit"))
-        : h("button", { class: "primary", id: "hardware-continue", onclick: () => go(state.step) }, L("setup.continue")),
+        ? h("button", { type: "button", class: "primary", onclick: () => void api.quit() }, L("action.quit"))
+        : h("button", { type: "button", class: "primary", id: "hardware-continue", onclick: () => go(state.step) }, L("setup.continue")),
     ),
   ].filter(Boolean) as HTMLElement[];
 }
@@ -135,16 +154,22 @@ function identityScreen(): HTMLElement[] {
   input.addEventListener("keydown", (event) => {
     if ((event as KeyboardEvent).key === "Enter") void submit();
   });
-  queueMicrotask(() => input.focus());
+  // A language change re-renders this screen; focus then stays on the language button.
+  if (!refocusLanguage) queueMicrotask(() => input.focus());
+  if (nameError) {
+    input.setAttribute("aria-invalid", "true");
+    input.setAttribute("aria-describedby", "name-error");
+  }
   return [
     h("h1", {}, L("identity.title")),
     h("p", { class: "intro" }, L("identity.intro")),
-    h("div", { class: "field" }, h("label", { for: "name" }, L("identity.label")), input, h("p", { class: "error-text", role: "alert" }, nameError)),
+    h("div", { class: "group" }, h("div", { class: "row row--field" }, h("label", { class: "label", for: "name" }, L("identity.label")), input)),
+    h("p", { class: "error-text", id: "name-error", role: "alert" }, nameError),
     h(
       "div",
       { class: "actions" },
-      h("button", { class: "secondary", onclick: () => go("hardware") }, L("setup.back")),
-      h("button", { class: "primary", id: "identity-continue", onclick: () => void submit() }, L("setup.continue")),
+      h("button", { type: "button", class: "ghost", onclick: () => go("hardware") }, L("setup.back")),
+      h("button", { type: "button", class: "primary", id: "identity-continue", onclick: () => void submit() }, L("setup.continue")),
     ),
   ];
 }
@@ -154,33 +179,55 @@ function issueText(info: FolderInfo): string {
 }
 
 function foldersScreen(): HTMLElement[] {
-  const cards = folders.map((info) =>
-    h(
-      "div",
-      { class: info.issue ? "folder invalid" : "folder", "data-kind": info.kind },
+  const rows = folders.map((info) => {
+    const errorId = `folder-${info.kind}-error`;
+    return h(
+      "li",
+      { class: info.issue ? "row folder invalid" : "row folder", "data-kind": info.kind },
       h(
         "div",
-        { class: "folder-head" },
-        h("strong", {}, L(`folder.${info.kind}` as MessageKey)),
-        h("button", { class: "secondary", onclick: () => void choose(info.kind) }, L("folders.change")),
+        { class: "folder-text" },
+        h("strong", { class: "folder-name" }, L(`folder.${info.kind}` as MessageKey)),
+        h("span", { class: "hint" }, L(`folders.hint.${info.kind}` as MessageKey)),
+        h("span", { class: "path" }, info.path),
+        info.freeBytes !== null ? h("span", { class: "free" }, L("folders.free", { free: gb(info.freeBytes) })) : null,
+        info.issue ? h("span", { class: "error-text", id: errorId, role: "alert" }, issueText(info)) : null,
       ),
-      h("p", { class: "hint" }, L(`folders.hint.${info.kind}` as MessageKey)),
-      h("div", { class: "path" }, info.path),
-      info.freeBytes !== null ? h("div", { class: "free" }, L("folders.free", { free: gb(info.freeBytes) })) : null,
-      info.issue ? h("p", { class: "error-text", role: "alert" }, issueText(info)) : null,
-    ),
-  );
+      h(
+        "button",
+        {
+          type: "button",
+          class: "secondary small",
+          "aria-describedby": info.issue ? errorId : false,
+          onclick: () => void choose(info.kind),
+        },
+        L("folders.change"),
+      ),
+    );
+  });
   const invalid = folders.some((info) => info.issue);
   return [
     h("h1", {}, L("folders.title")),
     h("p", { class: "intro" }, L("folders.intro")),
-    ...cards,
+    h("ul", { class: "group" }, ...rows),
     finishError ? h("p", { class: "notice fail", role: "alert" }, finishError) : null,
     h(
       "div",
       { class: "actions" },
-      h("button", { class: "secondary", onclick: () => void back() }, L("setup.back")),
-      h("button", { class: "primary", id: "folders-continue", disabled: invalid || busy, onclick: () => void finish() }, L("folders.continue")),
+      invalid ? h("p", { class: "actions-hint", id: "folders-blocked" }, L("folders.continue.blocked")) : null,
+      h("button", { type: "button", class: "ghost", onclick: () => void back() }, L("setup.back")),
+      h(
+        "button",
+        {
+          type: "button",
+          class: "primary",
+          id: "folders-continue",
+          disabled: invalid || busy,
+          "aria-describedby": invalid ? "folders-blocked" : false,
+          onclick: () => void finish(),
+        },
+        L("folders.continue"),
+      ),
     ),
   ].filter(Boolean) as HTMLElement[];
 }
@@ -225,9 +272,9 @@ function viewScreen(view: View): HTMLElement[] {
     h(
       "div",
       { class: "actions" },
-      h("button", { class: "secondary", onclick: () => void api.openLogs() }, L("action.logs")),
-      h("button", { class: "secondary", onclick: () => void api.quit() }, L("action.quit")),
-      view.canRetry ? h("button", { class: "primary", onclick: () => void api.retry() }, L("action.retry")) : null,
+      h("button", { type: "button", class: "secondary", onclick: () => void api.openLogs() }, L("action.logs")),
+      h("button", { type: "button", class: view.canRetry ? "secondary" : "primary", onclick: () => void api.quit() }, L("action.quit")),
+      view.canRetry ? h("button", { type: "button", class: "primary", onclick: () => void api.retry() }, L("action.retry")) : null,
     ),
   ];
 }
@@ -244,13 +291,27 @@ async function loadFolders(): Promise<void> {
 }
 
 function render(): void {
-  const step = { hardware: 1, identity: 2, folders: 3, view: 0 }[screen];
+  const step = state.mode === "setup" ? { hardware: 1, identity: 2, folders: 3, view: 0 }[screen] : 0;
   let body: HTMLElement[] = [];
   if (screen === "view" && current) body = viewScreen(current);
   else if (screen === "hardware" && hardware) body = hardwareScreen();
   else if (screen === "identity") body = identityScreen();
   else if (screen === "folders" && folders.length === FOLDER_KINDS.length) body = foldersScreen();
-  root.replaceChildren(header(state.mode === "setup" && step ? step : undefined), h("section", {}, ...body));
+  const stage = h("div", { class: "stage" }, step ? stepDots(step) : null, ...body);
+  // Only a change of screen moves: forward slides in from the trailing edge, back from the leading one.
+  if (body.length > 0 && shownScreen !== undefined && screen !== shownScreen) {
+    stage.classList.add(step && shownStep && step < shownStep ? "enter-back" : "enter");
+  }
+  if (body.length > 0) {
+    shownScreen = screen;
+    shownStep = step;
+  }
+  languageSlot.replaceChildren(languageMenu());
+  root.replaceChildren(stage);
+  if (refocusLanguage) {
+    refocusLanguage = false;
+    document.getElementById("locale")?.focus();
+  }
 }
 
 api.onView((view) => {

@@ -20,7 +20,7 @@ import {
   putEngineProcess,
 } from "../../api";
 import { navigate } from "../../router";
-import { Button, Card, Icon, Skeleton, StatusBadge } from "../ui";
+import { Button, Icon, Skeleton, StatusBadge } from "../ui";
 import { availabilityOf, resolvedDefault, formatBytes, processList } from "./engineLabels";
 import { LocalModelCard } from "./LocalModelCard";
 import { ModelPicker } from "./ModelPicker";
@@ -343,85 +343,86 @@ export function ProcessSettings({ process }: ProcessSettingsProps) {
     <div className="settings-stack engines-process">
       <p className="settings-help">{t(`engines:process.help.${process}`)}</p>
 
-      <Card className="engines-current" aria-label={t("engines:process.currentTitle")}>
-        <p className="engines-current-line">
-          <strong>{t("engines:process.current", { name: savedName })}</strong>
-          <StatusBadge tone={savedExternal ? "progress" : "success"}>
-            {savedExternal ? t("engines:process.badgeExternal") : t("engines:process.badgeLocal")}
-          </StatusBadge>
-        </p>
-        <p className="settings-help">
-          {savedExternal ? t("engines:process.leaves", { provider: saved.provider_label ?? "", what: t(`engines:process.sends.${process}`) }) : t("engines:process.staysHere")}
-        </p>
-      </Card>
-
-      <div className="engines-selector">
-        <ModelPicker
-          ref={pickerRef}
-          label={t("engines:process.engineLabel")}
-          describedBy={pickerHelpId}
-          current={current}
-          groups={groups}
-          disabled={busy}
-          onOpenChange={(open) => {
-            if (open) eligible.forEach((provider) => loadCatalog(provider.id, false));
-          }}
-          onSelect={(groupId, key) => {
-            if (groupId === "local") void chooseLocal(key);
-            else void chooseExternal(groupId, key);
-          }}
-          footer={(close) => (
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={busy || (!savedExternal && saved.model === LOCAL_DEFAULT_MODEL)}
-              onClick={() => {
-                close();
-                void chooseLocal(LOCAL_DEFAULT_MODEL);
+      <section className="settings-section" aria-label={t("engines:process.currentTitle")}>
+        <div className="ui-group engines-process-group">
+          <div className="ui-group-row engines-current">
+            <div className="settings-row-text">
+              <p className="engines-current-line">
+                <strong>{t("engines:process.current", { name: savedName })}</strong>
+                <StatusBadge tone={savedExternal ? "progress" : "success"}>
+                  {savedExternal ? t("engines:process.badgeExternal") : t("engines:process.badgeLocal")}
+                </StatusBadge>
+              </p>
+              <p className="settings-help">
+                {savedExternal ? t("engines:process.leaves", { provider: saved.provider_label ?? "", what: t(`engines:process.sends.${process}`) }) : t("engines:process.staysHere")}
+              </p>
+            </div>
+          </div>
+          <div className="ui-group-row engines-picker-row">
+            <ModelPicker
+              ref={pickerRef}
+              label={t("engines:process.engineLabel")}
+              describedBy={pickerHelpId}
+              current={current}
+              groups={groups}
+              disabled={busy}
+              onOpenChange={(open) => {
+                if (open) eligible.forEach((provider) => loadCatalog(provider.id, false));
               }}
-            >
-              {t("engines:process.backToLocal")}
-            </Button>
-          )}
-        />
-        <span id={pickerHelpId} className="settings-help">{t("engines:process.engineHelp")}</span>
-
-        {eligible.length === 0 && <p className="settings-help">{t("engines:process.noProviders")}</p>}
-        {notServed.map((entry) => (
-          <p key={entry.id} className="settings-help">{entry.note}</p>
-        ))}
-
-        {savedExternal && (
-          <>
-            <div className="settings-switch-row">
-              <span id={`${ids}-fallback`} className="settings-switch-label">{t("engines:process.fallback")}</span>
+              onSelect={(groupId, key) => {
+                if (groupId === "local") void chooseLocal(key);
+                else void chooseExternal(groupId, key);
+              }}
+              footer={(close) => (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy || (!savedExternal && saved.model === LOCAL_DEFAULT_MODEL)}
+                  onClick={() => {
+                    close();
+                    void chooseLocal(LOCAL_DEFAULT_MODEL);
+                  }}
+                >
+                  {t("engines:process.backToLocal")}
+                </Button>
+              )}
+            />
+          </div>
+          {savedExternal && (
+            <div className="ui-group-row">
+              <div className="settings-row-text">
+                <span id={`${ids}-fallback`} className="ui-group-label">{t("engines:process.fallback")}</span>
+                <span id={`${ids}-fallback-help`} className="settings-help">{t("engines:process.fallbackHelp")}</span>
+              </div>
               <button
                 type="button"
                 role="switch"
-                className="settings-switch"
+                className="ui-switch"
                 aria-checked={saved.local_fallback}
                 aria-labelledby={`${ids}-fallback`}
                 aria-describedby={`${ids}-fallback-help`}
                 disabled={busy}
                 onClick={toggleFallback}
-              >
-                <span className="settings-switch-thumb" aria-hidden="true" />
-              </button>
+              />
             </div>
-            <span id={`${ids}-fallback-help`} className="settings-help">{t("engines:process.fallbackHelp")}</span>
-          </>
-        )}
-
-        {savedWarnings.map((warning) => (
-          <p key={warning} role="note" className="engines-warning">
-            <Icon icon={TriangleAlert} />
-            <span>{warning}</span>
-          </p>
+          )}
+        </div>
+        <p id={pickerHelpId} className="settings-footnote">{t("engines:process.engineHelp")}</p>
+        {eligible.length === 0 && <p className="settings-footnote">{t("engines:process.noProviders")}</p>}
+        {notServed.map((entry) => (
+          <p key={entry.id} className="settings-footnote">{entry.note}</p>
         ))}
+      </section>
 
-        <div role="status" className="settings-notice">{message}</div>
-        {error && <p role="alert" className="ui-field-error settings-notice">{error}</p>}
-      </div>
+      {savedWarnings.map((warning) => (
+        <p key={warning} role="note" className="engines-warning">
+          <Icon icon={TriangleAlert} />
+          <span>{warning}</span>
+        </p>
+      ))}
+
+      <div role="status" className="settings-notice">{message}</div>
+      {error && <p role="alert" className="ui-field-error settings-notice">{error}</p>}
 
       <LocalModelCard
         process={process}

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { LibraryWorkspace } from "./components/LibraryWorkspace";
 import { LoginScreen } from "./components/LoginScreen";
+import { WindowFileDrop } from "./components/WindowFileDrop";
 import { UploadView } from "./components/UploadView";
 import { PortalShell } from "./components/PortalShell";
 import { WindowDragArea } from "./components/WindowDragArea";
@@ -121,6 +122,10 @@ export function App() {
           restored={route.name === "meeting" && route.meetingId === restoredId}
         />
       )}
+
+      {/* The upload sheet opens over the library. */}
+      {route.name === "upload" && <LibraryWorkspace />}
+      <WindowFileDrop overlay={route.name !== "upload"} onFile={() => { if (route.name !== "upload") navigate({ name: "upload" }); }} />
 
       {route.name === "upload" && (
         <UploadView

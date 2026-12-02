@@ -5,9 +5,10 @@
  * the vertical scroll. Pages fill that region; they never center themselves in a max-width column.
  * Modes (data-mode on .shell-root): full (220px), rail (60px, icons only), drawer (under 640px, off-canvas).
  * Each view fills the content region and owns its own panes and scroll (DESIGN.md 6).
- * The side panel and the mobile top bar are the navigation panel: indigo in BOTH themes (nav-* tokens).
- * They pin color-scheme to dark so every token read inside them, the wordmark's light-dark() fill and
- * the focus ring included, resolves to its dark value over the indigo; the volt spark marks the active item.
+ * The side panel and the mobile top bar are the navigation panel: indigo in BOTH themes (nav-* tokens); the side
+ * panel is indigo glass (`glass-nav`, the functional layer). They pin color-scheme to dark so every token read inside
+ * them, the wordmark's light-dark() fill and the focus ring included, resolves to its dark value over the indigo;
+ * the volt spark marks the active item.
  */
 .shell-root {
   --shell-sidebar-width: var(--ds-sidebar-w);
@@ -15,7 +16,8 @@
   position: fixed;
   inset: 0;
   display: flex;
-  background: var(--ds-bg);
+  /* Indigo under the side panel's glass (the window's own backdrop); the content region paints its canvas. */
+  background: var(--ds-nav-bg);
 }
 
 .shell-root[data-mode="drawer"] {
@@ -35,8 +37,10 @@
   padding: 10px var(--ds-space-2) var(--ds-space-2);
   color-scheme: dark;
   color: var(--ds-nav-fg);
-  background: var(--ds-nav-bg);
+  background: var(--ds-glass-nav);
+  backdrop-filter: blur(var(--ds-glass-blur)) saturate(170%);
   border-right: 1px solid var(--ds-nav-active-bg);
+  transition: width var(--ds-duration-spring) var(--ds-ease-spring);
 }
 
 .shell-root[data-mode="rail"] .shell-sidebar {
@@ -44,12 +48,13 @@
   padding-inline: var(--ds-space-2);
 }
 
+/* The panel's head shares the 52px row of the panes' toolbars. */
 .shell-sidebar-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--ds-space-2);
-  min-height: var(--ds-icon-button-md);
+  min-height: calc(var(--ds-toolbar-h) - 10px);
   padding-inline: 4px 0;
 }
 
@@ -191,6 +196,67 @@
   color: var(--ds-nav-fg-strong);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  :is(.shell-link, .shell-gear, .shell-icon-button, .shell-notice-update):not(:disabled):active {
+    scale: 0.97;
+    transition-duration: 0ms;
+  }
+}
+
+/* A source's count, right-aligned and quiet; 0 reads fainter. */
+.shell-link-count {
+  margin-left: auto;
+  color: var(--ds-nav-fg);
+  font-size: var(--ds-text-xs);
+  font-weight: var(--ds-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.shell-root[data-mode="rail"] .shell-link-count {
+  display: none;
+}
+
+/* Library sources: rows under «Biblioteca», each with its count. */
+.shell-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shell-link--source {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.shell-link--source[data-empty] {
+  color: color-mix(in srgb, var(--ds-nav-fg) 70%, transparent);
+}
+
+.shell-link--source[aria-pressed="true"] {
+  background: var(--ds-nav-active-bg);
+  color: var(--ds-nav-fg-strong);
+  box-shadow: inset 2px 0 0 var(--ds-spark);
+  font-weight: var(--ds-weight-semibold);
+}
+
+.shell-link--source[aria-pressed="true"] .shell-link-count,
+.shell-link[data-source-active] .shell-link-count {
+  color: var(--ds-nav-fg-strong);
+}
+
+/* The settings categories take the sources' place while Settings is open. */
+.shell-settings-slot {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .shell-link-wrap {
   position: relative;
   display: block;
@@ -218,7 +284,9 @@
   transform: translateY(-50%);
 }
 
-.shell-link--pane[aria-expanded="true"],
+/* The library item is the selected row only while it lists every recording; a source row takes over otherwise. */
+.shell-link--pane[aria-expanded="true"][data-source-active],
+.shell-link[aria-current="page"][data-source-active],
 .shell-link[aria-current="page"] {
   background: var(--ds-nav-active-bg);
   color: var(--ds-nav-fg-strong);
@@ -231,7 +299,44 @@
   padding-inline: 0;
 }
 
-/* Profile row: avatar, name, email and the settings gear, flat on the side panel */
+/* Bottom of the side panel: the app's notices, then the settings row (and the account in a browser). */
+.shell-sidebar-foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+}
+
+/* In the app the gear is a full row with its name, like the navigation rows above it. */
+.shell-profile--app {
+  padding-top: var(--ds-space-1);
+}
+
+.shell-profile--app .shell-gear {
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  height: var(--ds-nav-row-h);
+  padding: 0 10px;
+  font-size: var(--ds-text-sm);
+  font-weight: var(--ds-weight-medium);
+}
+
+.shell-profile--app .shell-gear-wrap {
+  flex: 1 1 auto;
+}
+
+.shell-root[data-mode="rail"] .shell-profile--app .shell-gear {
+  justify-content: center;
+  width: var(--ds-icon-button-md);
+  padding: 0;
+}
+
+.shell-root[data-mode="rail"] .shell-gear-label:not(.shell-collapsible) {
+  display: none;
+}
+
+/* Profile row (browser session): avatar, name, email and the settings gear, flat on the side panel */
 .shell-profile {
   display: flex;
   align-items: center;
@@ -353,6 +458,7 @@
 .shell-content {
   position: relative;
   display: flex;
+  background: var(--ds-bg);
   flex: 1;
   flex-direction: column;
   min-width: 0;
@@ -369,33 +475,50 @@
 }
 
 /*
- * Desktop app notices (DesktopNotices): a slim bar on top of the content region, only in the app and only while
+ * Desktop app notices (DesktopNotices): compact rows at the bottom of the side panel, only in the app and only while
  * there is something to say (an update waiting for a restart, the engines starting, a service that did not start).
- * Right-aligned like a title bar's status area; the update is the one pill that acts.
+ * In the rail only their symbols stay; the words remain for screen readers.
  */
 .shell-notices {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--ds-space-2);
-  box-sizing: border-box;
-  min-height: 36px;
-  padding: var(--ds-space-1) var(--ds-space-3);
-  background: var(--ds-bg);
-  border-bottom: 1px solid var(--ds-border);
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--ds-space-1);
 }
 
 .shell-notice-badge {
   gap: 6px;
-  min-height: 24px;
+  justify-content: flex-start;
+  min-height: 26px;
+  padding-inline: 10px;
   font-size: var(--ds-text-xs);
+  white-space: normal;
+}
+
+.shell-root[data-mode="rail"] .shell-notices {
+  align-items: center;
+}
+
+.shell-root[data-mode="rail"] :is(.shell-notice-badge, .shell-notice-update) {
+  justify-content: center;
+  width: var(--ds-icon-button-md);
+  padding: 0;
+}
+
+.shell-root[data-mode="rail"] .shell-notice-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .shell-notice-update {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   box-sizing: border-box;
   min-height: var(--ds-control-h-sm);
@@ -423,47 +546,63 @@
 
 .shell-notice-message {
   margin: 0;
+  padding: 0 var(--ds-space-1);
   color: var(--ds-danger-text);
   font-size: var(--ds-text-xs);
 }
 
 /*
- * Window bar (desktop app on a Mac, data-titlebar on .shell-root): the window has no title bar, so this indigo bar
- * takes its row across the whole window, above the side panel and the content, with the traffic lights at its left.
- * Its 40px height and the 78px left of it pair with main.ts (trafficLightPosition 16,12: lights centred on the bar,
- * ending at 70). The room is in screen points, so it is divided by the page zoom; in native full screen macOS hides
- * the lights and the room goes back. The bar moves the window; its controls (and the notices, whose hint shows on
- * hover) opt out, since a drag region swallows clicks and hovers.
+ * Window frame (desktop app on a Mac, data-titlebar on .shell-root): the window has no title bar. The side panel
+ * runs edge to edge and its first 52px row holds the traffic lights (main.ts trafficLightPosition 20,19: lights
+ * centred on the row, ending near 78) and the panel toggle; each pane's window toolbar (`.ui-toolbar`, 52px) takes
+ * the same row in the content. Both move the window; their controls opt out, since a drag region swallows clicks.
+ * The room is in screen points, so it is divided by the page zoom; in native full screen macOS hides the lights.
  */
 .shell-root[data-titlebar] {
-  --shell-titlebar-h: 40px;
-  --shell-window-controls: 78px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  --shell-titlebar-h: var(--ds-toolbar-h);
+  --shell-window-controls: 84px;
 }
 
-.shell-titlebar {
-  display: flex;
-  grid-column: 1 / -1;
-  align-items: center;
-  gap: var(--ds-space-2);
-  box-sizing: border-box;
-  min-width: 0;
+.shell-root[data-titlebar] .shell-sidebar {
+  padding-top: 0;
+}
+
+.shell-sidebar-head--window {
+  justify-content: flex-end;
   min-height: var(--shell-titlebar-h);
-  padding: var(--ds-space-1) var(--ds-space-3) var(--ds-space-1) calc(var(--shell-window-controls) / var(--shell-zoom, 1));
-  color-scheme: dark;
-  color: var(--ds-nav-fg);
-  background: var(--ds-nav-bg);
+  margin-bottom: 2px;
+  padding-left: calc(var(--shell-window-controls) / var(--shell-zoom, 1));
   -webkit-app-region: drag;
   user-select: none;
 }
 
-.shell-root[data-titlebar="full-screen"] .shell-titlebar {
-  padding-left: var(--ds-space-3);
+.shell-root[data-titlebar="full-screen"] .shell-sidebar-head--window {
+  padding-left: 0;
 }
 
-.shell-titlebar :is(a, button, input, .shell-notice-badge, .shell-notice-message) {
+/* The rail is narrower than the lights: it widens to hold them and its toggle drops under them. */
+.shell-root[data-titlebar="inset"][data-mode="rail"] .shell-sidebar {
+  width: max(var(--shell-rail-width), calc(var(--shell-window-controls) / var(--shell-zoom, 1)));
+}
+
+.shell-root[data-titlebar][data-mode="rail"] .shell-sidebar-head--window {
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: calc(var(--shell-titlebar-h) + var(--ds-icon-button-md));
+  padding-left: 0;
+}
+
+.shell-root[data-titlebar="full-screen"][data-mode="rail"] .shell-sidebar-head--window {
+  min-height: var(--shell-titlebar-h);
+  justify-content: center;
+}
+
+.shell-root[data-titlebar] :is(.shell-sidebar-head--window, .ui-toolbar) {
+  -webkit-app-region: drag;
+}
+
+.shell-root[data-titlebar] :is(.shell-sidebar-head--window, .ui-toolbar) :is(a, button, input, select, textarea, label, h1, [role="button"], [tabindex]) {
   -webkit-app-region: no-drag;
 }
 
@@ -478,40 +617,32 @@
   white-space: nowrap;
 }
 
-.shell-titlebar .shell-brand {
-  flex: none;
-  padding: 2px 4px;
+/*
+ * Native vibrancy (opt-in desktop flag): the page is transparent and macOS's sidebar material shows through the
+ * side panel, tinted indigo; the content keeps its opaque canvas.
+ */
+body:has(.shell-root[data-vibrancy]) {
+  background: transparent;
 }
 
-/* The notices take the rest of the row, right-aligned, on the bar's own indigo. */
-.shell-titlebar .shell-notices {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-  padding: 0;
-  background: none;
-  border: 0;
+.shell-root[data-vibrancy] {
+  background: transparent;
 }
 
-.shell-titlebar .shell-notice-message {
-  text-align: right;
+.shell-root[data-vibrancy] .shell-sidebar {
+  background: var(--ds-glass-nav);
+  backdrop-filter: none;
 }
 
-.shell-root[data-titlebar] .shell-sidebar {
-  grid-row: 2;
-}
-
-/* The bar and the side panel are one indigo frame; only the content gets a line under the bar. */
-.shell-root[data-titlebar] .shell-content {
-  grid-row: 2;
-  border-top: 1px solid var(--ds-nav-active-bg);
+.shell-root[data-vibrancy] .shell-content {
+  background: var(--ds-bg);
 }
 
 /* The same row on the screens outside the frame (WindowDragArea): invisible, it only moves the window. */
 .window-drag-area {
   position: fixed;
   inset: 0 0 auto;
-  height: 40px;
+  height: var(--ds-toolbar-h);
   -webkit-app-region: drag;
 }
 
@@ -624,7 +755,70 @@
   .shell-icon-button,
   .shell-gear,
   .shell-profile-trigger,
-  .shell-notice-update {
+  .shell-notice-update,
+  .shell-sidebar {
     transition: none;
   }
+}
+
+/* Glass fallbacks: the side panel turns solid indigo; more contrast adds a defined edge. */
+@supports not (backdrop-filter: blur(1px)) {
+  .shell-sidebar { background: var(--ds-nav-bg); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .shell-sidebar,
+  .shell-root[data-vibrancy] .shell-sidebar {
+    background: var(--ds-nav-bg);
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .shell-sidebar,
+  .shell-root[data-vibrancy] .shell-sidebar {
+    background: var(--ds-nav-bg);
+    backdrop-filter: none;
+    border-right-color: var(--ds-border-strong);
+  }
+}
+
+@media (forced-colors: active) {
+  .shell-sidebar {
+    background: Canvas;
+    color: CanvasText;
+    backdrop-filter: none;
+    border-right: 1px solid CanvasText;
+  }
+
+  :is(.shell-link--source[aria-pressed="true"], .shell-link[aria-current="page"], .shell-gear[aria-current="page"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* A file dragged over the window: a full-window glass veil that cross-fades in (WindowFileDrop). */
+.window-drop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--ds-z-menu) + 20);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.window-drop-label {
+  margin: 0;
+  padding: var(--ds-space-3) var(--ds-space-6);
+  color: var(--ds-accent-soft-fg);
+  background: var(--ds-accent-soft);
+  border: 1.5px dashed var(--ds-accent-line);
+  border-radius: var(--ds-radius-pill);
+  font-size: var(--ds-text-lg);
+  font-weight: var(--ds-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .window-drop { animation: ui-modal-in var(--ds-duration-spring) var(--ds-ease-spring); }
 }

@@ -135,7 +135,7 @@
 :root,
 :host {
   --ds-glass-regular: light-dark(rgb(250 249 254 / 0.72), rgb(31 26 51 / 0.7));
-  --ds-glass-thick: light-dark(rgb(255 255 255 / 0.82), rgb(42 35 66 / 0.82));
+  --ds-glass-thick: light-dark(rgb(255 255 255 / 0.82), rgb(42 35 66 / 0.88));
   --ds-glass-nav: light-dark(rgb(22 18 35 / 0.8), rgb(16 13 28 / 0.78));
   --ds-glass-clear: light-dark(rgb(22 18 35 / 0.28), rgb(22 18 35 / 0.28));
   --ds-glass-blur: 24px;

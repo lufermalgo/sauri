@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlaybackManifest } from "../../api";
-import { MeetingPlaybackView } from "../MeetingPlaybackView";
+import { CONTROLS_HIDE_MS, MeetingPlaybackView, PLAYBACK_RATES } from "../MeetingPlaybackView";
 import { t } from "../../i18n";
 
 const AUDIO_URL = "https://media.example.test/synthetic-audio.webm?signature=synthetic";
@@ -74,6 +74,20 @@ function setMediaTime(media: HTMLMediaElement, seconds: number) {
   fireEvent.timeUpdate(media);
 }
 
+/** Accessible names that start with a translated prefix (the current speed or quality follows it). */
+function startsWith(prefix: string) {
+  return (name: string) => name.startsWith(prefix);
+}
+const speedTrigger = () => screen.getByRole("button", { name: startsWith(t("meeting:speedCurrent", { rate: "" })) });
+const qualityTrigger = () => screen.queryByRole("button", { name: startsWith(t("meeting:qualityCurrent", { quality: "" })) });
+
+/** Seeks with a click on the speaker timeline, as if it were 300px wide. */
+function clickTimeline(timeMs: number, durationMs = 30000) {
+  const timeline = screen.getByRole("slider", { name: t("meeting:timeline") });
+  timeline.getBoundingClientRect = () => ({ left: 0, width: 300 }) as DOMRect;
+  fireEvent.click(timeline, { clientX: timeMs / durationMs * 300 });
+}
+
 const originalPlay = HTMLMediaElement.prototype.play;
 const originalPause = HTMLMediaElement.prototype.pause;
 
@@ -95,8 +109,8 @@ describe("MeetingPlaybackView", () => {
     Object.defineProperty(audio, "duration", { configurable: true, value: 30 });
     fireEvent.loadedMetadata(audio);
 
-    const seek = screen.getByRole("slider", { name: t("meeting:seek") });
-    fireEvent.change(seek, { target: { value: "12000" } });
+    expect(screen.queryByRole("slider", { name: /seek|posici/i })).toBeNull();
+    clickTimeline(12000);
     expect(audio.currentTime).toBe(12);
 
     fireEvent.click(screen.getByRole("button", { name: t("meeting:play") }));
@@ -105,8 +119,10 @@ describe("MeetingPlaybackView", () => {
     fireEvent.click(screen.getByRole("button", { name: t("meeting:pause") }));
     expect(pause).toHaveBeenCalledWith();
 
-    fireEvent.change(screen.getByRole("combobox", { name: t("meeting:speed") }), { target: { value: "1.5" } });
+    fireEvent.click(speedTrigger());
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /^1[.,]5×$/ }));
     expect(audio.playbackRate).toBe(1.5);
+    fireEvent.click(screen.getByRole("button", { name: t("meeting:volume") }));
     fireEvent.change(screen.getByRole("slider", { name: t("meeting:volume") }), { target: { value: "0.4" } });
     expect(audio.volume).toBe(0.4);
     fireEvent.click(screen.getByRole("button", { name: t("meeting:mute") }));
@@ -138,7 +154,7 @@ describe("MeetingPlaybackView", () => {
     expect(video.src).toBe(MUXED_URL);
     expect(screen.queryByTestId("playback-audio")).toBeNull();
     expect(screen.queryByTestId("playback-video")).toBeNull();
-    expect(screen.queryByRole("combobox", { name: t("meeting:quality") })).toBeNull();
+    expect(qualityTrigger()).toBeNull();
   });
 
   it("keeps absent and every unknown legacy manifest audio-only, independent of MIME or video rows", () => {
@@ -151,7 +167,7 @@ describe("MeetingPlaybackView", () => {
       expect(mediaElement("audio").src).toBe(legacy.audio_source.url);
       expect(screen.queryByTestId("playback-media")).toBeNull();
       expect(screen.queryByTestId("playback-video")).toBeNull();
-      expect(screen.queryByRole("combobox", { name: t("meeting:quality") })).toBeNull();
+      expect(qualityTrigger()).toBeNull();
       unmount();
     }
   });
@@ -204,8 +220,9 @@ describe("MeetingPlaybackView", () => {
     const audio = mediaElement("audio");
     Object.defineProperty(audio, "currentTime", { configurable: true, writable: true, value: 7.25 });
     fireEvent.loadedMetadata(audio);
-    const quality = screen.getByRole("combobox", { name: t("meeting:quality") });
-    fireEvent.change(quality, { target: { value: "high" } });
+    fireEvent.click(qualityTrigger()!);
+    expect(screen.getByRole("menuitemradio", { name: "low" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "high" }));
     expect(mediaElement("video").src).toBe(VIDEO_HIGH_URL);
     expect(audio.src).toBe(AUDIO_URL);
     expect(audio.currentTime).toBe(7.25);
@@ -213,7 +230,7 @@ describe("MeetingPlaybackView", () => {
 
     for (const video_sources of [[], [source("single", VIDEO_LOW_URL, 0)], [source("unknown-offset", VIDEO_LOW_URL, null)]]) {
       const view = renderView({ manifest: manifest({ video_presence: "separate", video_sources }) });
-      expect(screen.queryByRole("combobox", { name: t("meeting:quality") })).toBeNull();
+      expect(qualityTrigger()).toBeNull();
       view.unmount();
     }
   });
@@ -289,18 +306,27 @@ it("shows a localized load failure even when no manifest is available", () => {
   expect(screen.getByRole("alert")).toHaveTextContent(t("meeting:playbackLoadFailed"));
 });
 
-it("keeps exactly the existing controls together in one compact toolbar", () => {
+it("floats every control in one clear-glass capsule over the video, with no second seek bar or native select", () => {
   Object.defineProperty(document, "fullscreenEnabled", { configurable: true, value: true });
   renderView({ manifest: manifest({ video_presence: "separate", video_sources: [source("low", VIDEO_LOW_URL), source("high", VIDEO_HIGH_URL)] }) });
-  const toolbar = document.querySelector(".meeting-player-controls") as HTMLElement;
-  expect(within(toolbar).getAllByRole("button").map(button => button.getAttribute("aria-label")))
-    .toEqual([t("meeting:play"), t("meeting:mute"), t("meeting:fullscreen")]);
-  expect(within(toolbar).getAllByRole("slider").map(slider => slider.getAttribute("aria-label")))
-    .toEqual([t("meeting:seek"), t("meeting:volume")]);
-  expect(within(toolbar).getAllByRole("combobox").map(select => select.getAttribute("aria-label")))
-    .toEqual([t("meeting:speed"), t("meeting:quality")]);
+  const toolbar = screen.getByRole("group", { name: t("meeting:controls") });
+  expect(toolbar).toHaveClass("meeting-player-controls", "ui-glass", "ui-glass--clear", "ui-glass--float");
+  expect(toolbar.parentElement).toContainElement(mediaElement("video"));
+  expect(within(toolbar).getAllByRole("button").map(button => button.getAttribute("aria-label"))).toEqual([
+    t("meeting:play"), t("meeting:speedCurrent", { rate: "1×" }), t("meeting:volume"),
+    t("meeting:qualityCurrent", { quality: "low" }), t("meeting:fullscreen")]);
+  expect(within(toolbar).queryAllByRole("slider")).toHaveLength(0);
+  expect(document.querySelector("select, input[type='range']")).toBeNull();
   // The manifest's duration shows before the media reports one (a browser-recorded WebM never does).
   expect(toolbar.querySelector(".meeting-control-time")).toHaveTextContent("0:00 / 0:30");
+});
+
+it("puts the same capsule, in regular glass, on a plain card for an audio-only meeting", () => {
+  renderView();
+  const toolbar = screen.getByRole("group", { name: t("meeting:controls") });
+  expect(toolbar).toHaveClass("ui-glass", "ui-glass--float");
+  expect(toolbar).not.toHaveClass("ui-glass--clear");
+  expect(toolbar.parentElement).toHaveClass("meeting-player-frame--audio");
 });
 
 it("seeks timeline markers through the original playback controller and tracks its clock", async () => {
@@ -310,7 +336,7 @@ it("seeks timeline markers through the original playback controller and tracks i
   const audio = mediaElement();
   Object.defineProperty(audio, "duration", { configurable: true, value: 30 });
   fireEvent.loadedMetadata(audio);
-  fireEvent.click(screen.getByRole("button", { name: t("meeting:keyPointAt", { time: "00:05" }) }));
+  fireEvent.click(screen.getByRole("button", { name: t("meeting:keyPointAt", { time: "0:05" }) }));
   expect(audio.currentTime).toBe(5);
   fireEvent.seeked(audio);
   const timeline = screen.getByRole("slider", { name: t("meeting:timeline") });
@@ -339,11 +365,11 @@ describe("playback controls", () => {
 
     const toggle = screen.getByRole("button", { name: t("meeting:play") });
     expect(toggle).toBeEnabled();
-    const seek = screen.getByRole("slider", { name: t("meeting:seek") });
-    expect(seek).toBeEnabled();
-    expect(seek).toHaveAttribute("max", "30000");
+    const timeline = screen.getByRole("slider", { name: t("meeting:timeline") });
+    expect(timeline).toHaveAttribute("aria-disabled", "false");
+    expect(timeline).toHaveAttribute("aria-valuemax", "30000");
     expect(document.querySelector(".meeting-control-time")).toHaveTextContent("0:00 / 0:30");
-    fireEvent.change(seek, { target: { value: "20000" } });
+    clickTimeline(20000);
     expect(audio.currentTime).toBe(20);
     fireEvent.click(toggle);
     await waitFor(() => expect(play).toHaveBeenCalled());
@@ -423,5 +449,131 @@ describe("playback controls", () => {
     renderView();
     fireEvent.loadedMetadata(mediaElement());
     expect(screen.queryByRole("button", { name: t("meeting:fullscreen") })).toBeNull();
+  });
+});
+
+describe("speed menu and volume popover", () => {
+  function ready(view = muxedManifest()) {
+    renderView({ manifest: view });
+    const media = (screen.queryByTestId("playback-media") ?? mediaElement()) as HTMLMediaElement;
+    fireEvent.loadedMetadata(media);
+    return media;
+  }
+
+  it("offers the five speeds as radio items of a menu and marks the current one", () => {
+    const media = ready();
+    const trigger = speedTrigger();
+    expect(trigger).toHaveAccessibleName(t("meeting:speedCurrent", { rate: "1×" }));
+    expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+    fireEvent.click(trigger);
+    const items = within(screen.getByRole("menu")).getAllByRole("menuitemradio");
+    expect(items).toHaveLength(PLAYBACK_RATES.length);
+    expect(items.map(item => item.textContent?.replace(",", "."))).toEqual(["0.75×", "1×", "1.25×", "1.5×", "2×"]);
+    expect(items.filter(item => item.getAttribute("aria-checked") === "true")).toEqual([items[1]]);
+    fireEvent.click(items[4]);
+    expect(media.playbackRate).toBe(2);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(speedTrigger()).toHaveTextContent("2×");
+    fireEvent.click(speedTrigger());
+    expect(screen.getByRole("menuitemradio", { name: "2×" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("opens the volume slider and the mute toggle in a popover from one icon button", () => {
+    const media = ready();
+    const trigger = screen.getByRole("button", { name: t("meeting:volume") });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("slider", { name: t("meeting:volume") })).toBeNull();
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    const panel = screen.getByRole("dialog", { name: t("meeting:volume") });
+    const slider = within(panel).getByRole("slider", { name: t("meeting:volume") });
+    expect(slider).toHaveFocus();
+    fireEvent.change(slider, { target: { value: "0.25" } });
+    expect(media.volume).toBe(0.25);
+    const mute = within(panel).getByRole("button", { name: t("meeting:mute") });
+    expect(mute).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(mute);
+    expect(media.muted).toBe(true);
+    expect(within(panel).getByRole("button", { name: t("meeting:unmute") })).toHaveAttribute("aria-pressed", "true");
+    // Raising the volume of a muted recording turns the sound back on.
+    fireEvent.change(slider, { target: { value: "0.6" } });
+    expect(media.muted).toBe(false);
+    fireEvent.keyDown(slider, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(trigger).toHaveFocus();
+  });
+});
+
+describe("floating controls over a playing video", () => {
+  afterEach(() => { vi.useRealTimers(); });
+
+  function playingVideo() {
+    vi.useFakeTimers();
+    HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined);
+    renderView({ manifest: muxedManifest() });
+    const video = screen.getByTestId("playback-media") as HTMLVideoElement;
+    fireEvent.loadedMetadata(video);
+    act(() => setPlaying(video, true));
+    return video;
+  }
+  const frame = () => document.querySelector(".meeting-player-frame") as HTMLElement;
+  const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+
+  it("hides after 2.5 s of playback and comes back on pointer movement, keyboard focus or pause", () => {
+    const video = playingVideo();
+    advance(CONTROLS_HIDE_MS - 1);
+    expect(frame()).not.toHaveClass("meeting-player-frame--idle");
+    advance(1);
+    expect(frame()).toHaveClass("meeting-player-frame--idle");
+
+    fireEvent.pointerMove(video);
+    expect(frame()).not.toHaveClass("meeting-player-frame--idle");
+    advance(CONTROLS_HIDE_MS);
+    expect(frame()).toHaveClass("meeting-player-frame--idle");
+
+    fireEvent.focus(screen.getByRole("button", { name: t("meeting:pause") }));
+    expect(frame()).not.toHaveClass("meeting-player-frame--idle");
+    advance(CONTROLS_HIDE_MS);
+    expect(frame()).toHaveClass("meeting-player-frame--idle");
+
+    act(() => setPlaying(video, false));
+    expect(frame()).not.toHaveClass("meeting-player-frame--idle");
+    advance(CONTROLS_HIDE_MS * 4);
+    expect(frame()).not.toHaveClass("meeting-player-frame--idle");
+  });
+
+  it("never hides while its speed menu or volume popover is open", () => {
+    playingVideo();
+    fireEvent.click(speedTrigger());
+    advance(CONTROLS_HIDE_MS * 3);
+    expect(frame()).not.toHaveClass("meeting-player-frame--idle");
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: t("meeting:volume") }));
+    advance(CONTROLS_HIDE_MS * 3);
+    expect(frame()).not.toHaveClass("meeting-player-frame--idle");
+    fireEvent.keyDown(screen.getByRole("slider", { name: t("meeting:volume") }), { key: "Escape" });
+    (document.activeElement as HTMLElement | null)?.blur();
+    advance(CONTROLS_HIDE_MS);
+    expect(frame()).toHaveClass("meeting-player-frame--idle");
+  });
+
+  it("does not hide the controls of an audio-only meeting", () => {
+    vi.useFakeTimers();
+    renderView();
+    const audio = mediaElement();
+    fireEvent.loadedMetadata(audio);
+    act(() => setPlaying(audio, true));
+    advance(CONTROLS_HIDE_MS * 2);
+    expect(frame()).not.toHaveClass("meeting-player-frame--idle");
+  });
+});
+
+describe("a meeting that is still being recorded", () => {
+  it("says calmly that it can be watched once it ends, as a status and not an error", () => {
+    render(<MeetingPlaybackView manifest={null} loading={false} error="Error 404" recordingInProgress />);
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent(t("meeting:stillRecording"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(t("meeting:playbackLoadFailed"))).toBeNull();
   });
 });

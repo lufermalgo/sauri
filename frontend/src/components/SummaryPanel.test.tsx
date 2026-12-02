@@ -65,10 +65,28 @@ describe("SummaryPanel", () => {
     expect(await screen.findByText(summary.topic)).toBeVisible();
     expect(screen.getByText(summary.topic)).toBeVisible();
     for (const point of summary.key_points) expect(screen.getByText(point.text)).toBeVisible();
-    fireEvent.click(screen.getByRole("link", { name: t("summary:sourceAt", { time: "01:05" }) }));
+    fireEvent.click(screen.getByRole("link", { name: t("summary:sourceAt", { time: "1:05" }) }));
     expect(seek).toHaveBeenLastCalledWith(65432);
-    fireEvent.click(screen.getByRole("link", { name: t("summary:sourceAt", { time: "02:05" }) }));
+    fireEvent.click(screen.getByRole("link", { name: t("summary:sourceAt", { time: "2:05" }) }));
     expect(seek).toHaveBeenLastCalledWith(125000);
+  });
+
+  it("shows several source times as quiet text links separated by decorative dots", async () => {
+    artifact = { ...summary, key_points: [{ text: "Multi-source synthetic point", sources: [
+      { passage_id: "P0001", start_ms: 18000, end_ms: 20000 },
+      { passage_id: "P0002", start_ms: 36000, end_ms: 40000 },
+      { passage_id: "P0003", start_ms: 120000, end_ms: 125000 },
+    ] }] };
+    latest = { ...pending, status: "succeeded" };
+    render(<SummaryPanel meetingId="meeting-1" onSeek={vi.fn()} />);
+    const list = await screen.findByRole("list", { name: t("summary:sources") });
+    const links = within(list).getAllByRole("link");
+    expect(links.map(link => link.textContent)).toEqual(["0:18", "0:36", "2:00"]);
+    for (const link of links) expect(link).toHaveClass("ui-time-chip");
+    expect(list.textContent).toBe("0:18·0:36·2:00");
+    const dots = list.querySelectorAll(".summary-source-separator");
+    expect(dots).toHaveLength(2);
+    dots.forEach(dot => expect(dot).toHaveAttribute("aria-hidden", "true"));
   });
 
   it("posts an empty default-template request and enters pending after acceptance", async () => {
@@ -441,7 +459,7 @@ describe("structured (v2) summary", () => {
     expect(blocks.map((block) => block.textContent)).toEqual(["Synthetic block one", "Synthetic block two"]);
     expect(screen.getByText("Synthetic phase two")).toBeVisible();
     expect(screen.getByText(/Decision: synthetic decision/)).toBeVisible();
-    fireEvent.click(screen.getByRole("link", { name: t("summary:sourceAt", { time: "02:05" }) }));
+    fireEvent.click(screen.getByRole("link", { name: t("summary:sourceAt", { time: "2:05" }) }));
     expect(seek).toHaveBeenLastCalledWith(125000);
   });
 
@@ -500,7 +518,7 @@ describe("meeting summary tab integration", () => {
     await act(async () => { fireEvent.click(tab); });
     expect(screen.getByText(summary.topic)).toBeVisible();
     expect(screen.getByTestId("playback-audio")).toBe(audio);
-    fireEvent.click(screen.getByRole("link", { name: t("summary:sourceAt", { time: "01:05" }) }));
+    fireEvent.click(screen.getByRole("link", { name: t("summary:sourceAt", { time: "1:05" }) }));
     expect(audio.currentTime).toBe(65.432);
     view.unmount();
   }, 15000);

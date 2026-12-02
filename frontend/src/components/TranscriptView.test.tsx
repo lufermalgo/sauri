@@ -104,7 +104,10 @@ describe("TranscriptView — renders the transcript view", () => {
     expect(screen.queryByText(/es-CO|Provider|Language/)).not.toBeInTheDocument();
     expect(screen.getByText("Hola")).toBeDefined(); // spanish-sample-data
     expect(screen.getByText("¿Cómo estás?")).toBeDefined(); // spanish-sample-data
-    expect(screen.getByText(/00:00.*00:01/)).toBeDefined();
+    // Each turn shows only its start time, without brackets or an end time.
+    const stamp = document.querySelector(".meeting-turn .meeting-timestamp");
+    expect(stamp).toHaveTextContent(/^0:00$/);
+    expect(screen.queryByText(/\[|00:00.*00:01/)).not.toBeInTheDocument();
   });
 
   it("groups adjacent transcript fragments by their assigned speaker while preserving speaker changes", async () => {
@@ -180,7 +183,7 @@ describe("TranscriptView — renders the transcript view", () => {
 
     render(<TranscriptView meetingId="r-1" />);
 
-    const seekButton = await screen.findByRole("button", { name: t("transcript:playAt", { time: "00:00" }) });
+    const seekButton = await screen.findByRole("button", { name: t("transcript:playAt", { time: "0:00" }) });
     await waitFor(() => expect(seekButton).toBeEnabled());
     await screen.findByTestId("playback-audio");
     fireEvent.click(seekButton);
@@ -661,12 +664,12 @@ describe("TranscriptView — attributed word turns", () => {
     const seek = vi.spyOn(PlaybackController.prototype, "seekTo");
     render(<TranscriptView meetingId="r-1" />);
     const panel = await screen.findByRole("region", { name: t("meeting:transcript") });
-    const button = await within(panel).findByRole("button", { name: t("transcript:playAt", { time: "01:05" }) });
+    const button = await within(panel).findByRole("button", { name: t("transcript:playAt", { time: "1:05" }) });
     await screen.findByTestId("playback-audio");
     expect(within(panel).getAllByText("Speaker A")).toHaveLength(2);
     expect(within(panel).getByText(t("transcript:unknownSpeaker"))).toBeVisible();
     expect(within(panel).getAllByLabelText(t("transcript:ambiguous"))).toHaveLength(1);
-    expect(within(panel).getByRole("button", { name: t("transcript:playAt", { time: "01:08" }) }))
+    expect(within(panel).getByRole("button", { name: t("transcript:playAt", { time: "1:08" }) }))
       .toHaveAccessibleDescription(new RegExp(t("transcript:ambiguous")));
     expect(within(panel).getAllByRole("listitem")).toHaveLength(3);
     expect(screen.queryByText("Legacy segment must not be shown")).not.toBeInTheDocument();
@@ -705,8 +708,9 @@ function processingCard(): HTMLElement {
   return document.querySelector(".meeting-processing") as HTMLElement;
 }
 
+/** The status in the toolbar's meta line; absent once the meeting is ready («Lista» is never shown). */
 function headerBadge(): HTMLElement {
-  return document.querySelector(".ui-status-badge") as HTMLElement;
+  return document.querySelector(".meeting-header .meeting-status") as HTMLElement;
 }
 
 describe("TranscriptView — processing polling", () => {
@@ -761,7 +765,7 @@ describe("TranscriptView — processing polling", () => {
     // No summary request appeared: the card briefly confirms completion, then goes away.
     expect(within(document.querySelector(".meeting-processing") as HTMLElement).getByRole("status"))
       .toHaveTextContent(t("processing:completed"));
-    expect(headerBadge()).toHaveTextContent(t("meeting:ready"));
+    expect(headerBadge()).toBeNull();
     await advance(20000);
     expect(document.querySelector(".meeting-processing")).not.toBeInTheDocument();
     expect(api.getMeeting).toHaveBeenCalledTimes(calls);
@@ -915,10 +919,10 @@ describe("TranscriptView — processing polling", () => {
     vi.mocked(api.getLatestSummaryRequest).mockResolvedValue({ eventId: "e-1", generation: 1, status: "succeeded" });
     await advance();
     expect(within(card()!).getByRole("status")).toHaveTextContent(t("processing:completed"));
-    expect(headerBadge()).toHaveTextContent(t("meeting:ready"));
+    expect(headerBadge()).toBeNull();
     await advance(3000);
     expect(card()).toBeNull();
-    expect(headerBadge()).toHaveTextContent(t("meeting:ready"));
+    expect(headerBadge()).toBeNull();
     // Final state: no poll of the meeting, speakers or summary request keeps running.
     const settledCalls = vi.mocked(api.getLatestSummaryRequest).mock.calls.length;
     await advance(30000);
@@ -1057,7 +1061,7 @@ describe("TranscriptView — Terra composition", () => {
     const rows = within(panel).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
     for (const row of rows) {
-      expect(row.querySelector(".meeting-timestamp")).toHaveTextContent(/\d{2}:\d{2}/);
+      expect(row.querySelector(".meeting-timestamp")).toHaveTextContent(/^\d+:\d{2}$/);
       expect(row.querySelector(".meeting-speaker")).not.toBeEmptyDOMElement();
       expect(row.textContent).toContain("Synthetic");
     }
@@ -1110,11 +1114,11 @@ describe("TranscriptView — visual QA refinements", () => {
     await screen.findByTestId("playback-audio");
     const panel = screen.getByRole("region", { name: t("meeting:transcript") });
     const row = within(panel).getAllByRole("listitem")[0];
-    const action = within(row).getByRole("button", { name: t("transcript:playAt", { time: "01:05" }) });
+    const action = within(row).getByRole("button", { name: t("transcript:playAt", { time: "1:05" }) });
     expect(action.tagName).toBe("BUTTON");
     expect(action).toHaveAccessibleDescription("Speaker A Synthetic attributed turn");
     expect(within(row).getAllByRole("button")).toHaveLength(1);
-    expect(action.querySelector(".meeting-turn-meta .meeting-timestamp")).toHaveTextContent("01:05");
+    expect(action.querySelector(".meeting-turn-meta .meeting-timestamp")).toHaveTextContent(/^1:05$/);
     expect(action.querySelector(".meeting-turn-meta .meeting-speaker")).toHaveTextContent("Speaker A");
     expect(action.querySelector(".meeting-turn-text")).toHaveTextContent("Synthetic attributed turn");
     expect(action.textContent).not.toContain(t("transcript:play"));
@@ -1190,11 +1194,16 @@ describe("TranscriptView — visual QA refinements", () => {
     screen.getAllByTestId("transcript-speaker-label").forEach(element => expect(element).toHaveTextContent(label));
   });
 
-  it("moves completion to a success badge beside the date without a full-width status block", async () => {
+  it("shows a completed meeting with no status at all, only its date, and no full-width status block", async () => {
     render(<TranscriptView meetingId="r-1" />);
-    const badge = await screen.findByText(t("meeting:ready"));
-    expect(badge).toHaveClass("ui-status-badge--success");
-    expect(badge.parentElement?.querySelector("time")).toHaveAttribute("datetime", "2026-11-14T12:00:00Z");
+    const date = await waitFor(() => {
+      const time = document.querySelector(".meeting-header .meeting-details time");
+      expect(time).toHaveAttribute("datetime", "2026-11-14T12:00:00Z");
+      return time!;
+    });
+    await screen.findByTestId("playback-audio");
+    expect(date.parentElement?.querySelector(".meeting-status")).toBeNull();
+    expect(screen.queryByText(t("meeting:ready"))).not.toBeInTheDocument();
     expect(document.querySelector(".meeting-processing")).not.toBeInTheDocument();
   });
 
@@ -1211,7 +1220,7 @@ describe("TranscriptView — visual QA refinements", () => {
     render(<TranscriptView meetingId="r-1" />);
     await waitFor(() => expect(processingCard()).toHaveTextContent(t("processing:identifying")));
     expect(headerBadge()).toHaveTextContent(t("processing:identifying"));
-    expect(headerBadge()).toHaveClass("ui-status-badge--progress");
+    expect(headerBadge()).toHaveClass("meeting-status--progress");
     expect(screen.queryByText(t("meeting:ready"))).not.toBeInTheDocument();
   });
 });
@@ -1308,6 +1317,22 @@ describe("TranscriptView — redesigned meeting", () => {
     expect(screen.queryByRole("complementary", { name: t("speakerReview:heading") })).not.toBeInTheDocument();
     expect(opener).toHaveFocus();
     expect(opener).toHaveAccessibleName(t("meeting:speakersButtonPending", { count: 2 }));
+  });
+
+  it("lets the closed panel animate out, hidden and inert, before it leaves the page", async () => {
+    vi.mocked(api.getSpeakerReview).mockResolvedValue(review());
+    render(<TranscriptView meetingId="r-1" />);
+    const opener = await speakersIcon();
+    await openReview();
+    expect(document.querySelector(".meeting-dock")).not.toHaveClass("meeting-dock--leaving");
+    fireEvent.click(screen.getByRole("button", { name: t("speakerReview:close") }));
+    const leaving = document.querySelector(".meeting-dock") as HTMLElement;
+    expect(leaving).toHaveClass("meeting-dock--leaving");
+    expect(leaving).toHaveAttribute("aria-hidden", "true");
+    expect(leaving).toHaveAttribute("inert");
+    expect(leaving).not.toHaveAttribute("id");
+    expect(opener).toHaveAttribute("aria-expanded", "false");
+    await waitFor(() => expect(document.querySelector(".meeting-dock")).toBeNull());
   });
 
   it("stops an excerpt that is playing when the panel closes", async () => {
@@ -1408,14 +1433,18 @@ describe("TranscriptView — redesigned meeting", () => {
     const rows = within(panel).getAllByRole("listitem");
     const rowScroll = vi.fn();
     Object.defineProperty(rows[1], "scrollIntoView", { value: rowScroll });
-    const follow = screen.getByRole("checkbox", { name: t("meeting:followPlayback") });
-    expect(follow).toBeChecked();
+    const follow = screen.getByRole("switch", { name: t("meeting:followPlayback") });
+    expect(follow).toHaveClass("ui-switch");
+    expect(follow).toHaveAttribute("aria-checked", "true");
     fireEvent.click(follow);
+    expect(follow).toHaveAttribute("aria-checked", "false");
     audio.currentTime = 68.25;
     fireEvent.timeUpdate(audio);
     expect(rows[1]).toHaveAttribute("aria-current", "true");
     expect(rowScroll).not.toHaveBeenCalled();
-    fireEvent.click(follow);
+    // The visible label toggles it too.
+    fireEvent.click(screen.getByText(t("meeting:followPlayback")));
+    expect(follow).toHaveAttribute("aria-checked", "true");
     expect(rowScroll).toHaveBeenCalledWith({ block: "nearest" });
   });
 
@@ -1458,9 +1487,9 @@ describe("TranscriptView — redesigned meeting", () => {
     await speakersIcon();
     const view = document.querySelector(".meeting-view")!;
     // No notice is left, so the notices strip is not rendered at all (no empty gap).
-    expect([...view.children].map(child => child.className)).toEqual(["meeting-header", "meeting-body"]);
+    expect([...view.children].map(child => child.className)).toEqual(["meeting-header ui-toolbar", "meeting-body ui-scroll-edge"]);
     const body = view.querySelector(".meeting-body")!;
-    expect([...body.children].map(child => child.className)).toEqual(["meeting-main", "meeting-side-column"]);
+    expect([...body.children].map(child => child.className)).toEqual(["meeting-main ui-scroll-edge", "meeting-side-column"]);
     const main = body.querySelector(".meeting-main")!;
     expect([...main.children].map(child => child.className)).toEqual(["meeting-playback-card", "meeting-transcript"]);
     // The transcript scrolls inside its own pane; the notes and chat live in the side pane.
@@ -1474,7 +1503,7 @@ describe("TranscriptView — redesigned meeting", () => {
   it("keeps the follow-playback toggle in the transcript pane header, not in the scrolling body", async () => {
     vi.mocked(api.getTranscript).mockResolvedValue(transcript([turn()]));
     render(<TranscriptView meetingId="r-1" />);
-    const follow = await screen.findByRole("checkbox", { name: t("meeting:followPlayback") });
+    const follow = await screen.findByRole("switch", { name: t("meeting:followPlayback") });
     expect(follow.closest(".meeting-transcript-heading")).not.toBeNull();
     expect(follow.closest(".meeting-transcript-body")).toBeNull();
   });
@@ -1650,9 +1679,9 @@ describe("TranscriptView — meeting header strip", () => {
     vi.mocked(api.getDiarization).mockResolvedValue({ speakers: [{ id: "s1", label: "Speaker 1", sequence: 1 }], assignments: [] });
     const view = await openCard();
     const header = expectHeaderStrip(view);
-    expect(await within(header).findByText(t("meeting:ready"))).toBeVisible();
-    expect(within(header).getByText(t("meeting:speakerCount", { count: 1 }))).toBeVisible();
-    expect(within(header).getByText("03:00")).toBeVisible();
+    expect(await within(header).findByText(t("meeting:speakerCount", { count: 1 }))).toBeVisible();
+    expect(within(header).queryByText(t("meeting:ready"))).not.toBeInTheDocument();
+    expect(within(header).getByText("3:00")).toBeVisible();
     const player = screen.getByRole("region", { name: t("meeting:playback") });
     expect(player.querySelector("video")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 2, name: t("meeting:playback") })).not.toBeInTheDocument();
@@ -1689,6 +1718,18 @@ describe("TranscriptView — meeting header strip", () => {
     expectHeaderStrip(view);
     const player = screen.getByRole("region", { name: t("meeting:playback") });
     expect(await within(player).findByRole("alert")).toHaveTextContent(t("meeting:playbackLoadFailed"));
+  });
+
+  it("says calmly that a meeting still being recorded can be watched once it ends, instead of a load error", async () => {
+    vi.mocked(api.getTranscript).mockRejectedValue(new Error("Error 404"));
+    vi.mocked(api.getPlaybackManifest).mockRejectedValue(new Error("Error 404"));
+    vi.mocked(api.getMeeting).mockResolvedValue({ meetingId: "r-1", processState: "recording" });
+    const view = await openCard();
+    expectHeaderStrip(view);
+    const player = screen.getByRole("region", { name: t("meeting:playback") });
+    expect(await within(player).findByText(t("meeting:stillRecording"))).toHaveAttribute("role", "status");
+    expect(within(player).queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(t("meeting:playbackLoadFailed"))).not.toBeInTheDocument();
   });
 
   it("shows the header when processing failed", async () => {

@@ -14,8 +14,8 @@ import { processList } from "./engineLabels";
 import { AccountDialog } from "./AccountDialog";
 import { ModelsCatalog } from "./ModelsCatalog";
 import { ProviderDialog, describeEngineError } from "./ProviderDialog";
-import { AddProviderCard, ProviderCard } from "./ProviderCard";
-import type { AccountView } from "./ProviderCard";
+import { AddProviderRow, ProviderRow } from "./ProviderRow";
+import type { AccountView } from "./ProviderRow";
 import { AddProviderDialog } from "./AddProviderDialog";
 import { useModelCatalogs } from "./useModelCatalogs";
 import "../../styles/engines.css";
@@ -29,10 +29,10 @@ type Load =
 type OpenDialog = { provider: EngineProvider | null; kind: EngineProviderKind } | null;
 type Notice = { kind: "success" | "error"; text: string } | null;
 
-/** Cards are listed by state: working ones first, then incomplete, then off. */
+/** Rows are listed by state: working ones first, then incomplete, then off. */
 const STATE_ORDER: Record<EngineProvider["status"], number> = { active: 0, no_key: 1, disabled: 2, unconfigured: 3 };
 
-/** Only what the person linked: one card per provider they set up (on or off) and a last tile, «Agregar
+/** Only what the person linked: one row per provider they set up (on or off) and a last row, «Agregar
  * proveedor», that lists every kind Sauri can link. Keys never reach this screen, only their last four
  * characters. Below, the models each active provider offers. */
 export function EnginesSettings() {
@@ -47,7 +47,7 @@ export function EnginesSettings() {
   const [accounts, setAccounts] = useState<Record<string, AccountView>>({});
   const [signingIn, setSigningIn] = useState<EngineProvider | null>(null);
   const [disconnecting, setDisconnecting] = useState<EngineProvider | null>(null);
-  const grid = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLUListElement>(null);
 
   const fetchAll = useCallback(() => {
     let current = true;
@@ -154,9 +154,22 @@ export function EnginesSettings() {
       setNotice({ kind: "error", text: `${t("engines:remove.failed")} ${describeEngineError(error)}` });
     } finally {
       setPending(null);
-      // The card that held focus is gone or still there; either way focus returns to a stable control.
-      grid.current?.querySelector<HTMLElement>(".engines-add-card")?.focus();
+      // The row that held focus is gone or still there; either way focus returns to a stable control.
+      list.current?.querySelector<HTMLElement>(".engines-add-row")?.focus();
     }
+  }
+
+  /** «Eliminar» in the provider's sheet: the sheet closes and the same confirmation as always asks first. */
+  function askDelete(providerId: string) {
+    const target = ready ? load.providers.find((provider) => provider.id === providerId) : undefined;
+    setDialog(null);
+    if (target) setDeleting(target);
+  }
+
+  /** Back to the row's «›» once the confirmation is dismissed (the sheet that opened it is gone). */
+  function focusEdit(providerId: string) {
+    const buttons = list.current?.querySelectorAll<HTMLElement>(".engines-provider-edit") ?? [];
+    Array.from(buttons).find((button) => button.dataset.provider === providerId)?.focus();
   }
 
   /** An account kind creates its provider (fixed name and address) and opens the sign-in. */
@@ -232,20 +245,14 @@ export function EnginesSettings() {
         <p className="settings-help">{t("engines:help")}</p>
       </div>
 
-      <section className="engines-section" aria-labelledby="engines-providers-title">
-        <div className="engines-section-head">
-          <h3 id="engines-providers-title" className="engines-section-title">{t("engines:providersTitle")}</h3>
-          <p className="settings-help">{t("engines:providersHelp")}</p>
-        </div>
-        <div role="status" className="settings-notice">{notice?.kind === "success" ? notice.text : null}</div>
-        {notice?.kind === "error" && <p role="alert" className="ui-field-error settings-notice">{notice.text}</p>}
-
+      <section className="settings-section" aria-labelledby="engines-providers-title">
+        <h3 id="engines-providers-title" className="ui-group-title">{t("engines:providersTitle")}</h3>
         {load.status === "loading" && (
           <div role="status" className="settings-loading">
             <p className="settings-help">{t("engines:loading")}</p>
-            <div className="engines-grid" aria-hidden="true">
-              <Skeleton width="100%" height="9rem" radius="md" />
-              <Skeleton width="100%" height="9rem" radius="md" />
+            <div className="ui-group" aria-hidden="true">
+              <div className="ui-group-row"><Skeleton width="100%" height="2.5rem" radius="sm" /></div>
+              <div className="ui-group-row"><Skeleton width="100%" height="2.5rem" radius="sm" /></div>
             </div>
           </div>
         )}
@@ -257,28 +264,27 @@ export function EnginesSettings() {
         )}
         {load.status === "ready" && providers.length === 0 && <p className="engines-empty">{t("engines:empty")}</p>}
         {load.status === "ready" && (
-          <ul ref={grid} className="engines-grid" aria-label={t("engines:listLabel")}>
+          <ul ref={list} className="ui-group engines-providers" aria-label={t("engines:listLabel")}>
             {providers.map((provider) => (
-              <li key={provider.id} className="engines-grid-item">
-                <ProviderCard
-                  provider={provider}
-                  kinds={load.kinds}
-                  catalog={catalogs.entries[provider.id]}
-                  busy={pending === provider.id}
-                  account={accounts[provider.id]}
-                  onToggle={(enabled) => toggle(provider, enabled)}
-                  onEdit={() => setDialog({ provider, kind: provider.kind })}
-                  onDelete={() => setDeleting(provider)}
-                  onConnect={() => setSigningIn(provider)}
-                  onDisconnect={() => setDisconnecting(provider)}
-                />
-              </li>
+              <ProviderRow
+                key={provider.id}
+                provider={provider}
+                kinds={load.kinds}
+                catalog={catalogs.entries[provider.id]}
+                busy={pending === provider.id}
+                account={accounts[provider.id]}
+                onToggle={(enabled) => toggle(provider, enabled)}
+                onEdit={() => setDialog({ provider, kind: provider.kind })}
+                onConnect={() => setSigningIn(provider)}
+                onDisconnect={() => setDisconnecting(provider)}
+              />
             ))}
-            <li className="engines-grid-item">
-              <AddProviderCard disabled={addable.some((info) => info.kind === pending)} onAdd={() => setAdding(true)} />
-            </li>
+            <AddProviderRow disabled={addable.some((info) => info.kind === pending)} onAdd={() => setAdding(true)} />
           </ul>
         )}
+        <p className="settings-footnote">{t("engines:providersHelp")}</p>
+        <div role="status" className="settings-notice">{notice?.kind === "success" ? notice.text : null}</div>
+        {notice?.kind === "error" && <p role="alert" className="ui-field-error settings-notice">{notice.text}</p>}
       </section>
 
       {load.status === "ready" && (
@@ -302,6 +308,7 @@ export function EnginesSettings() {
           linked={load.providers}
           onChanged={providerChanged}
           onClose={() => setDialog(null)}
+          onDelete={dialog.provider ? () => askDelete(dialog.provider!.id) : undefined}
         />
       )}
       {signingIn && (
@@ -355,7 +362,12 @@ export function EnginesSettings() {
           confirmLabel={t("engines:remove.confirm")}
           cancelLabel={t("engines:remove.cancel")}
           onConfirm={() => confirmDelete(deleting)}
-          onCancel={() => setDeleting(null)}
+          onCancel={() => {
+            const id = deleting.id;
+            setDeleting(null);
+            // After the confirmation has closed: a modal dialog keeps focus from leaving while it is open.
+            window.setTimeout(() => focusEdit(id), 0);
+          }}
         />
       )}
     </div>

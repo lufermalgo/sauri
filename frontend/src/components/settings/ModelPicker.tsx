@@ -217,7 +217,7 @@ export const ModelPicker = forwardRef<ModelPickerHandle, ModelPickerProps>(funct
           id={panelId}
           role="dialog"
           aria-label={t("engines:process.pickerPanel")}
-          className="engines-picker-panel"
+          className="engines-picker-panel ui-glass ui-glass--thick ui-glass--float"
           onKeyDown={onPanelKeyDown}
         >
           <label className="engines-picker-search">

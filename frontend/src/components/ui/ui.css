@@ -15,7 +15,12 @@
   white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--ds-duration) var(--ds-ease), border-color var(--ds-duration) var(--ds-ease),
-    opacity var(--ds-duration) var(--ds-ease);
+    opacity var(--ds-duration) var(--ds-ease), scale 100ms ease-out;
+}
+
+/* Capsule: toolbar buttons, segmented controls and primary buttons in floating chrome (DESIGN.md 5, forma). */
+.ui-button--capsule {
+  border-radius: var(--ds-radius-pill);
 }
 
 .ui-button--sm {
@@ -237,11 +242,12 @@ textarea.ui-input {
   box-sizing: border-box;
   max-width: min(32rem, calc(100% - var(--ds-space-8)));
   padding: var(--ds-space-4);
-  background: var(--ds-surface);
+  background: var(--ds-glass-thick);
+  backdrop-filter: blur(var(--ds-glass-blur)) saturate(170%);
   color: var(--ds-fg);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-md);
-  box-shadow: var(--ds-shadow-md);
+  border: 0;
+  border-radius: var(--ds-radius-lg);
+  box-shadow: inset 0 1px 0 var(--ds-glass-edge-light), 0 0 0 0.5px var(--ds-glass-edge-dark), var(--ds-shadow-float);
 }
 
 .ui-dialog::backdrop {
@@ -251,6 +257,7 @@ textarea.ui-input {
 .ui-dialog h2 {
   margin-top: 0;
   font-size: var(--ds-text-xl);
+  letter-spacing: -0.01em;
 }
 
 .ui-dialog-actions {
@@ -281,10 +288,11 @@ textarea.ui-input {
   width: 100%;
   max-height: 100%;
   color: var(--ds-fg);
-  background: var(--ds-surface-raised);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-md);
-  box-shadow: var(--ds-shadow-md);
+  background: var(--ds-glass-thick);
+  backdrop-filter: blur(var(--ds-glass-blur)) saturate(170%);
+  border: 0;
+  border-radius: var(--ds-radius-lg);
+  box-shadow: inset 0 1px 0 var(--ds-glass-edge-light), 0 0 0 0.5px var(--ds-glass-edge-dark), var(--ds-shadow-float);
 }
 
 .ui-modal--sm { max-width: 28rem; }
@@ -296,14 +304,14 @@ textarea.ui-input {
   align-items: center;
   justify-content: space-between;
   gap: var(--ds-space-3);
-  padding: var(--ds-space-2) var(--ds-space-2) var(--ds-space-2) var(--ds-space-4);
-  border-bottom: 1px solid var(--ds-border);
+  padding: var(--ds-space-3) var(--ds-space-3) var(--ds-space-2) var(--ds-space-4);
 }
 
 .ui-modal-title {
   min-width: 0;
   margin: 0;
   font-size: var(--ds-text-xl);
+  letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
 
@@ -325,7 +333,7 @@ textarea.ui-input {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .ui-modal-backdrop { animation: ui-modal-in var(--ds-duration) var(--ds-ease); }
+  .ui-modal-backdrop { animation: ui-modal-in var(--ds-duration-spring) var(--ds-ease-spring); }
 }
 
 @keyframes ui-modal-in {
@@ -447,15 +455,18 @@ textarea.ui-input {
   min-width: 11rem;
   max-width: calc(100vw - 2 * var(--ds-space-4));
   padding: var(--ds-space-1);
-  background: var(--ds-surface);
-  border: 1px solid var(--ds-border);
+  background: var(--ds-glass-thick);
+  backdrop-filter: blur(var(--ds-glass-blur)) saturate(170%);
+  border: 0;
   border-radius: var(--ds-radius-md);
-  box-shadow: var(--ds-shadow-md);
+  box-shadow: inset 0 1px 0 var(--ds-glass-edge-light), 0 0 0 0.5px var(--ds-glass-edge-dark), var(--ds-shadow-float);
+  transform-origin: top right;
 }
 
 .ui-menu-panel--up {
   top: auto;
   bottom: calc(100% + var(--ds-space-1));
+  transform-origin: bottom right;
 }
 
 .ui-menu-item {
@@ -498,6 +509,14 @@ textarea.ui-input {
   color: var(--ds-danger-text);
 }
 
+/* A radio choice keeps a check column, so the labels of a menu line up (macOS menus); items carry no icons. */
+.ui-menu-check {
+  display: inline-flex;
+  flex: none;
+  width: 14px;
+  color: var(--ds-accent-text);
+}
+
 .ui-avatar {
   display: inline-flex;
   flex: 0 0 auto;
@@ -515,26 +534,29 @@ textarea.ui-input {
 .ui-avatar--sm { width: 24px; height: 24px; font-size: var(--ds-text-2xs); }
 .ui-avatar--md { width: 28px; height: 28px; font-size: var(--ds-text-xs); }
 
+/* A time that seeks the player: a quiet text link (12px, accent text, tabular numerals), never a bordered chip. */
 .ui-time-chip {
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
-  min-height: 24px;
-  padding: 0 var(--ds-space-2);
+  min-height: 20px;
+  padding: 0 2px;
   color: var(--ds-accent-text);
-  background: var(--ds-bg);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-pill);
-  font-family: var(--ds-font-mono);
+  background: transparent;
+  border: 0;
+  border-radius: var(--ds-radius-sm);
+  font-family: var(--ds-font-sans);
   font-size: var(--ds-text-xs);
+  font-weight: var(--ds-weight-medium);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: background-color var(--ds-duration) var(--ds-ease), border-color var(--ds-duration) var(--ds-ease);
+  transition: color var(--ds-duration) var(--ds-ease);
 }
 
 .ui-time-chip:hover {
-  background: var(--ds-fill-hover);
-  border-color: var(--ds-accent-line);
+  color: var(--ds-fg);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -684,14 +706,12 @@ textarea.ui-input {
   min-width: 15rem;
   max-width: calc(100vw - 2 * var(--ds-space-3));
   padding: var(--ds-space-3);
-  background: var(--ds-surface-raised);
-  border: 1px solid var(--ds-border);
+  background: var(--ds-glass-thick);
+  backdrop-filter: blur(var(--ds-glass-blur)) saturate(170%);
+  border: 0;
   border-radius: var(--ds-radius-md);
-  box-shadow: var(--ds-shadow-md);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .ui-popover-panel { animation: ui-modal-in var(--ds-duration) var(--ds-ease); }
+  box-shadow: inset 0 1px 0 var(--ds-glass-edge-light), 0 0 0 0.5px var(--ds-glass-edge-dark), var(--ds-shadow-float);
+  transform-origin: top right;
 }
 
 .ui-tooltip {
@@ -762,6 +782,7 @@ textarea.ui-input {
   overflow: hidden;
   font-size: var(--ds-text-lg);
   font-weight: var(--ds-weight-semibold);
+  letter-spacing: -0.01em;
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -782,4 +803,342 @@ textarea.ui-input {
   font-weight: var(--ds-weight-semibold);
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+/*
+ * Switch (role="switch"): 36x22, the accent line when on. Shared by every on/off control outside a form
+ * (the transcript's follow-playback switch, settings rows).
+ */
+.ui-switch {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 36px;
+  height: 22px;
+  padding: 0;
+  background: var(--ds-fill-strong);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-pill);
+  cursor: pointer;
+  transition: background-color var(--ds-duration) var(--ds-ease), border-color var(--ds-duration) var(--ds-ease);
+}
+
+.ui-switch[aria-checked="true"] {
+  background: var(--ds-accent-line);
+  border-color: var(--ds-accent-line);
+}
+
+.ui-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-pill);
+  transition: translate var(--ds-duration-spring) var(--ds-ease-spring);
+}
+
+.ui-switch[aria-checked="true"]::after {
+  translate: 14px 0;
+  border-color: var(--ds-accent-line);
+}
+
+.ui-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (pointer: coarse) {
+  .ui-switch::before {
+    content: "";
+    position: absolute;
+    inset: calc((var(--ds-target) - 22px) / -2) 0;
+  }
+}
+
+/*
+ * Segmented group: a capsule holding related icon buttons (the meeting's actions, the player's controls).
+ */
+.ui-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--ds-fill);
+  border-radius: var(--ds-radius-pill);
+}
+
+.ui-segmented :is(.ui-icon-button, .ui-menu-trigger) {
+  border-radius: var(--ds-radius-pill);
+}
+
+/*
+ * Grouped inset list (macOS System Settings): a surface card of radius 12 whose rows (36-44px) put the label on
+ * the left and the control on the right, separated by hairlines inset from the leading edge.
+ */
+.ui-group {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+}
+
+.ui-group-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 6px var(--ds-space-3);
+}
+
+.ui-group-row + .ui-group-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--ds-space-3);
+  height: 1px;
+  background: var(--ds-border);
+}
+
+.ui-group-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--ds-text-md);
+}
+
+.ui-group-title {
+  margin: 0 0 6px var(--ds-space-3);
+  color: var(--ds-fg-muted);
+  font-size: var(--ds-text-sm);
+  font-weight: var(--ds-weight-semibold);
+}
+
+/*
+ * Materials (DESIGN.md «Materiales (vidrio)»): glass is the functional layer only. `.ui-glass` (regular) for
+ * toolbars and floating bars, `--thick` for menus, popovers, dialogs and sheets (also built into those
+ * components), `--nav` for the sidebar, `--clear` over video. Each keeps the macOS edge: a bright inner top
+ * highlight and a darker 0.5px outer hairline.
+ */
+/*
+ * The material is painted by a ::before layer, not by the element: an element with backdrop-filter would become the
+ * backdrop root of its descendants, so a menu or popover opened from inside it (the player's speed menu) could not
+ * blur what lies outside. The element must be positioned (absolute, fixed or relative) and must not animate its own
+ * opacity with a forwards fill.
+ */
+.ui-glass {
+  --glass-tint: var(--ds-glass-regular);
+  /* The stacking context comes from z-index: isolation (like backdrop-filter) would cut the blur off. */
+  z-index: 0;
+  box-shadow: inset 0 1px 0 var(--ds-glass-edge-light), 0 0 0 0.5px var(--ds-glass-edge-dark);
+}
+
+.ui-glass::before,
+.ui-toolbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass-tint);
+  backdrop-filter: blur(var(--ds-glass-blur)) saturate(170%);
+  pointer-events: none;
+}
+
+.ui-glass--thick { --glass-tint: var(--ds-glass-thick); }
+.ui-glass--nav { --glass-tint: var(--ds-glass-nav); }
+
+.ui-glass--clear {
+  --glass-tint: var(--ds-glass-clear);
+  color: var(--ds-on-scrim);
+}
+
+.ui-glass--clear::before {
+  backdrop-filter: blur(calc(var(--ds-glass-blur) * 2 / 3)) saturate(140%);
+}
+
+.ui-glass--float {
+  box-shadow: inset 0 1px 0 var(--ds-glass-edge-light), 0 0 0 0.5px var(--ds-glass-edge-dark), var(--ds-shadow-float);
+}
+
+/*
+ * Scroll edge effect: once the pane scrolls, its content fades out over 16px under the toolbar instead of meeting a
+ * hard 1px divider. At rest (scrollTop 0) nothing is masked.
+ */
+.ui-scroll-edge {
+  animation: ui-scroll-edge linear both;
+  animation-timeline: scroll(self block);
+  animation-range: 0 16px;
+}
+
+@keyframes ui-scroll-edge {
+  from { mask-image: none; }
+  to { mask-image: linear-gradient(to bottom, transparent 0, black 16px); }
+}
+
+/*
+ * Press feedback: instant on press, a 100ms ease-out back on release. Never on text fields; never with
+ * reduced motion.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.ui-button, .ui-icon-button, .ui-menu-trigger, .ui-menu-item, .ui-time-chip, .ui-tab, .ui-switch) {
+    transition-property: background-color, border-color, color, opacity, scale;
+  }
+
+  :is(.ui-button, .ui-icon-button, .ui-menu-trigger, .ui-time-chip, .ui-switch):not(:disabled):active,
+  .ui-menu-item:not([aria-disabled="true"]):active {
+    scale: 0.97;
+    transition-duration: 0ms;
+  }
+
+  /* Menus, popovers and sheets materialize from their trigger along one critically damped spring. */
+  .ui-menu-panel,
+  .ui-popover-panel,
+  .ui-modal {
+    animation: ui-materialize var(--ds-duration-spring) var(--ds-ease-spring);
+  }
+}
+
+@keyframes ui-materialize {
+  from {
+    opacity: 0;
+    scale: 0.96;
+    backdrop-filter: blur(0) saturate(100%);
+  }
+}
+
+/* Reduced motion: a short cross-fade instead of the spring. */
+@media (prefers-reduced-motion: reduce) {
+  .ui-menu-panel,
+  .ui-popover-panel,
+  .ui-modal {
+    animation: ui-modal-in var(--ds-duration-spring) ease-out;
+  }
+
+  .ui-switch,
+  .ui-switch::after {
+    transition: none;
+  }
+}
+
+/*
+ * Glass fallbacks (required): without backdrop-filter, with reduced transparency, with more contrast and with
+ * forced colors every glass surface turns solid. The list names every glass surface of the portal; a new one is
+ * added here.
+ */
+@supports not (backdrop-filter: blur(1px)) {
+  :is(.ui-menu-panel, .ui-popover-panel, .ui-modal, .ui-dialog) {
+    background: var(--ds-surface-raised);
+  }
+
+  .ui-glass { --glass-tint: var(--ds-surface-raised); }
+  .ui-glass--nav { --glass-tint: var(--ds-nav-bg); }
+  .ui-glass--clear { --glass-tint: var(--ds-scrim-strong); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .ui-glass { --glass-tint: var(--ds-surface-raised); }
+  .ui-glass--clear { --glass-tint: var(--ds-scrim-strong); }
+  :is(.ui-glass, .ui-toolbar)::before { backdrop-filter: none; }
+
+  :is(.ui-glass, .ui-menu-panel, .ui-popover-panel, .ui-modal, .ui-dialog) {
+    background: var(--ds-surface-raised);
+    backdrop-filter: none;
+  }
+
+  .ui-glass--nav { --glass-tint: var(--ds-nav-bg); }
+  .ui-scroll-edge { mask-image: none; }
+}
+
+@media (prefers-contrast: more) {
+  .ui-glass { --glass-tint: var(--ds-surface-raised); }
+  .ui-glass--clear { --glass-tint: var(--ds-scrim-strong); }
+  :is(.ui-glass, .ui-toolbar)::before { backdrop-filter: none; }
+
+  :is(.ui-glass, .ui-menu-panel, .ui-popover-panel, .ui-modal, .ui-dialog) {
+    background: var(--ds-surface-raised);
+    backdrop-filter: none;
+    outline: 1px solid var(--ds-border-strong);
+    outline-offset: -1px;
+  }
+
+  .ui-glass--nav { --glass-tint: var(--ds-nav-bg); }
+  .ui-scroll-edge { mask-image: none; }
+}
+
+@media (forced-colors: active) {
+  :is(.ui-glass, .ui-toolbar)::before { display: none; }
+
+  :is(.ui-glass, .ui-menu-panel, .ui-popover-panel, .ui-modal, .ui-dialog) {
+    background: Canvas;
+    color: CanvasText;
+    backdrop-filter: none;
+    box-shadow: none;
+    border: 1px solid CanvasText;
+  }
+
+  .ui-scroll-edge { mask-image: none; }
+
+  .ui-switch[aria-checked="true"] { background: Highlight; }
+}
+
+/*
+ * Window toolbar: the top strip of a pane, on the traffic-light row of the desktop window (52px, regular glass,
+ * no divider: the pane body below carries `ui-scroll-edge`). Inside the Mac app the shell makes it move the window
+ * (`styles/shell.css`); its controls opt out. Title 15/600 with -0.01em tracking.
+ */
+.ui-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ds-space-2);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--ds-toolbar-h);
+  padding: 0 var(--ds-space-3);
+  --glass-tint: var(--ds-glass-regular);
+  position: relative;
+  z-index: var(--ds-z-sticky);
+  border-bottom: 0;
+  user-select: none;
+}
+
+.ui-toolbar-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--ds-text-lg);
+  font-weight: var(--ds-weight-semibold);
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ui-toolbar {
+    --glass-tint: var(--ds-surface);
+    border-bottom: 1px solid var(--ds-border);
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .ui-toolbar { --glass-tint: var(--ds-surface); }
+}
+
+@media (forced-colors: active) {
+  .ui-toolbar {
+    background: Canvas;
+    border-bottom: 1px solid CanvasText;
+  }
 }

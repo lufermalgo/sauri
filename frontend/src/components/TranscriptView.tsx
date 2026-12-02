@@ -26,6 +26,7 @@ import { MeetingHeader } from "./MeetingHeader";
 import { LIBRARY_CHANGED_EVENT } from "../library-events";
 import { ChatTab } from "./ChatTab";
 import { Avatar, Tabs, Skeleton, SkeletonLines } from "./ui";
+import { formatClock } from "./ui/TimeChip";
 import type { SpeakerRowModel } from "./SpeakerReviewPanel";
 import { SpeakerDock } from "./SpeakerDock";
 import { useSpeakerDock } from "./useSpeakerDock";
@@ -42,19 +43,14 @@ interface TranscriptViewProps {
   onResolved?: (outcome: "found" | "missing") => void;
 }
 
-function formatTimestamp(ms: number): string {
-  const totalSeconds = Math.floor(ms / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes.toString().padStart(2, "0")}:${seconds.toString().padStart(2, "0")}`;
-}
-
 // Wall-clock speaker wait limit, including hidden time; repeated polls do not reset it.
 const SPEAKER_WAIT_TIMEOUT_MS = 15 * 60 * 1000;
 // After speakers finish, the backend requests the summary on its own; wait this long to see that request.
 const AUTO_SUMMARY_GRACE_MS = 10_000;
 // How long the success state stays before the processing card goes away.
 const SUCCESS_VISIBLE_MS = 3000;
+// The speakers panel leaves along the same spring it entered on (--ds-duration-spring) before it unmounts.
+const DOCK_EXIT_MS = 350;
 
 function isReviewFailure(err: unknown, reason: "conflict" | "not_found"): boolean {
   return err instanceof Error && (err as { reason?: unknown }).reason === reason;
@@ -115,6 +111,7 @@ function MeetingTranscriptView({ meetingId, onBack, onResolved }: TranscriptView
   const turnRefs = useRef(new Map<string, HTMLLIElement>());
   const [followPlayback, setFollowPlayback] = useState(true);
   const { open: reviewOpen, setOpen: setReviewOpen } = useSpeakerDock();
+  const [dockLeaving, setDockLeaving] = useState(false);
   // True only when the user just opened the panel: a panel restored from the stored choice keeps focus where it is.
   const dockFocusOnMount = useRef(false);
   const viewRef = useRef<HTMLElement>(null);
@@ -415,6 +412,7 @@ function MeetingTranscriptView({ meetingId, onBack, onResolved }: TranscriptView
       return;
     }
     dockFocusOnMount.current = true;
+    setDockLeaving(false);
     setReviewOpen(true);
   }
 
@@ -424,6 +422,7 @@ function MeetingTranscriptView({ meetingId, onBack, onResolved }: TranscriptView
     setPlayingSpeakerId(null);
     dockFocusOnMount.current = false;
     setReviewOpen(false);
+    setDockLeaving(true);
     // The panel and the focus inside it disappear: land on the entry point again.
     viewRef.current?.querySelector<HTMLElement>(".meeting-speakers > button")?.focus();
   }
@@ -463,8 +462,6 @@ function MeetingTranscriptView({ meetingId, onBack, onResolved }: TranscriptView
       };
     });
   }, [intervalTurns, presentationTurns, t]);
-
-  const sourceTurnById = new Map(data?.turns.map((turn) => [turn.id, turn]));
 
   // Nothing will ever be transcribed: the status card explains it, so no transcript placeholder.
   const noSpeech = meeting?.processState === "failed" && meeting.failureCause === NO_SPEECH_CAUSE && !statusError;
@@ -508,6 +505,11 @@ function MeetingTranscriptView({ meetingId, onBack, onResolved }: TranscriptView
     return () => clearTimeout(timer);
   }, [summaryWatch]);
   useEffect(() => {
+    if (!dockLeaving) return;
+    const timer = setTimeout(() => setDockLeaving(false), DOCK_EXIT_MS);
+    return () => clearTimeout(timer);
+  }, [dockLeaving]);
+  useEffect(() => {
     if (success !== "showing") return;
     const timer = setTimeout(() => setSuccess("shown"), SUCCESS_VISIBLE_MS);
     return () => clearTimeout(timer);
@@ -529,6 +531,8 @@ function MeetingTranscriptView({ meetingId, onBack, onResolved }: TranscriptView
 
   const hasSpeakers = review !== null && review.items.length > 0 && !noSpeech;
   const dockOpen = hasSpeakers && reviewOpen;
+  // A closed panel stays mounted (hidden from assistive tech, inert) only while it animates out.
+  const dockShown = hasSpeakers && (reviewOpen || dockLeaving);
   const speakerReview = hasSpeakers ? { pendingCount, open: dockOpen, onToggle: toggleReview } : undefined;
   const speakingId = presentationTurns.find(turn => turn.id === activeTurnId)?.speakerId ?? null;
   const hasNotices = metadataError || speakerWaitExpired || showProcessing ||
@@ -553,8 +557,8 @@ function MeetingTranscriptView({ meetingId, onBack, onResolved }: TranscriptView
         {diarizationError && <p role="alert">{t("processing:diarizationFailed")}</p>}
         {error && <p role="alert" className="meeting-error">{error}</p>}
       </div>}
-      <div className={`meeting-body${dockOpen ? " meeting-body--dock" : ""}`}>
-      <div className="meeting-main">
+      <div className={`meeting-body ui-scroll-edge${dockShown ? " meeting-body--dock" : ""}`}>
+      <div className="meeting-main ui-scroll-edge">
       <section className="meeting-playback-card" aria-label={t("meeting:playback")}>
       <div id="meeting-playback" ref={playbackRef} onTimeUpdate={updateActiveTurn} onSeeked={updateActiveTurn}
         onPause={() => setPlayingSpeakerId(null)} onEnded={() => setPlayingSpeakerId(null)}>
@@ -564,11 +568,12 @@ function MeetingTranscriptView({ meetingId, onBack, onResolved }: TranscriptView
           manifest={playbackManifest}
           loading={playbackLoading}
           error={playbackError}
+          recordingInProgress={stage === "live"}
           onRefreshManifest={() => getPlaybackManifest(meetingId)}
           onSeekToReady={registerSeekTo}
           onPlayIntervalReady={registerPlayInterval}
           onPauseReady={registerPause}
-          sidePanel={dockOpen && review ? <SpeakerDock rows={speakerRows} complete={review.status === "complete"}
+          sidePanel={dockShown && review ? <SpeakerDock leaving={!dockOpen} rows={speakerRows} complete={review.status === "complete"}
             busyIds={submittingSpeakerIds} playingId={playingSpeakerId} speakingId={speakingId}
             playbackReady={Boolean(playbackManifest) && !playbackLoading && !playbackError}
             playbackLoading={playbackLoading} error={reviewError} focusOnMount={dockFocusOnMount.current}
@@ -581,8 +586,10 @@ function MeetingTranscriptView({ meetingId, onBack, onResolved }: TranscriptView
       <section className="meeting-transcript" aria-labelledby="meeting-transcript-heading">
       <div className="meeting-transcript-heading">
         <h2 id="meeting-transcript-heading">{t("meeting:transcript")}</h2>
-        <label className="meeting-follow"><input type="checkbox" checked={followPlayback}
-          onChange={event => setFollowPlayback(event.target.checked)} />{t("meeting:followPlayback")}</label>
+        <label className="meeting-follow">{t("meeting:followPlayback")}
+          <button type="button" role="switch" className="ui-switch" aria-checked={followPlayback}
+            onClick={() => setFollowPlayback(value => !value)} />
+        </label>
       </div>
       <div className="meeting-transcript-body">
       {!data && !error && !noSpeech && <>
@@ -598,10 +605,7 @@ function MeetingTranscriptView({ meetingId, onBack, onResolved }: TranscriptView
         <ol className="meeting-turns">
           {presentationTurns.map((turn) => {
             const isActive = activeTurnId === turn.id;
-            const lastSource = sourceTurnById.get(turn.sourceIds.at(-1) ?? "");
-            const timestamp = lastSource && turn.sourceIds.length === 1
-              ? `[${formatTimestamp(turn.timestampMs ?? 0)} – ${formatTimestamp(lastSource.endMs)}]`
-              : `[${formatTimestamp(turn.timestampMs ?? 0)}]`;
+            const startTime = formatClock(turn.timestampMs ?? 0);
             return (
               <li key={turn.id}
                 aria-current={isActive ? "true" : undefined}
@@ -613,7 +617,7 @@ function MeetingTranscriptView({ meetingId, onBack, onResolved }: TranscriptView
                 }}
               >
                 <button className="meeting-turn-action" type="button"
-                  aria-label={t("transcript:playAt", { time: formatTimestamp(turn.timestampMs ?? 0) })}
+                  aria-label={t("transcript:playAt", { time: startTime })}
                   aria-describedby={`turn-${turn.id}-speaker turn-${turn.id}-text${turn.hasAmbiguous ? ` turn-${turn.id}-ambiguous` : ""}`}
                   aria-current={isActive ? "true" : undefined}
                   disabled={turn.timestampMs === null || !playbackManifest || playbackLoading || Boolean(playbackError)}
@@ -626,7 +630,7 @@ function MeetingTranscriptView({ meetingId, onBack, onResolved }: TranscriptView
                     <span id={`turn-${turn.id}-speaker`} data-testid="transcript-speaker-label" className="meeting-speaker">
                       {turn.speakerLabel}
                     </span>
-                    <span className="meeting-timestamp">{timestamp}</span>
+                    <span className="meeting-timestamp">{startTime}</span>
                     {turn.hasAmbiguous && <span title={t("transcript:ambiguous")}
                       id={`turn-${turn.id}-ambiguous`} aria-label={t("transcript:ambiguous")} className="meeting-ambiguous">
                       <span aria-hidden="true"> · ? </span>

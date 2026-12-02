@@ -352,9 +352,14 @@ describe("PortalShell app frame", () => {
     expect(tokensCss).toMatch(/--ds-nav-row-h:\s*32px/);
   });
 
-  it("paints the side panel and the mobile top bar with the indigo nav tokens, in both themes", () => {
+  it("paints the side panel (indigo glass) and the mobile top bar with the indigo nav tokens, in both themes", () => {
+    expect(rule(".shell-sidebar")).toMatch(/background:\s*var\(--ds-glass-nav\)/);
+    expect(rule(".shell-sidebar")).toMatch(/backdrop-filter:\s*blur\(var\(--ds-glass-blur\)\)/);
+    expect(rule(".shell-topbar")).toMatch(/background:\s*var\(--ds-nav-bg\)/);
+    // Without blur, with reduced transparency or more contrast the panel is solid indigo again.
+    expect(shellCss).toMatch(/@media \(prefers-reduced-transparency: reduce\)\s*{\s*\.shell-sidebar[^{]*{\s*background:\s*var\(--ds-nav-bg\)/);
+    expect(shellCss).toMatch(/@media \(prefers-contrast: more\)\s*{\s*\.shell-sidebar[^{]*{\s*background:\s*var\(--ds-nav-bg\)/);
     for (const selector of [".shell-sidebar", ".shell-topbar"]) {
-      expect(rule(selector)).toMatch(/background:\s*var\(--ds-nav-bg\)/);
       expect(rule(selector)).toMatch(/color:\s*var\(--ds-nav-fg\)/);
       // Pinned to dark so the wordmark's light-dark() fill and the focus ring resolve over the indigo.
       expect(rule(selector)).toMatch(/color-scheme:\s*dark/);
@@ -399,39 +404,63 @@ describe("PortalShell window bar (desktop app on a Mac)", () => {
     delete window.sauriDesktop;
   });
 
-  const bar = () => document.querySelector<HTMLElement>(".shell-titlebar");
+  const head = () => sidebar().querySelector<HTMLElement>(".shell-sidebar-head--window");
 
   it("changes nothing in a normal browser or in an app with the system's title bar", async () => {
     renderShell();
     await act(async () => undefined);
-    expect(bar()).toBeNull();
+    expect(head()).toBeNull();
     expect(root().hasAttribute("data-titlebar")).toBe(false);
+    expect(document.querySelector(".shell-notices")).toBeNull();
     cleanup();
     installBridge("native");
     renderShell();
     await act(async () => undefined);
-    expect(bar()).toBeNull();
+    expect(head()).toBeNull();
     expect(sidebar().querySelector(".shell-sidebar-head")).not.toBeNull();
-    expect(document.querySelector(".shell-content .shell-notices")).not.toBeNull();
+    // The app's notices sit at the bottom of the side panel in every app window.
+    expect(sidebar().querySelector(".shell-sidebar-foot .shell-notices")).not.toBeNull();
   });
 
-  it("takes the traffic lights' row with the toggle, the brand and the notices, above the side panel", async () => {
+  it("runs the side panel under the traffic lights with its toggle on their row, and no separate title bar", async () => {
     installBridge("inset");
     renderShell();
     await act(async () => undefined);
     expect(root().getAttribute("data-titlebar")).toBe("inset");
-    const header = bar()!;
-    expect(header.parentElement).toBe(root());
-    const toggle = within(header).getByRole("button", { name: t("shell:sidebar.toggle") });
+    expect(document.querySelector(".shell-titlebar")).toBeNull();
+    const toggle = within(head()!).getByRole("button", { name: t("shell:sidebar.toggle") });
     expect(toggle.getAttribute("aria-controls")).toBe(sidebar().id);
-    expect(within(header).getByRole("link", { name: t("shell:brand") })).toHaveProperty("pathname", "/");
-    expect(within(header).getByRole("status").textContent).toContain(t("shell:desktop.starting"));
-    // The brand and the toggle moved up: the side panel starts with the navigation, the content with its view.
-    expect(sidebar().querySelector(".shell-sidebar-head")).toBeNull();
+    // No brand in the app's panel (macOS sidebars carry none); the notices are compact rows at its bottom.
+    expect(within(sidebar()).queryByRole("link", { name: t("shell:brand") })).toBeNull();
+    expect(within(sidebar().querySelector(".shell-sidebar-foot")!).getByRole("status").textContent).toContain(t("shell:desktop.starting"));
     expect(document.querySelector(".shell-content .shell-notices")).toBeNull();
     fireEvent.click(toggle);
     expect(root().getAttribute("data-mode")).toBe("rail");
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("drops the profile row in the app: the settings row keeps its name and there is no account menu", async () => {
+    installBridge("inset");
+    renderShell();
+    await act(async () => undefined);
+    expect(screen.queryByText(owner.email)).toBeNull();
+    expect(screen.queryByRole("button", { name: t("shell:profile.menu", { account: `${owner.name}, ${owner.email}` }) })).toBeNull();
+    expect(screen.getByRole("link", { name: t("shell:profile.settings") })).toHaveProperty("pathname", "/settings");
+  });
+
+  it("leaves the side panel see-through only when the app reports native vibrancy", async () => {
+    installBridge("inset");
+    renderShell();
+    await act(async () => undefined);
+    expect(root().hasAttribute("data-vibrancy")).toBe(false);
+    cleanup();
+    installBridge("inset");
+    window.sauriDesktop!.vibrancy = "sidebar";
+    renderShell();
+    await act(async () => undefined);
+    expect(root().getAttribute("data-vibrancy")).toBe("sidebar");
+    expect(rule(".shell-root[data-vibrancy] .shell-sidebar")).toMatch(/background:\s*var\(--ds-glass-nav\)/);
+    expect(rule(".shell-root[data-vibrancy] .shell-content")).toMatch(/background:\s*var\(--ds-bg\)/);
   });
 
   it("gives the traffic lights' room back in native full screen and takes it again on leaving", async () => {
@@ -445,14 +474,12 @@ describe("PortalShell window bar (desktop app on a Mac)", () => {
     expect(root().getAttribute("data-titlebar")).toBe("full-screen");
   });
 
-  it("moves the window from the bar, except from its controls, and leaves 78px for the lights", () => {
-    expect(rule(".shell-titlebar")).toMatch(/-webkit-app-region:\s*drag/);
-    expect(rule(".shell-titlebar")).toMatch(/background:\s*var\(--ds-nav-bg\)/);
-    expect(rule(".shell-titlebar")).toMatch(/color-scheme:\s*dark/);
-    expect(rule(".shell-titlebar")).toContain("calc(var(--shell-window-controls) / var(--shell-zoom, 1))");
-    expect(rule(".shell-titlebar :is(a, button, input, .shell-notice-badge, .shell-notice-message)")).toMatch(/-webkit-app-region:\s*no-drag/);
-    expect(rule(".shell-root[data-titlebar]")).toMatch(/--shell-titlebar-h:\s*40px/);
-    expect(rule(".shell-root[data-titlebar]")).toMatch(/--shell-window-controls:\s*78px/);
-    expect(rule('.shell-root[data-titlebar="full-screen"] .shell-titlebar')).toMatch(/padding-left:\s*var\(--ds-space-3\)/);
+  it("moves the window from the panel's head and the panes' toolbars, except from their controls, around the lights", () => {
+    expect(rule(".shell-root[data-titlebar] :is(.shell-sidebar-head--window, .ui-toolbar)")).toMatch(/-webkit-app-region:\s*drag/);
+    expect(shellCss).toMatch(/:is\(\.shell-sidebar-head--window, \.ui-toolbar\) :is\(a, button, input[^)]*\)\s*\{\s*-webkit-app-region:\s*no-drag/);
+    expect(rule(".shell-sidebar-head--window")).toContain("calc(var(--shell-window-controls) / var(--shell-zoom, 1))");
+    expect(rule(".shell-root[data-titlebar]")).toMatch(/--shell-titlebar-h:\s*var\(--ds-toolbar-h\)/);
+    expect(rule(".shell-root[data-titlebar]")).toMatch(/--shell-window-controls:\s*84px/);
+    expect(rule('.shell-root[data-titlebar="full-screen"] .shell-sidebar-head--window')).toMatch(/padding-left:\s*0/);
   });
 });

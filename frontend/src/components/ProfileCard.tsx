@@ -13,6 +13,8 @@ interface ProfileCardProps {
   settingsPane?: SecondaryPaneControl | null;
   onNavigate: (event: MouseEvent<HTMLAnchorElement>, target: Route) => void;
   onLogout: () => void;
+  /** The account menu (sign-out): only in a browser session; the desktop app has no accounts. */
+  account?: boolean;
 }
 
 const SETTINGS_ROUTE: Route = { name: "settings" };
@@ -24,8 +26,11 @@ function profileLines(user: SessionUser | null): { primary: string; secondary: s
   return { primary, secondary };
 }
 
-/** Account card at the bottom of the sidebar: a menu with sign-out plus the settings link. */
-export function ProfileCard({ user, route, settingsPane = null, onNavigate, onLogout }: ProfileCardProps) {
+/**
+ * Bottom of the side panel: in a browser, a compact account menu (sign-out) beside the settings gear; in the
+ * desktop app, only the settings row with its name.
+ */
+export function ProfileCard({ user, route, settingsPane = null, onNavigate, onLogout, account = true }: ProfileCardProps) {
   const { t } = useT();
   const { primary, secondary } = profileLines(user);
   const menuLabel = user ? t("shell:profile.menu", { account: secondary ? `${primary}, ${secondary}` : primary }) : primary;
@@ -43,8 +48,8 @@ export function ProfileCard({ user, route, settingsPane = null, onNavigate, onLo
   );
 
   return (
-    <div className="shell-profile">
-      {user?.mode === "local" ? (
+    <div className={account ? "shell-profile" : "shell-profile shell-profile--app"}>
+      {!account ? null : user?.mode === "local" ? (
         <div className="shell-profile-menu"><div className="shell-profile-trigger">{profile}</div></div>
       ) : (
         <Menu className="shell-profile-menu" triggerClassName="shell-profile-trigger" label={menuLabel} trigger={profile}>
@@ -64,6 +69,7 @@ export function ProfileCard({ user, route, settingsPane = null, onNavigate, onLo
             onClick={() => { gearTip.hide(); settingsPane.toggle(); }}
           >
             <Icon icon={Settings} />
+            {!account && <span className="shell-gear-label" aria-hidden="true">{t("shell:profile.settings")}</span>}
           </button>
           {gearTip.tooltip}
         </span>
@@ -76,7 +82,9 @@ export function ProfileCard({ user, route, settingsPane = null, onNavigate, onLo
           onClick={(event) => onNavigate(event, SETTINGS_ROUTE)}
         >
           <Icon icon={Settings} />
-          <span className="shell-tip-only" aria-hidden="true">{t("shell:profile.settings")}</span>
+          {account
+            ? <span className="shell-tip-only" aria-hidden="true">{t("shell:profile.settings")}</span>
+            : <span className="shell-gear-label shell-collapsible" aria-hidden="true">{t("shell:profile.settings")}</span>}
         </a>
       )}
     </div>

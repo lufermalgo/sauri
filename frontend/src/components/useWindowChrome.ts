@@ -13,6 +13,8 @@ export interface WindowChrome {
   inset: boolean;
   fullScreen: boolean;
   zoom: number;
+  /** The window shows macOS's sidebar material through a transparent page (desktop flag, off by default). */
+  vibrancy: boolean;
 }
 
 /** The page zoom: the window's width in screen points over the page's width in CSS pixels (1 when unknown). */
@@ -34,5 +36,5 @@ export function useWindowChrome(): WindowChrome {
   const inset = bridge?.titleBar === "inset";
   const [state] = usePushed<WindowState>(inset ? bridge?.getWindowState : undefined, inset ? bridge?.onWindowState : undefined);
   const zoom = useSyncExternalStore(inset ? onResize : noResize, inset ? pageZoom : unzoomed, unzoomed);
-  return { inset, fullScreen: inset && state?.fullScreen === true, zoom };
+  return { inset, fullScreen: inset && state?.fullScreen === true, zoom, vibrancy: inset && bridge?.vibrancy === "sidebar" };
 }

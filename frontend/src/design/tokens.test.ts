@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import {
   BACKGROUND_GROUPS,
+  compositeOver,
   compositeOverWhite,
   contrastRatio,
   parseColorTokens,
@@ -13,7 +14,10 @@ import {
 const tokensCss = readFileSync(join(__dirname, "tokens.css"), "utf8");
 const designMd = readFileSync(join(__dirname, "../../../DESIGN.md"), "utf8");
 const uiCss = readFileSync(join(__dirname, "../components/ui/ui.css"), "utf8");
-const tokens = parseColorTokens(tokensCss);
+// The glass block sits between markers outside the palette block; table 3.1 lists only the palette.
+const glassBlock = tokensCss.split("/* glass:start")[1]?.split("/* glass:end */")[0] ?? "";
+const paletteCss = tokensCss.replace(glassBlock, "");
+const tokens = parseColorTokens(paletteCss);
 const palette = parsePaletteTable(designMd);
 const contrastRows = parseContrastTable(designMd);
 
@@ -40,6 +44,65 @@ describe("DESIGN.md palette table", () => {
 
   it.each(Object.keys(palette))("%s matches tokens.css in light and dark", (name) => {
     expect(tokens[name]).toEqual(palette[name]);
+  });
+});
+
+describe("glass materials (DESIGN.md, Materiales (vidrio))", () => {
+  const GLASS = [
+    "glass-regular", "glass-thick", "glass-nav", "glass-clear", "glass-blur",
+    "glass-edge-light", "glass-edge-dark", "shadow-float", "ease-spring", "duration-spring",
+  ];
+  const declared = (name: string) => tokensCss.match(new RegExp(`--ds-${name}:\\s*([^;]+);`))?.[1];
+
+  it("declares every material token outside the palette block", () => {
+    expect(glassBlock.length).toBeGreaterThan(200);
+    for (const name of GLASS) {
+      expect(declared(name), name).toBeTruthy();
+      expect(glassBlock, name).toContain(`--ds-${name}:`);
+      // Reduced motion shortens the spring in its own block; nothing else redeclares a material.
+      if (name !== "duration-spring") expect(paletteCss, name).not.toContain(`--ds-${name}:`);
+    }
+    expect(paletteCss).toMatch(/prefers-reduced-motion: reduce\)\s*{\s*:root\s*{[^}]*--ds-duration-spring:\s*150ms/);
+    expect(declared("glass-blur")).toBe("24px");
+    expect(declared("duration-spring")).toBe("350ms");
+    expect(declared("ease-spring")).toMatch(/^linear\(0,[\s\S]*, 1\)$/);
+    // The edges are colors; the components draw the 1px inner highlight and the 0.5px outer hairline.
+    expect(declared("glass-edge-light")).toMatch(/^light-dark\(/);
+    expect(declared("glass-edge-dark")).toMatch(/^light-dark\(/);
+  });
+
+  it("documents the materials in DESIGN.md and not in table 3.1", () => {
+    expect(designMd).toMatch(/Materiales \(vidrio\)/);
+    for (const name of GLASS) {
+      expect(designMd, name).toContain(`\`${name}\``);
+      expect(Object.keys(palette)).not.toContain(name);
+    }
+  });
+
+  // The glass's worst case for its text: blurred over the opposite extreme of the page (black under light glass,
+  // white under dark glass), the main text and the navigation text still read at 4.5:1.
+  const colorTokens = parseColorTokens(glassBlock);
+  const over = (glass: string, base: string) => compositeOver(glass, base);
+  it.each([
+    ["glass-regular", "fg"], ["glass-thick", "fg"], ["glass-nav", "nav-fg"],
+  ])("%s keeps %s readable over the worst backdrop", (glass, text) => {
+    for (const mode of ["light", "dark"] as const) {
+      const extreme = mode === "light" ? "#000000" : "#ffffff";
+      // The navigation glass is indigo: its worst case is a white page under it in both modes.
+      const base = glass === "glass-nav" ? "#ffffff" : extreme;
+      expect(contrastRatio(tokens[text][mode], over(colorTokens[glass][mode], base)), `${mode}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("keeps the secondary text readable on the regular and thick glass over the app's own surfaces", () => {
+    for (const glass of ["glass-regular", "glass-thick"]) {
+      for (const mode of ["light", "dark"] as const) {
+        for (const surface of BACKGROUND_GROUPS.surfaces) {
+          const backdrop = over(colorTokens[glass][mode], tokens[surface][mode]);
+          expect(contrastRatio(tokens["fg-muted"][mode], backdrop), `${glass} ${mode} ${surface}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
   });
 });
 
@@ -156,10 +219,12 @@ describe("desktop density scale (DESIGN.md, Densidad de escritorio)", () => {
     expect(declared("side-w", desktopRoot)).toBe("380px");
   });
 
-  it("keeps the radius split: 8px controls, 10px cards, 12px popovers and dialogs", () => {
+  it("keeps the concentric radius scale: 8px fields and thumbnails, 12px cards, menus and popovers, 16px sheets", () => {
     expect(declared("radius-sm", desktopRoot)).toBe("8px");
-    expect(declared("radius-card", desktopRoot)).toBe("10px");
+    expect(declared("radius-thumb", desktopRoot)).toBe("8px");
+    expect(declared("radius-card", desktopRoot)).toBe("12px");
     expect(declared("radius-md", desktopRoot)).toBe("12px");
+    expect(declared("radius-lg", desktopRoot)).toBe("16px");
     expect(uiCss).toMatch(/\.ui-pane\s*{(?:(?!radius)[^}])*}/);
   });
 
@@ -178,6 +243,10 @@ describe("components use tokens only", () => {
     expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(source).not.toMatch(/\b(?:rgba?|hsla?)\(/);
     expect(source).not.toMatch(/Literata|Nunito|JetBrains|@fontsource/);
-    expect(source).not.toMatch(/(?:linear|radial|conic)-gradient|backdrop-filter/);
+    expect(source).not.toMatch(/(?:radial|conic)-gradient/);
+    // Blur only through the material token (glass is the functional layer, DESIGN.md «Materiales (vidrio)»).
+    for (const [, value] of source.matchAll(/backdrop-filter:\s*([^;{}]+);/g)) {
+      expect(value).toMatch(/^(?:none|blur\((?:0|var\(--ds-glass-blur\)|calc\(var\(--ds-glass-blur\)[^)]*\))\)(?: saturate\(\d+%\))?)$/);
+    }
   });
 });

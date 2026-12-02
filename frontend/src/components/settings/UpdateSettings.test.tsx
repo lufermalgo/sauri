@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { DesktopUpdates, UpdateStatus } from "../../desktop-bridge";
 import { UpdateSettings } from "./UpdateSettings";
 import { t } from "../../i18n";
@@ -25,7 +25,7 @@ describe("UpdateSettings", () => {
     render(<UpdateSettings updates={updates({ ...BASE, state: "disabled" })} />);
     expect(await screen.findByText(t("settings:updates.disabled"))).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
   });
 
   it("checks on demand and says when this is the latest version", async () => {
@@ -39,11 +39,11 @@ describe("UpdateSettings", () => {
   it("turns the automatic checks off with the switch", async () => {
     const api = updates(BASE);
     render(<UpdateSettings updates={api} />);
-    const box = await screen.findByRole("checkbox", { name: t("settings:updates.auto") });
-    expect(box).toBeChecked();
-    fireEvent.click(box);
+    const toggle = await screen.findByRole("switch", { name: t("settings:updates.auto") });
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
     expect(api.setAutoCheck).toHaveBeenCalledWith(false);
-    expect(await screen.findByRole("checkbox", { name: t("settings:updates.auto") })).not.toBeChecked();
+    await waitFor(() => expect(screen.getByRole("switch", { name: t("settings:updates.auto") })).not.toBeChecked());
   });
 
   it("offers «Reiniciar y actualizar» for a verified version and explains a refusal while meetings are processed", async () => {
