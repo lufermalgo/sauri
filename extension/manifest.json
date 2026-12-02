@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sauri",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "default_locale": "es",
   "description": "__MSG_extensionDescription__",
   "permissions": [

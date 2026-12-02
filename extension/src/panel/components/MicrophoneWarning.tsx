@@ -18,7 +18,7 @@ export function MicrophoneWarning({ skip, onSkip, onContinue, onDismiss, pending
     dialog.showModal();
     return () => dialog.close();
   }, []);
-  return <dialog className="panel-mic-dialog" ref={ref} aria-labelledby="mic-off-heading" aria-describedby="mic-off-description" onCancel={event => { if (pending) event.preventDefault(); else onDismiss(); }}>
+  return <dialog className="panel-mic-dialog ds-glass ds-glass--thick ds-glass--float ds-glass-enter" ref={ref} aria-labelledby="mic-off-heading" aria-describedby="mic-off-description" onCancel={event => { if (pending) event.preventDefault(); else onDismiss(); }}>
     <div className="panel-stack">
       <span className="panel-warning-icon" aria-hidden="true"><Icon icon={MicOff} size={24} /></span>
       <h2 id="mic-off-heading">{t("panel:micOffHeading")}</h2>

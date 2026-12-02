@@ -77,13 +77,21 @@ describe('Meet isolated recording UI', () => {
     await vi.waitFor(() => expect(root().querySelector('.save')).not.toBeDisabled());
     root().querySelector<HTMLButtonElement>('.save')!.click();
     expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({ type: 'stop-capture', sessionId: 'current' });
-    expect(root().querySelectorAll('option')).toHaveLength(1);
-    expect(root().querySelector('option')!.textContent).toBe('Test input');
+    const mic = root().querySelector<HTMLButtonElement>('.mic')!;
+    await vi.waitFor(() => expect(mic).not.toBeDisabled());
+    mic.click();
+    expect(mic).toHaveAttribute('aria-expanded', 'true');
+    const menu = root().querySelector('[role="menu"]')!;
+    expect(menu).toHaveAccessibleName(copy.microphoneMenu);
+    expect(menu.querySelectorAll('[role="menuitemradio"]')).toHaveLength(1);
+    expect(menu.querySelector('[role="menuitemradio"]')).toHaveTextContent('Test input');
+    expect(menu.querySelector('[role="menuitemradio"]')).toHaveAttribute('aria-checked', 'true');
+    expect(menu).toHaveTextContent(copy.microphoneHint);
   });
 
   it('draws Lucide icons in the bar while icon-only buttons keep their accessible names', () => {
     syncRecordingUI(state);
-    const names: Record<string, string> = { handle: copy.drag, cancel: copy.cancelRecording, pause: copy.pause, save: copy.stop };
+    const names: Record<string, string> = { handle: copy.drag, more: copy.more, mic: copy.microphone, pause: copy.pause, save: copy.stop };
     for (const [name, label] of Object.entries(names)) {
       const button = root().querySelector<HTMLButtonElement>(`.${name}`)!;
       expect(button.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
@@ -95,7 +103,8 @@ describe('Meet isolated recording UI', () => {
     expect(root().querySelectorAll('.pause svg')).toHaveLength(1);
     expect(root().querySelector('.pause svg')!.innerHTML).not.toBe(pauseIcon);
     expect(root().querySelector('.pause')).toHaveAccessibleName(copy.resume);
-    expect(root().querySelectorAll('.mic svg')).toHaveLength(2);
+    expect(root().querySelectorAll('.mic svg')).toHaveLength(1);
+    expect(root().querySelector('.cancel')).toBeNull();
   });
 
   it('draws an icon in the notice close button', () => {
@@ -107,15 +116,42 @@ describe('Meet isolated recording UI', () => {
 
   it('requires explicit confirmation before discarding and keeps recording on dismissal', async () => {
     syncRecordingUI(state);
-    root().querySelector<HTMLButtonElement>('.cancel')!.click();
+    const more = root().querySelector<HTMLButtonElement>('.more')!;
+    more.click();
+    expect(root().querySelector('[role="menu"]')).toHaveAccessibleName(copy.more);
+    const item = root().querySelector<HTMLButtonElement>('[role="menuitem"].cancel')!;
+    expect(item).toHaveAccessibleName(copy.cancelRecording);
+    expect(root().activeElement).toBe(item);
+    item.click();
+    expect(root().querySelector('[role="menu"]')).toBeNull();
     expect(root().querySelector('[role="alertdialog"]')).toHaveAccessibleName(copy.confirm);
+    expect(root().activeElement).toBe(root().querySelector('.keep'));
     expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
     root().querySelector<HTMLButtonElement>('.keep')!.click();
     expect(root().querySelector('.confirmation')).toBeNull();
+    expect(root().activeElement).toBe(more);
     expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
+    more.click();
     root().querySelector<HTMLButtonElement>('.cancel')!.click();
     root().querySelector<HTMLButtonElement>('.discard')!.click();
     expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({ type: 'cancel-capture', sessionId: 'current' });
+  });
+
+  it('opens the bar menus from the keyboard and closes them with Escape or an outside press', () => {
+    syncRecordingUI(state);
+    const more = root().querySelector<HTMLButtonElement>('.more')!;
+    more.click();
+    const menu = root().querySelector<HTMLElement>('[role="menu"]')!;
+    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(root().querySelector('[role="menu"]')).toBeNull();
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(root().activeElement).toBe(more);
+    more.click();
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true }));
+    expect(root().querySelector('[role="menu"]')).toBeNull();
+    more.click();
+    more.click();
+    expect(root().querySelector('[role="menu"]')).toBeNull();
   });
 
   it('leaves controls available and reports a rejected or unsupported pause', async () => {

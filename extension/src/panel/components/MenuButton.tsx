@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { Check, ChevronDown, type LucideIcon } from "lucide-react";
+import { Check, ChevronsUpDown, type LucideIcon } from "lucide-react";
 import { Icon } from "../../core/design/Icon";
 
 export interface MenuOption<T extends string> {
@@ -65,9 +65,9 @@ export function MenuButton<T extends string>({ options, value, onSelect, menuLab
       onClick={() => setOpen(current => !current)}
       onKeyDown={event => { if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setOpen(true); } }}>
       {children}
-      <Icon icon={ChevronDown} size={14} className="panel-chevron" />
+      <Icon icon={ChevronsUpDown} size={14} className="panel-chevron" />
     </button>
-    {open && <ul id={menuId} className="panel-menu" role="menu" aria-label={menuLabel} onKeyDown={onMenuKeyDown}>
+    {open && <ul id={menuId} className="panel-menu ds-glass ds-glass--thick ds-glass--float ds-glass-enter" role="menu" aria-label={menuLabel} onKeyDown={onMenuKeyDown}>
       {options.map(option => <li key={option.value} role="none">
         <button type="button" role="menuitemradio" aria-checked={option.value === value} tabIndex={-1} disabled={option.disabled} title={option.title}
           onClick={() => { onSelect(option.value); closeAndReturn(); }}>

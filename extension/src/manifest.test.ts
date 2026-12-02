@@ -107,7 +107,7 @@ describe("manifest.json — brand name", () => {
   });
 
   it("uses «Sauri» in the title of every extension page", () => {
-    for (const page of ["panel", "options", "detail"]) {
+    for (const page of ["panel", "options"]) {
       const html = fs.readFileSync(path.resolve(__dirname, page, "index.html"), "utf-8");
       expect(html).toMatch(/<title>Sauri\b/);
     }

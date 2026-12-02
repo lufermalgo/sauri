@@ -1,16 +1,18 @@
 .permission-page { min-height: 100vh; line-height: 1.5; }
-.permission-main { max-width: 740px; margin: 0 auto; padding: var(--ds-space-8) var(--ds-space-6); gap: var(--ds-space-6); }
-.permission-card { padding: var(--ds-space-6); border-radius: var(--ds-radius-xl); }
+.permission-main { max-width: 640px; margin: 0 auto; padding: var(--ds-space-8) var(--ds-space-6); gap: var(--ds-space-6); }
+.permission-page h1 { font-size: 22px; letter-spacing: -0.02em; }
+.permission-card { padding: var(--ds-space-6); border-radius: var(--ds-radius-md); }
 .permission-card > .panel-badge { align-self: flex-start; }
 .permission-card button { align-self: flex-start; }
 .permission-card ol { margin: 0; padding-left: var(--ds-space-6); color: var(--ds-fg-muted); }
 .permission-card li + li { margin-top: var(--ds-space-2); }
 .permission-card code { font: var(--ds-text-sm) var(--ds-font-mono); overflow-wrap: anywhere; }
 .permission-check { width: 56px; height: 56px; border-radius: var(--ds-radius-pill); display: grid; place-items: center; background: var(--ds-accent-soft); color: var(--ds-accent-soft-fg); }
-.permission-time { font-family: var(--ds-font-mono); }
-.permission-page [role="alert"] { color: var(--ds-danger-soft-fg); }
-.language-select { border: 0; margin: 0; min-width: 0; padding: var(--ds-space-6); border-radius: var(--ds-radius-xl); }
-.language-select legend { padding: 0; font-weight: 600; }
+.permission-time { font-variant-numeric: tabular-nums; }
+.permission-page [role="alert"] { color: var(--ds-danger-text); }
+.language-select { border: 0; margin: 0; min-width: 0; padding: var(--ds-space-6); border-radius: var(--ds-radius-md); }
+.language-select legend { float: left; padding: 0; font-weight: 600; letter-spacing: -0.01em; }
 .language-select p { margin: 0; color: var(--ds-fg-muted); }
 .language-options { display: flex; gap: var(--ds-space-6); }
-.language-options label { display: inline-flex; align-items: center; gap: var(--ds-space-2); }
+.language-options label { display: inline-flex; align-items: center; gap: var(--ds-space-2); min-height: var(--ds-target); }
+.language-options input { width: 18px; height: 18px; accent-color: var(--ds-accent-line); }

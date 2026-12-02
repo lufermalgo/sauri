@@ -11,8 +11,13 @@ import {
 } from "./contract";
 
 const tokensCss = readFileSync(join(__dirname, "tokens.css"), "utf8");
+const glassCss = readFileSync(join(__dirname, "glass.css"), "utf8");
 const designMd = readFileSync(join(__dirname, "../../../../DESIGN.md"), "utf8");
-const tokens = parseColorTokens(tokensCss);
+// The glass block sits between markers outside the palette block; table 3.1 lists only the palette.
+const glassBlock = tokensCss.split("/* glass:start")[1]?.split("/* glass:end */")[0] ?? "";
+const paletteCss = tokensCss.replace(glassBlock, "");
+const tokens = parseColorTokens(paletteCss);
+const glassTokens = parseColorTokens(glassBlock);
 const palette = parsePaletteTable(designMd);
 const contrastRows = parseContrastTable(designMd);
 
@@ -25,6 +30,8 @@ function walk(dir: string): string[] {
 }
 // The isotype keeps its two fixed brand colors in every theme (brand/README.md); they are not theme tokens.
 const BRAND_ASSET_FILES = ["core/design/BrandMark.tsx", "core/design/BrandLogo.tsx"];
+// The glass material: the one place allowed to use backdrop-filter and gradients (no literal colors either).
+const MATERIAL_FILE = "core/design/glass.css";
 const governed = walk(srcRoot)
   .map((path) => relative(srcRoot, path))
   .filter((path) => /\.(css|ts|tsx)$/.test(path))
@@ -110,6 +117,75 @@ describe("components use tokens only", () => {
     expect(checked).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(checked).not.toMatch(/\b(?:rgba?|hsla?)\(/);
     expect(checked).not.toMatch(/Literata|Nunito|JetBrains|@fontsource/);
-    expect(checked).not.toMatch(/(?:linear|radial|conic)-gradient|backdrop-filter/);
+    if (path !== MATERIAL_FILE) expect(checked).not.toMatch(/(?:linear|radial|conic)-gradient|backdrop-filter/);
+  });
+});
+
+/** Composites `rgb(r g b / a)` over an opaque #rrggbb background. */
+function compositeOver(color: string, background: string): string {
+  const match = color.match(/^rgb\(\s*(\d+)\s+(\d+)\s+(\d+)\s*\/\s*([\d.]+)\s*\)$/);
+  if (!match) throw new Error(`Expected rgb(r g b / a), got "${color}"`);
+  const alpha = Number(match[4]);
+  const under = [1, 3, 5].map((i) => parseInt(background.slice(i, i + 2), 16));
+  return `#${[match[1], match[2], match[3]].map((v, i) => Math.round(Number(v) * alpha + under[i] * (1 - alpha)).toString(16).padStart(2, "0")).join("")}`;
+}
+
+describe("glass material", () => {
+  it("declares the shared glass tokens outside the palette block", () => {
+    expect(Object.keys(glassTokens).sort()).toEqual(["glass-clear", "glass-edge-dark", "glass-edge-light", "glass-nav", "glass-regular", "glass-thick"]);
+    expect(glassBlock).toMatch(/--ds-glass-blur:\s*24px;/);
+    expect(glassBlock).toMatch(/--ds-shadow-float:\s*0 8px 24px/);
+    expect(glassBlock).toMatch(/--ds-ease-spring:\s*linear\(0,[^;]*, 1\);/);
+    expect(glassBlock).toMatch(/--ds-duration-spring:\s*350ms;/);
+    for (const name of Object.keys(glassTokens)) expect(tokens[name]).toBeUndefined();
+  });
+
+  it("samples a critically damped spring that never overshoots", () => {
+    const points = glassBlock.match(/--ds-ease-spring:\s*linear\(([^)]*)\)/)![1].split(",").map(Number);
+    expect(points[0]).toBe(0);
+    expect(points.at(-1)).toBe(1);
+    points.slice(1).forEach((value, index) => expect(value).toBeGreaterThanOrEqual(points[index]));
+    expect(Math.max(...points)).toBe(1);
+  });
+
+  // Extension pages show glass over their own content: the worst case is the most contrasting surface under it,
+  // including the primary button. The Meet overlay is dark glass over any page: white is its worst case.
+  it.each(["light", "dark"] as const)("keeps panel text readable on regular and thick glass in %s", (mode) => {
+    const under = [...BACKGROUND_GROUPS.surfaces, "accent"].map((name) => tokens[name][mode]);
+    for (const material of ["glass-regular", "glass-thick"]) {
+      for (const background of under) {
+        const glass = compositeOver(glassTokens[material][mode], background);
+        for (const text of ["fg", "fg-muted", "accent-text"]) expect(contrastRatio(tokens[text][mode], glass)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+    for (const background of under) expect(contrastRatio(tokens["danger-text"][mode], compositeOver(glassTokens["glass-thick"][mode], background))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("keeps the overlay's white text readable on its dark glass over a white page", () => {
+    // .ds-glass--clear: clear glass on a 55% nav-bg tint, always in the dark scheme.
+    const tint = tokens["nav-bg"].dark.slice(1).match(/../g)!.map((hex) => parseInt(hex, 16)).join(" ");
+    for (const page of ["#ffffff", "#000000"]) {
+      const capsule = compositeOver(glassTokens["glass-clear"].dark, compositeOver(`rgb(${tint} / 0.55)`, page));
+      expect(contrastRatio(tokens["nav-fg-strong"].dark, capsule)).toBeGreaterThanOrEqual(4.5);
+      const menu = compositeOver(glassTokens["glass-thick"].dark, page);
+      expect(contrastRatio(tokens.fg.dark, menu)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("never keeps an animation filling the glass element, which would stop its blur in Chrome", () => {
+    const enterRules = glassCss.match(/\.ds-glass-enter[^{]*\{[^}]*\}/g) ?? [];
+    expect(enterRules.length).toBeGreaterThan(2);
+    for (const rule of enterRules) expect(rule).not.toMatch(/\b(?:both|forwards)\b/);
+    // The element itself only scales; opacity animates on its material and its content.
+    expect(glassCss).toMatch(/@keyframes ds-pop \{ from \{ transform: scale\(0\.96\); \} \}/);
+  });
+
+  it("falls back to solid surfaces for reduced transparency, more contrast, forced colors and no blur", () => {
+    expect(glassCss).toMatch(/@supports not \(\(backdrop-filter: blur\(1px\)\)/);
+    for (const query of ["prefers-reduced-transparency: reduce", "prefers-contrast: more", "forced-colors: active"]) {
+      const block = glassCss.split(`@media (${query})`)[1]?.split(/\n}\n/)[0] ?? "";
+      expect(block, query).toMatch(/backdrop-filter:\s*none/);
+    }
+    expect(glassCss.split("@media (prefers-contrast: more)")[1]).toMatch(/var\(--ds-border-strong\)/);
   });
 });

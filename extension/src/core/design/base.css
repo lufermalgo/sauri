@@ -1,5 +1,6 @@
-/* Entry point for the extension pages (side panel, options, detail): tokens plus base styles. */
+/* Entry point for the extension pages (side panel, options): tokens, glass material and base styles. */
 @import "./tokens.css";
+@import "./glass.css";
 
 body {
   margin: 0;
@@ -8,6 +9,7 @@ body {
   font-family: var(--ds-font-sans);
   font-size: var(--ds-text-md);
   line-height: var(--ds-leading);
+  -webkit-font-smoothing: antialiased;
 }
 
 :focus-visible {
@@ -17,4 +19,17 @@ body {
 
 time, .ds-numeric {
   font-variant-numeric: tabular-nums;
+}
+
+/* Press feedback: instant on press, a short ease back on release. Never on text fields. */
+button, [role="button"], a.ds-pressable {
+  transition: transform 100ms ease-out;
+}
+button:active:not(:disabled), [role="button"]:active, a.ds-pressable:active {
+  transform: scale(0.97);
+  transition-duration: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  button, [role="button"], a.ds-pressable { transition: none; }
+  button:active:not(:disabled), [role="button"]:active, a.ds-pressable:active { transform: none; }
 }

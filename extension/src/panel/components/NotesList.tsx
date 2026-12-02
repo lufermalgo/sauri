@@ -1,8 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import { ExternalLink, RotateCcw, Search } from "lucide-react";
+import { CircleAlert, ExternalLink, RotateCcw, Search } from "lucide-react";
 import { Icon } from "../../core/design/Icon";
 import { sortNotes } from "../../core/order";
-import { formatNoteDate } from "../../core/notes";
+import { formatNoteStamp } from "../../core/notes";
 import type { NoteDTO, ViewState } from "../../core/types";
 import { useT, type TranslateFn } from "../../i18n";
 import { portalDestination } from "../portal";
@@ -14,9 +14,14 @@ export interface NotesListProps {
   onOpenNote: (meetingId: string) => void;
 }
 
-function stateLabel(state: string, t: TranslateFn): { label: string; tone: string } {
-  if (["completed", "ready", "succeeded"].includes(state)) return { label: t("panel:ready"), tone: "success" };
+type RowStatus = { label: string; tone: "recording" | "progress" | "error" };
+
+/** Status shows only when a recording is not ready yet (or failed); a ready one needs no label. */
+export function rowStatus(state: string, t: TranslateFn): RowStatus | null {
+  if (["completed", "ready", "succeeded"].includes(state)) return null;
   if (["failed", "error"].includes(state)) return { label: t("panel:failed"), tone: "error" };
+  if (state === "recording") return { label: t("panel:recording"), tone: "recording" };
+  if (state === "joining") return { label: t("panel:joining"), tone: "progress" };
   return { label: state === "queued" ? t("panel:queued") : t("panel:transcribing"), tone: "progress" };
 }
 
@@ -57,10 +62,20 @@ export function NotesList({ state, notes, onRetry, onOpenNote }: NotesListProps)
     {state === "empty" && <p>{t("panel:empty")}</p>}
     {state === "withData" && visible.length === 0 && <p role="status">{t("panel:noResults")}</p>}
     {state === "withData" && visible.length > 0 && <ul className="panel-note-list">{visible.map(note => {
-      const status = stateLabel(note.processState, t);
-      return <li className={`panel-note panel-tone-${status.tone}`} key={note.meetingId}>
-        <button onClick={() => onOpenNote(note.meetingId)}><strong>{note.title?.trim() || t("panel:untitled")}</strong>{note.createdAt && <span>{formatNoteDate(note.createdAt, i18n.language)}</span>}</button>
-        <span className={`panel-badge panel-badge-${status.tone}`}>{status.label}</span>
+      const status = rowStatus(note.processState, t);
+      return <li className={`panel-note${status ? ` panel-tone-${status.tone}` : ""}`} key={note.meetingId}>
+        <button type="button" onClick={() => onOpenNote(note.meetingId)}>
+          <span className="panel-note-title">{note.title?.trim() || t("panel:untitled")}</span>
+          <span className="panel-note-meta">
+            {status && <span className="panel-note-status">
+              {status.tone === "error" ? <Icon icon={CircleAlert} size={13} /> : <span className={status.tone === "recording" ? "panel-dot panel-record-dot" : "panel-dot"} aria-hidden="true" />}
+              {status.label}
+            </span>}
+            {status && note.createdAt && <span aria-hidden="true">·</span>}
+            {note.createdAt && <time dateTime={note.createdAt}>{formatNoteStamp(note.createdAt, i18n.language)}</time>}
+          </span>
+          {note.processState === "transcribing" && <span className="panel-note-progress" aria-hidden="true"><span /></span>}
+        </button>
       </li>;
     })}</ul>}
   </section>;
