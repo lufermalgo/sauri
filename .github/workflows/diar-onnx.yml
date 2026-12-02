@@ -49,7 +49,7 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/export"
           "$RUNNER_TEMP/export/bin/pip" install -q --extra-index-url https://download.pytorch.org/whl/cpu \
-            torch==2.8.0 torchaudio==2.8.0 pyannote.audio==3.4.0 onnx onnxruntime
+            -r backend/diar-engine/tools/requirements-export.txt
           "$RUNNER_TEMP/export/bin/python" backend/diar-engine/tools/export_onnx.py \
             --senko-src "$RUNNER_TEMP/senko" --out "$RUNNER_TEMP/onnx" | tee "$RUNNER_TEMP/export.json"
       - name: Check the exported models against the pinned hashes

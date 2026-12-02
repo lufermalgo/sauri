@@ -1,13 +1,13 @@
 {
-  "source": "narcotic-sh/senko@1bcb09041bfa170b4a5a4b0af92f66eff76204d5, exported by backend/diar-engine/tools/export_onnx.py (torch 2.8.0, opset 17)",
+  "source": "narcotic-sh/senko@1bcb09041bfa170b4a5a4b0af92f66eff76204d5, exported by backend/diar-engine/tools/export_onnx.py (tools/requirements-export.txt, opset 17, no constant folding)",
   "segmentation": {
     "file": "pyannote-segmentation-3.0.onnx",
-    "sha256": "7101b1a1364cbbac14f9597763172168a1a855bf66ae8165dd24c62443229618",
-    "size": 5916311
+    "sha256": "18bf61214c66e1cab198507a867944adc5d0d2e55e774bfa1c9aa0f93a7d888e",
+    "size": 5970523
   },
   "embedding": {
     "file": "campplus-sv-zh-en-16k-common-advanced.onnx",
-    "sha256": "1b02009d5374b7de3b8c46c63f44aee5940dd9f688a4a0cd56dc04ead56461ea",
-    "size": 27853783
+    "sha256": "365f478f6e411c27ba23255fc092a78a9a7bbc5daaf18bb86924a5c6ed581563",
+    "size": 27992683
   }
 }

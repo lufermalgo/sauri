@@ -2,12 +2,14 @@
 
 Run from a throwaway environment, never from the app runtime:
 
-    uv run --no-project -p 3.11 --with torch==2.8.0 --with torchaudio==2.8.0 \
-        --with pyannote.audio==3.4.0 --with onnx --with onnxruntime \
+    uv run --no-project -p 3.11 --with-requirements backend/diar-engine/tools/requirements-export.txt \
+        --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match \
         python backend/diar-engine/tools/export_onnx.py --senko-src ~/work/senko --out /tmp/onnx
 
 `--senko-src` is a checkout of narcotic-sh/senko at the commit pinned in requirements-native.txt. CAM++ is exported
 from the same Core ML friendly variant (`CAMPPlusCoreML`) Senko converted to Core ML, so both share its StatsPool.
+Constant folding stays off: folded weights depend on the CPU's float rounding, and the pinned hashes must come out
+the same on macOS and Linux.
 """
 
 from __future__ import annotations
@@ -67,7 +69,7 @@ def _export(model: torch.nn.Module, example: torch.Tensor, path: Path, input_nam
     torch.onnx.export(
         model, (example,), str(path), input_names=[input_name], output_names=[output_name],
         dynamic_axes={input_name: {0: "batch"}, output_name: {0: "batch"}}, opset_version=OPSET,
-        do_constant_folding=True, dynamo=False,
+        do_constant_folding=False, dynamo=False,
     )
     # Check the export against torch on a different batch size than the one traced.
     probe = torch.randn(3, *example.shape[1:]) * example.std()
