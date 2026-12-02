@@ -89,9 +89,9 @@ describe("hidden console programs (Requirement 8.5)", () => {
     expect(execFileMock.mock.calls[1][2]).toStrictEqual({ env: {}, timeout: 3000 });
   });
 
-  it("starts a hidden after-exit command attached, from its own folder, with its quoting kept", () => {
+  it("starts a hidden after-exit command detached (out of the job killed with Sauri), from its own folder", () => {
     startAfterExit({ command: "C:\\Windows\\System32\\cmd.exe", args: ["/d", "/s", "/c", '""x.cmd""'], hidden: true, verbatimArguments: true, cwd: "C:\\t" });
-    expect(spawnMock.mock.calls[0][2]).toStrictEqual({ stdio: "ignore", windowsHide: true, windowsVerbatimArguments: true, cwd: "C:\\t" });
+    expect(spawnMock.mock.calls[0][2]).toStrictEqual({ detached: true, stdio: "ignore", windowsHide: true, windowsVerbatimArguments: true, cwd: "C:\\t" });
   });
 
   it("starts the macOS sweep detached with stdin ignored, as before", () => {

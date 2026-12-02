@@ -4,7 +4,8 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { pathToFileURL } from "node:url";
+import { describe, expect, it, vi } from "vitest";
 import { portPlan, portsInRanges, unavailablePorts } from "../ports.ts";
 import { mac } from "./mac.ts";
 import { PlatformError } from "./types.ts";
@@ -17,6 +18,7 @@ import {
   SWAP_PENDING_FILE,
   UNINSTALLER,
   win,
+  winAfterExitLauncher,
   winExcludedPortsCommand,
   winPrivateDirCommand,
   winScriptCommand,
@@ -197,6 +199,19 @@ describe("update swap script (D10)", () => {
       cwd: UPDATES,
     });
   });
+
+  it("is launched by a detached PowerShell that starts it hidden, so it outlives Sauri without a window", () => {
+    const script = `${UPDATES}\\it's\\apply-update.cmd`;
+    const launcher = winAfterExitLauncher(script, UPDATES, ENV);
+    expect(launcher.command).toBe(`${S32}\\WindowsPowerShell\\v1.0\\powershell.exe`);
+    expect(launcher.args.slice(0, 3)).toEqual(["-NoProfile", "-NonInteractive", "-EncodedCommand"]);
+    expect(launcher).toMatchObject({ hidden: true, cwd: UPDATES });
+    expect(launcher.verbatimArguments).toBeUndefined();
+    expect(Buffer.from(launcher.args[3], "base64").toString("utf16le")).toBe(
+      `Start-Process -FilePath '${S32}\\cmd.exe' -ArgumentList '/d /s /c ""${UPDATES}\\it''s\\apply-update.cmd""' ` +
+        `-WorkingDirectory '${UPDATES}' -WindowStyle Hidden`,
+    );
+  });
 });
 
 describe("the uninstall entry of this install (D10)", () => {
@@ -356,6 +371,34 @@ describe.runIf(process.platform === "win32")("helper scripts on Windows", () => 
       expect(fs.existsSync(data)).toBe(false);
       expect(fs.lstatSync(linked).isSymbolicLink()).toBe(true);
       expect(fs.readFileSync(path.join(outside, "keep.txt"), "utf8")).toBe("keep");
+    } finally {
+      removeTestFolder(root);
+    }
+  }, REAL_SCRIPT_TIMEOUT_MS);
+
+  it("keeps running the helper script after the process that started it has exited", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-after-exit-"));
+    try {
+      const marker = path.join(root, "ran.txt");
+      const script = path.join(root, "helper.cmd");
+      // Waits a moment first, so the parent is long gone (with its job, if the helper were in it) before the marker.
+      fs.writeFileSync(script, `@echo off\r\nping -n 4 127.0.0.1 >nul\r\necho ran>"${marker}"\r\n`);
+      const runTs = pathToFileURL(path.join(import.meta.dirname, "run.ts")).href;
+      const parent = spawnSync(
+        process.execPath,
+        [
+          ...("typescript" in process.features ? [] : ["--experimental-strip-types"]),
+          "--input-type=module",
+          "-e",
+          "const m = await import(process.argv[1]); m.startAfterExit(JSON.parse(process.argv[2])); process.exit(0);",
+          runTs,
+          JSON.stringify(winAfterExitLauncher(script, root, process.env)),
+        ],
+        { stdio: "ignore", windowsHide: true, timeout: 60_000 },
+      );
+      expect(parent.status).toBe(0);
+      expect(fs.existsSync(marker)).toBe(false);
+      await vi.waitFor(() => expect(fs.readFileSync(marker, "utf8").trim()).toBe("ran"), { timeout: 30_000, interval: 250 });
     } finally {
       removeTestFolder(root);
     }

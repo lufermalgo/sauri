@@ -349,7 +349,8 @@ describe("stopping a service on Windows", () => {
     try {
       const stopCommand = { command: process.execPath, args: ["-e", `require("fs").writeFileSync(${JSON.stringify(marker)}, "ok")`], env: {} };
       expect(win.requestStop({ pid: 1 }, { signal: "SIGINT", group: false, stopCommand })).toBe(true);
-      await vi.waitFor(() => expect(fs.existsSync(marker)).toBe(true));
+      // A fresh node process can take seconds to start on a busy runner.
+      await vi.waitFor(() => expect(fs.existsSync(marker)).toBe(true), { timeout: 20_000, interval: 50 });
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

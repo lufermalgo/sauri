@@ -2,12 +2,13 @@ import { spawn, type SpawnOptions } from "node:child_process";
 import type { AfterExitCommand } from "./types.ts";
 
 /**
- * Starts a command that outlives this process. A hidden one is not detached: on Windows a detached cmd.exe has no
- * console, so every console program it runs would open a window of its own.
+ * Starts a command that outlives this process. Always detached: on Windows a child that is not detached sits in a job
+ * that is killed when Sauri exits. A hidden one also opens no window (see winAfterExitLauncher).
  */
 export function startAfterExit(command: AfterExitCommand): void {
   const options: SpawnOptions = command.hidden
     ? {
+        detached: true,
         stdio: "ignore",
         windowsHide: true,
         ...(command.verbatimArguments ? { windowsVerbatimArguments: true } : {}),

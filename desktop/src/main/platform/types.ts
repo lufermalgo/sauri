@@ -67,7 +67,7 @@ export interface SwapInfo {
 export interface AfterExitCommand {
   command: string;
   args: string[];
-  /** Windows: started hidden and not detached, so the console programs it runs never open a window. */
+  /** Windows: started detached and with no window (see winAfterExitLauncher). */
   hidden?: boolean;
   /** Windows: `args` are already quoted for cmd.exe and pass as they are. */
   verbatimArguments?: boolean;
