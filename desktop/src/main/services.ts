@@ -83,9 +83,14 @@ export function postgresPort(ports: PortPlan, platform: Platform = currentPlatfo
 }
 
 /** Ports that must be free before anything starts: the block, plus PostgreSQL's when it listens on TCP. */
-export function startupPortsToCheck(ports: PortPlan, platform: Platform = currentPlatform()): number[] {
+export function startupPortsToCheck(
+  ports: PortPlan,
+  platform: Platform = currentPlatform(),
+  opts: { ownDatabaseRunning?: boolean } = {},
+): number[] {
   const list = portsToCheck(ports);
-  if (platform.database.transport !== "tcp") return list;
+  // Our own PostgreSQL, still up after the first-run setup, holds its port: that is not another program.
+  if (platform.database.transport !== "tcp" || opts.ownDatabaseRunning) return list;
   return [...list, postgresPort(ports, platform)].sort((a, b) => a - b);
 }
 

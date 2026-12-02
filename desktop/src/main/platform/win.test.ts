@@ -334,6 +334,8 @@ describe("services on Windows", () => {
 
   it("checks PostgreSQL's port before starting, and no socket path length", () => {
     expect(startupPortsToCheck(portPlan(18100), win)).toEqual([18100, 18101, 18102, 18103, 18104, 18105, 18106]);
+    // After the first-run setup our own PostgreSQL holds 18106: not a reason to stop.
+    expect(startupPortsToCheck(portPlan(18100), win, { ownDatabaseRunning: true })).toEqual([18100, 18101, 18102, 18103, 18104, 18105]);
     const long = { ...context().paths, runDir: `C:\\${"x".repeat(200)}\\run` };
     expect(() => checkDatabaseAddress(long, win)).not.toThrow();
   });

@@ -456,7 +456,7 @@ async function startServices(): Promise<void> {
     const kind = t(locale(), `folder.${problem.kind}`).toLowerCase();
     return showError(t(locale(), `error.folder.${problem.reason}`, { kind, path: problem.path }));
   }
-  const busy = await unavailablePorts(startupPortsToCheck(ports), platform);
+  const busy = await unavailablePorts(startupPortsToCheck(ports, platform, { ownDatabaseRunning: core?.databaseRunning }), platform);
   if (busy.length > 0) return showError(t(locale(), "error.ports", { ports: busy.join(", ") }));
   try {
     checkDatabaseAddress(paths);
