@@ -17,8 +17,9 @@ trap 'rm -rf "$TMP"' EXIT
 log() { printf '[verify-runtime-windows] %s\n' "$*"; }
 die() { printf '[verify-runtime-windows] ERROR: %s\n' "$*" >&2; exit 1; }
 win() { cygpath -w "$1"; }
-# Bytecode goes to a scratch folder: the runtime and its components must stay as their manifest pins them.
-export PYTHONPYCACHEPREFIX="$(win "$TMP/pycache")"
+# Bytecode and numba's compiled cache go to a scratch folder: the runtime and its components must stay as their
+# manifest pins them (umap and pynndescent compile on import and would otherwise cache next to their sources).
+export PYTHONPYCACHEPREFIX="$(win "$TMP/pycache")" NUMBA_CACHE_DIR="$(win "$TMP/numba")"
 
 # The installed app is %LOCALAPPDATA%\Programs\Sauri\resources\runtime\…; components install under %LOCALAPPDATA%\Sauri.
 PREFIX='Programs\Sauri\resources\runtime\'
@@ -160,5 +161,25 @@ print(f"{binaries} binaries checked; longest path under %LOCALAPPDATA%: {longest
 if longest[1] > budget: problems.append(f"the longest path is {longest[1]} characters (budget {budget})")
 if problems:
     print("\n".join(problems), file=sys.stderr); sys.exit(1)
+PY
+
+log "every tree still matches the manifest"
+"$PY" -I -B - "$(win "$R")" <<'PY' || die "the check changed the runtime it checked"
+import hashlib, json, os, sys
+root = sys.argv[1]
+def tree(base):
+    lines = []
+    for dirpath, dirs, names in os.walk(base):
+        dirs.sort()
+        for name in sorted(names):
+            path = os.path.join(dirpath, name)
+            with open(path, "rb") as handle:
+                digest = hashlib.sha256(handle.read()).hexdigest()
+            lines.append(f"{os.path.relpath(path, base).replace(os.sep, '/')}\0{digest}\n")
+    return hashlib.sha256("".join(lines).encode()).hexdigest()
+manifest = json.load(open(os.path.join(root, "runtime-manifest.json"), encoding="utf-8"))
+changed = [a["path"] for a in manifest["artifacts"] if "tree_sha256" in a and tree(os.path.join(root, a["path"])) != a["tree_sha256"]]
+if changed:
+    print("changed since the manifest: " + ", ".join(changed), file=sys.stderr); sys.exit(1)
 PY
 log "ok"
