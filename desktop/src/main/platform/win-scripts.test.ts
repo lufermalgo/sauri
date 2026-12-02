@@ -261,6 +261,24 @@ function runScript(file: string, cwd: string): number | null {
   }).status;
 }
 
+/**
+ * Ends what the scripts started from inside `root` (the stand-in Sauri.exe they open at the end), and only that, then
+ * removes the folder. A folder that stays busy is reported, not thrown, so it never hides the test's own result.
+ */
+function removeTestFolder(root: string): void {
+  const filter = `ExecutablePath like '${root.replace(/'/g, "''").replace(/\\/g, "\\\\")}%'`;
+  spawnSync(
+    path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
+    ["-NoProfile", "-NonInteractive", "-Command", `Get-CimInstance Win32_Process -Filter "${filter}" | Invoke-CimMethod -MethodName Terminate`],
+    { stdio: "ignore", windowsHide: true, timeout: 30_000 },
+  );
+  try {
+    fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  } catch (error) {
+    console.warn(`left ${root}: ${(error as Error).message}`);
+  }
+}
+
 describe.runIf(process.platform === "win32")("helper scripts on Windows", () => {
   /** A stand-in Sauri.exe that opens no window and ends at once. */
   const fakeExe = () => path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "whoami.exe");
@@ -293,8 +311,7 @@ describe.runIf(process.platform === "win32")("helper scripts on Windows", () => 
       expect(fs.existsSync(path.join(updates, SWAP_FAILED_FILE))).toBe(false);
       expect(fs.existsSync(file)).toBe(false);
     } finally {
-      // The Sauri.exe the script started may still hold its folder for a moment.
-      fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+      removeTestFolder(root);
     }
   });
 
@@ -313,8 +330,7 @@ describe.runIf(process.platform === "win32")("helper scripts on Windows", () => 
       expect(JSON.parse(fs.readFileSync(path.join(current, "resources", "build.json"), "utf8")).version).toBe("0.2.5");
       expect(JSON.parse(fs.readFileSync(path.join(updates, SWAP_FAILED_FILE), "utf8"))).toEqual({ version: "0.3.0", backup: "x" });
     } finally {
-      // The Sauri.exe the script started may still hold its folder for a moment.
-      fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+      removeTestFolder(root);
     }
   });
 
@@ -338,8 +354,7 @@ describe.runIf(process.platform === "win32")("helper scripts on Windows", () => 
       expect(fs.lstatSync(linked).isSymbolicLink()).toBe(true);
       expect(fs.readFileSync(path.join(outside, "keep.txt"), "utf8")).toBe("keep");
     } finally {
-      // The Sauri.exe the script started may still hold its folder for a moment.
-      fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+      removeTestFolder(root);
     }
   });
 
