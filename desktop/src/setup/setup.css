@@ -28,16 +28,15 @@
   --ds-success: #3b6a49;
   --ds-glass-thick: rgb(255 255 255 / 0.82);
   --ds-glass-blur: 24px;
-  --ds-glass-edge-light: inset 0 1px 0 rgb(255 255 255 / 0.45);
-  --ds-glass-edge-dark: 0 0 0 0.5px rgb(22 18 35 / 0.14);
+  --ds-glass-edge-light: rgb(255 255 255 / 0.45);
+  --ds-glass-edge-dark: rgb(22 18 35 / 0.14);
   --ds-shadow-float: 0 8px 24px rgb(22 18 35 / 0.16);
   --ds-font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --ds-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --ds-duration: 150ms;
   --ds-ease: cubic-bezier(0.2, 0, 0, 1);
   /* Critically damped spring (the portal's --ds-ease-spring), sampled for CSS. */
-  --ds-ease-spring: linear(0, 0.04 5%, 0.131 10%, 0.243 15%, 0.358 20%, 0.466 25%, 0.562 30%, 0.645 35%, 0.715 40%,
-    0.774 45%, 0.821 50%, 0.89 60%, 0.934 70%, 0.961 80%, 0.977 90%, 1);
+  --ds-ease-spring: linear(0, 0.029, 0.097, 0.186, 0.282, 0.376, 0.466, 0.547, 0.619, 0.682, 0.736, 0.782, 0.821, 0.854, 0.881, 0.903, 0.921, 0.936, 0.949, 0.959, 0.967, 0.973, 0.979, 0.983, 1);
   --ds-duration-spring: 350ms;
   --titlebar-h: 52px;
 }
@@ -67,10 +66,10 @@
     --ds-danger-soft: #43211f;
     --ds-danger-soft-fg: #ffc9c4;
     --ds-success: #8fc29d;
-    --ds-glass-thick: rgb(42 35 66 / 0.88);
-    --ds-glass-edge-light: inset 0 1px 0 rgb(255 255 255 / 0.12);
-    --ds-glass-edge-dark: 0 0 0 0.5px rgb(0 0 0 / 0.5);
-    --ds-shadow-float: 0 8px 24px rgb(0 0 0 / 0.45);
+    --ds-glass-thick: rgb(42 35 66 / 0.82);
+    --ds-glass-edge-light: rgb(255 255 255 / 0.12);
+    --ds-glass-edge-dark: rgb(0 0 0 / 0.5);
+    --ds-shadow-float: 0 8px 24px rgb(0 0 0 / 0.4);
   }
 }
 
@@ -482,7 +481,7 @@ input:focus-visible {
   background: var(--ds-glass-thick);
   backdrop-filter: blur(var(--ds-glass-blur)) saturate(170%);
   border-radius: 12px;
-  box-shadow: var(--ds-glass-edge-light), var(--ds-glass-edge-dark), var(--ds-shadow-float);
+  box-shadow: inset 0 1px 0 var(--ds-glass-edge-light), 0 0 0 0.5px var(--ds-glass-edge-dark), var(--ds-shadow-float);
   transform-origin: top right;
 }
 
