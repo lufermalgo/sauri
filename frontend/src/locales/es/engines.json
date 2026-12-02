@@ -3,7 +3,11 @@
   "help": "Sauri procesa todo en este equipo. Solo se envía información a un proveedor si tú lo eliges para un proceso.",
   "add": "Agregar proveedor",
   "addHint": "Un servicio en la nube o un programa de tu Mac.",
+  "addHint_windows": "Un servicio en la nube o un programa de tu equipo.",
+  "addHint_linux": "Un servicio en la nube o un programa de tu equipo.",
   "empty": "Todavía no vinculas ningún proveedor: todo se procesa en tu Mac.",
+  "empty_windows": "Todavía no vinculas ningún proveedor: todo se procesa en tu equipo.",
+  "empty_linux": "Todavía no vinculas ningún proveedor: todo se procesa en tu equipo.",
   "addDialog": {
     "title": "Agregar proveedor",
     "close": "Cerrar",
@@ -15,6 +19,8 @@
     "where": {
       "cloud": "En la nube",
       "local": "En tu Mac",
+      "local_windows": "En tu equipo",
+      "local_linux": "En tu equipo",
       "server": "En tu servidor",
       "account": "Con tu cuenta de ChatGPT"
     }
@@ -24,6 +30,8 @@
   "retry": "Reintentar",
   "providersTitle": "Proveedores externos",
   "providersHelp": "Servicios en la nube, programas de tu Mac como LM Studio u Ollama y servidores propios a los que Sauri llama directamente. Las claves se guardan en este equipo y no vuelven a mostrarse.",
+  "providersHelp_windows": "Servicios en la nube, programas de tu equipo como LM Studio u Ollama y servidores propios a los que Sauri llama directamente. Las claves se guardan en este equipo y no vuelven a mostrarse.",
+  "providersHelp_linux": "Servicios en la nube, programas de tu equipo como LM Studio u Ollama y servidores propios a los que Sauri llama directamente. Las claves se guardan en este equipo y no vuelven a mostrarse.",
   "listLabel": "Proveedores",
   "kinds": {
     "openai": {
@@ -122,6 +130,8 @@
     "provider_rate_limited": "OpenAI pidió esperar un momento. Inténtalo en un minuto.",
     "provider_unavailable": "No pudimos contactar a OpenAI. Inténtalo de nuevo.",
     "secret_unavailable": "No pudimos usar el llavero de este equipo.",
+    "secret_unavailable_windows": "No pudimos usar el almacén seguro de claves de este equipo.",
+    "secret_unavailable_linux": "No pudimos usar el almacén seguro de claves de este equipo.",
     "keyring_unavailable": "Este equipo no tiene un llavero para guardar claves, así que Sauri no la guardó. En Ubuntu, abre la sesión del escritorio (el llavero de GNOME se activa al iniciar sesión) y vuelve a intentarlo, o usa un proveedor sin clave."
   },
   "genericError": "No pudimos completar la acción. Inténtalo de nuevo.",
@@ -350,13 +360,17 @@
       "vram": "tu tarjeta gráfica tiene menos memoria de la que pide"
     },
     "lowMemorySummary": "Para que el Mac vaya más liviano, también puedes enviar los resúmenes a un servicio externo.",
+    "lowMemorySummary_windows": "Para que el equipo vaya más liviano, también puedes enviar los resúmenes a un servicio externo.",
+    "lowMemorySummary_linux": "Para que el equipo vaya más liviano, también puedes enviar los resúmenes a un servicio externo.",
     "warnings": {
       "unmeasured_proposal": "Es una propuesta sin medir con reuniones reales.",
       "lower_quality_expected": "Se espera una calidad menor que con el modelo más grande.",
       "suggest_external_provider": "Si necesitas más calidad, considera un proveedor externo para este proceso.",
       "no_metal_slow": "Sin aceleración Metal este proceso será lento.",
       "no_gpu_slow": "Sin una tarjeta gráfica que Sauri pueda usar este proceso será lento. Puedes seguir así o usar un proveedor externo.",
-      "low_memory_slow": "Con menos de 16 GB de memoria Sauri funciona, pero procesa más despacio y puede volver lento el Mac mientras trabaja. Recomendamos 16 GB o más."
+      "low_memory_slow": "Con menos de 16 GB de memoria Sauri funciona, pero procesa más despacio y puede volver lento el Mac mientras trabaja. Recomendamos 16 GB o más.",
+      "low_memory_slow_windows": "Con menos de 16 GB de memoria Sauri funciona, pero procesa más despacio y puede volver lento el equipo mientras trabaja. Recomendamos 16 GB o más.",
+      "low_memory_slow_linux": "Con menos de 16 GB de memoria Sauri funciona, pero procesa más despacio y puede volver lento el equipo mientras trabaja. Recomendamos 16 GB o más."
     },
     "modelsTitle": "Modelos instalados",
     "states": {
@@ -485,7 +499,11 @@
       "startCommand": "make engines-up",
       "desktopTitle": "El motor no responde",
       "desktopBody": "El motor de {{engine}} no responde. Cierra y vuelve a abrir Sauri; si sigue igual, revisa los registros desde el ícono de Sauri en la barra de menús (Abrir registros).",
+      "desktopBody_windows": "El motor de {{engine}} no responde. Cierra y vuelve a abrir Sauri; si sigue igual, revisa los registros desde el ícono de Sauri en la bandeja del sistema (Abrir registros).",
+      "desktopBody_linux": "El motor de {{engine}} no responde. Cierra y vuelve a abrir Sauri; si sigue igual, revisa los registros desde el ícono de Sauri en la bandeja del sistema (Abrir registros).",
       "desktopHostBody": "El servicio que administra los modelos de este equipo no responde. Cierra y vuelve a abrir Sauri; si sigue igual, revisa los registros desde el ícono de Sauri en la barra de menús (Abrir registros).",
+      "desktopHostBody_windows": "El servicio que administra los modelos de este equipo no responde. Cierra y vuelve a abrir Sauri; si sigue igual, revisa los registros desde el ícono de Sauri en la bandeja del sistema (Abrir registros).",
+      "desktopHostBody_linux": "El servicio que administra los modelos de este equipo no responde. Cierra y vuelve a abrir Sauri; si sigue igual, revisa los registros desde el ícono de Sauri en la bandeja del sistema (Abrir registros).",
       "desktopWait": "Si acabas de instalar un modelo, espera unos segundos: Sauri pone el motor en marcha solo."
     },
     "engineNames": {
@@ -552,6 +570,8 @@
         "summary": "Aún no tienes un modelo de resumen en este equipo"
       },
       "body": "Agrega uno para que Sauri haga este trabajo en tu Mac, sin enviar nada fuera.",
+      "body_windows": "Agrega uno para que Sauri haga este trabajo en tu equipo, sin enviar nada fuera.",
+      "body_linux": "Agrega uno para que Sauri haga este trabajo en tu equipo, sin enviar nada fuera.",
       "action": "Agregar un modelo"
     },
     "add": {
