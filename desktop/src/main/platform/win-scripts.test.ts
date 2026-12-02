@@ -123,10 +123,16 @@ describe("helper script launch", () => {
     expect(launcher.args.slice(0, 3)).toEqual(["-NoProfile", "-NonInteractive", "-EncodedCommand"]);
     expect(launcher).toMatchObject({ hidden: true, cwd: UPDATES });
     expect(launcher.verbatimArguments).toBeUndefined();
-    expect(Buffer.from(launcher.args[3], "base64").toString("utf16le")).toBe(
-      `Start-Process -FilePath '${S32}\\cmd.exe' -ArgumentList '/d /s /c ""${UPDATES}\\it''s\\helper.cmd""' ` +
-        `-WorkingDirectory '${UPDATES}' -WindowStyle Hidden`,
-    );
+    expect(Buffer.from(launcher.args[3], "base64").toString("utf16le").split("; ")).toEqual([
+      "$ProgressPreference = 'SilentlyContinue'",
+      "$i = [System.Diagnostics.ProcessStartInfo]::new()",
+      `$i.FileName = '${S32}\\cmd.exe'`,
+      `$i.Arguments = '/d /s /c ""${UPDATES}\\it''s\\helper.cmd""'`,
+      `$i.WorkingDirectory = '${UPDATES}'`,
+      "$i.UseShellExecute = $false",
+      "$i.CreateNoWindow = $true",
+      "[void][System.Diagnostics.Process]::Start($i)",
+    ]);
   });
 });
 
