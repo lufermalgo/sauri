@@ -40,7 +40,7 @@ eval "$(grep -E '^(PG|OPUS|FFMPEG|WHISPER)_(VERSION|URL|SHA256|REPO|COMMIT)=' "$
 LLAMA_REPO="https://github.com/ggml-org/llama.cpp.git"
 
 # Headers, loader stub and glslc for ggml's Vulkan backend (Ubuntu 22.04's are too old and it has no glslc). Build
-# time only: the app uses the system's libvulkan.so.1 loader. Hash published by LunarG for this release.
+# time only: the app uses the system's libvulkan.so.1 loader (linked against libvulkan-dev). Hash published by LunarG.
 VULKAN_SDK_VERSION="1.4.363.1"
 VULKAN_SDK_URL="https://sdk.lunarg.com/sdk/download/1.4.363.1/linux/vulkansdk-linux-x86_64-1.4.363.1.tar.xz"
 VULKAN_SDK_SHA256="b7867d8ca658563813af666f34b93db87f1b1c7d9d69d97e924c210c7ba33eb8"

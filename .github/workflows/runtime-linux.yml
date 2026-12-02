@@ -38,7 +38,7 @@ jobs:
         run: |
           echo "SAURI_RUNTIME_WORK=$RUNNER_TEMP/runtime-work" >> "$GITHUB_ENV"
           sudo apt-get update -q
-          sudo apt-get install -y -q build-essential cmake pkg-config nasm bison flex zlib1g-dev xz-utils patchelf
+          sudo apt-get install -y -q build-essential cmake pkg-config nasm bison flex zlib1g-dev xz-utils patchelf libvulkan-dev
           python3 -m pip install --user -q uv
       - name: Install the CUDA toolkit
         if: inputs.cuda
