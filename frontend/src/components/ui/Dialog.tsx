@@ -12,6 +12,8 @@ export type DialogProps = {
   size?: "sm" | "md";
   /** Element that takes focus on close. Defaults to the element focused when the dialog opened. */
   returnFocus?: () => HTMLElement | null;
+  /** Element that takes focus on open. Defaults to the first focusable one (the close button). */
+  initialFocus?: () => HTMLElement | null;
   children: ReactNode;
 };
 
@@ -24,7 +26,7 @@ function tabbables(panel: HTMLElement): HTMLElement[] {
 /** Modal dialog rendered in a portal: centered panel with a fixed header and a scrolling body.
  * Mount it while open. Focus moves in on open, is trapped while open and returns on close;
  * Escape, the close button and a click on the backdrop call `onClose`. */
-export function Dialog({ title, closeLabel, onClose, size = "md", returnFocus, children }: DialogProps) {
+export function Dialog({ title, closeLabel, onClose, size = "md", returnFocus, initialFocus, children }: DialogProps) {
   const titleId = useId();
   const host = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -37,7 +39,7 @@ export function Dialog({ title, closeLabel, onClose, size = "md", returnFocus, c
     const panelElement = panel.current!;
     const hostElement = host.current!;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    tabbables(panelElement)[0]?.focus();
+    (initialFocus?.() ?? tabbables(panelElement)[0])?.focus();
 
     // Everything else on the page becomes inert so no browser or assistive technology leaves the dialog.
     const inerted = Array.from(document.body.children).filter(element =>

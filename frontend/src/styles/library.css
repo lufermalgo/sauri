@@ -160,8 +160,8 @@
 }
 
 .library-group-title {
-  margin: var(--ds-space-1) 0 0;
-  padding: 0 var(--ds-space-2);
+  margin: var(--ds-space-2) 0 2px;
+  padding: 0 0 0 28px;
   color: var(--ds-fg-muted);
   font-family: var(--ds-font-sans);
   font-size: var(--ds-text-2xs);

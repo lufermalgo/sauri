@@ -16,7 +16,8 @@
   position: fixed;
   inset: 0;
   display: flex;
-  background: var(--ds-bg);
+  /* Indigo under the side panel's glass (the window's own backdrop); the content region paints its canvas. */
+  background: var(--ds-nav-bg);
 }
 
 .shell-root[data-mode="drawer"] {
@@ -457,6 +458,7 @@
 .shell-content {
   position: relative;
   display: flex;
+  background: var(--ds-bg);
   flex: 1;
   flex-direction: column;
   min-width: 0;

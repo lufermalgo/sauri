@@ -128,7 +128,8 @@ export function UploadView({ onUploaded, onBack }: UploadViewProps) {
 
   // A sheet over the library (DESIGN.md 6, Subir); it cannot be dismissed while the file is on its way.
   return (
-    <Dialog title={t("upload:heading")} closeLabel={t("upload:close")} onClose={() => { if (!uploading) onBack(); }}>
+    <Dialog title={t("upload:heading")} closeLabel={t("upload:close")} onClose={() => { if (!uploading) onBack(); }}
+      initialFocus={() => document.querySelector<HTMLElement>(".upload-file-input")}>
       <div className="upload-body upload-sheet">
       <p className="upload-intro">{t("upload:intro")}</p>
 

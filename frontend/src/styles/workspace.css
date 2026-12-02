@@ -60,6 +60,30 @@
 }
 
 /* Empty state while the list pane is hidden and no recording is open: a title and the way back to the list. */
+/* Nothing open: a quiet symbol over one line, centred in the detail pane. */
+.workspace-empty--hint {
+  align-content: center;
+  justify-items: center;
+  gap: var(--ds-space-2);
+}
+
+.workspace-empty-symbol {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: var(--ds-accent-text);
+  background: var(--ds-accent-soft);
+  border-radius: var(--ds-radius-md);
+}
+
+.workspace-empty-text {
+  max-width: 22rem;
+  margin: 0;
+  color: var(--ds-fg-muted);
+  font-size: var(--ds-text-md);
+}
+
 .workspace-empty--action {
   align-content: center;
   justify-items: center;
@@ -71,4 +95,5 @@
   color: var(--ds-fg);
   font-size: var(--ds-text-lg);
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
