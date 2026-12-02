@@ -22,6 +22,20 @@ from typing import Final, Protocol
 
 from sauri_engine_common.portable import is_link, make_private, make_private_dir, open_nofollow
 
+if sys.platform == "win32":
+    import ctypes
+    from ctypes import wintypes
+
+    class _Blob(ctypes.Structure):
+        _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_char))]
+
+    _crypt32 = ctypes.WinDLL("crypt32", use_last_error=True)
+    _kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _crypt32.CryptProtectData.restype = wintypes.BOOL
+    _crypt32.CryptUnprotectData.restype = wintypes.BOOL
+    _kernel32.LocalFree.restype = wintypes.HLOCAL
+    _kernel32.LocalFree.argtypes = (wintypes.HLOCAL,)
+
 SECURITY_BINARY: Final = "/usr/bin/security"
 SECRET_TOOL: Final = "secret-tool"
 # The attribute pair that marks Sauri's items in the Secret Service (GNOME Keyring, KWallet).
@@ -126,13 +140,25 @@ class SecretStore(Protocol):
     def delete(self, ref: str) -> None: ...
 
 
+def _default_root() -> Path:
+    """``SAURI_SECRETS_DIR`` (the desktop app points it inside its own data folder), else ``~/.config/sauri``."""
+    configured = os.environ.get("SAURI_SECRETS_DIR", "").strip()
+    return Path(configured) if configured else Path.home() / ".config" / "sauri" / "secrets"
+
+
 class FileSecretStore:
     """One 0600 file per secret in a 0700 folder; writes are atomic replacements."""
 
     name = "file"
 
     def __init__(self, root: Path | None = None) -> None:
-        self.root = root if root is not None else Path.home() / ".config" / "sauri" / "secrets"
+        self.root = root if root is not None else _default_root()
+
+    def _seal(self, payload: bytes) -> bytes:
+        return payload
+
+    def _unseal(self, stored: bytes) -> bytes:
+        return stored
 
     def _path(self, ref: str) -> Path:
         return self.root / hashlib.sha256(validate_ref(ref).encode()).hexdigest()
@@ -150,7 +176,7 @@ class FileSecretStore:
         path = self._path(ref)
         _validate_record(record)
         self._ensure_root()
-        payload = _serialize(record).encode()
+        payload = self._seal(_serialize(record).encode())
         try:
             fd, tmp_name = tempfile.mkstemp(dir=self.root, prefix=".tmp-")
         except OSError:
@@ -174,7 +200,7 @@ class FileSecretStore:
             raise SecretUnavailableError from None
         try:
             with os.fdopen(fd, "rb") as handle:
-                text = handle.read().decode()
+                text = self._unseal(handle.read()).decode()
         except (OSError, UnicodeError):
             raise SecretUnavailableError from None
         return _deserialize(text)
@@ -185,6 +211,46 @@ class FileSecretStore:
             path.unlink(missing_ok=True)
         except OSError:
             raise SecretUnavailableError from None
+
+
+class DpapiSecretStore(FileSecretStore):
+    """Windows: the file store with every record encrypted by DPAPI for the signed-in user (design D11).
+
+    No size limit (the Credential Manager caps a secret near 2.5 KB); a copied file opens for no other user
+    and no other program, since a fixed entropy value ties each record to this store.
+    """
+
+    name = "dpapi"
+    ENTROPY: Final = b"sauri-secret-store-v1"
+
+    def _seal(self, payload: bytes) -> bytes:
+        return _dpapi(payload, protect=True)
+
+    def _unseal(self, stored: bytes) -> bytes:
+        return _dpapi(stored, protect=False)
+
+
+if sys.platform == "win32":
+
+    def _dpapi(data: bytes, *, protect: bool) -> bytes:
+        source_buffer = ctypes.create_string_buffer(data, len(data))
+        entropy_buffer = ctypes.create_string_buffer(DpapiSecretStore.ENTROPY, len(DpapiSecretStore.ENTROPY))
+        source = _Blob(len(data), ctypes.cast(source_buffer, ctypes.POINTER(ctypes.c_char)))
+        entropy = _Blob(len(DpapiSecretStore.ENTROPY), ctypes.cast(entropy_buffer, ctypes.POINTER(ctypes.c_char)))
+        out = _Blob()
+        call = _crypt32.CryptProtectData if protect else _crypt32.CryptUnprotectData
+        ui_forbidden = 0x1
+        if not call(ctypes.byref(source), None, ctypes.byref(entropy), None, None, ui_forbidden, ctypes.byref(out)):
+            raise SecretUnavailableError
+        try:
+            return ctypes.string_at(out.pbData, out.cbData)
+        finally:
+            _kernel32.LocalFree(ctypes.cast(out.pbData, wintypes.HLOCAL))
+
+else:
+
+    def _dpapi(data: bytes, *, protect: bool) -> bytes:
+        raise SecretUnavailableError  # DPAPI exists only on Windows
 
 
 class KeychainSecretStore:
@@ -343,9 +409,10 @@ def _keychain_responds() -> bool:
 
 
 def default_secret_store() -> SecretStore:
-    """Keychain on macOS when it answers; the desktop keyring on Linux, or none at all; else private files.
+    """Keychain on macOS when it answers; DPAPI on Windows; the desktop keyring on Linux, or none at all; else
+    private files.
 
-    ``SAURI_SECRET_STORE=keychain|secret-service|file`` forces one backend so every host process agrees.
+    ``SAURI_SECRET_STORE=keychain|dpapi|secret-service|file`` forces one backend so every host process agrees.
     """
     forced = os.environ.get("SAURI_SECRET_STORE", "auto")
     if forced == "file":
@@ -354,6 +421,8 @@ def default_secret_store() -> SecretStore:
         return KeychainSecretStore()
     if forced == "secret-service":
         return SecretServiceStore()
+    if forced == "dpapi" or (forced == "auto" and sys.platform == "win32"):
+        return DpapiSecretStore()
     if sys.platform == "darwin" and Path(SECURITY_BINARY).exists() and _keychain_responds():
         return KeychainSecretStore()
     if sys.platform.startswith("linux"):
