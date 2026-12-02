@@ -100,8 +100,13 @@ jobs:
           retention-days: 7
 
   cuda:
-    name: CUDA component
+    name: CUDA backend (${{ matrix.project }})
     runs-on: windows-2022
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [whisper, llama]
     defaults:
       run:
         shell: bash
@@ -112,21 +117,41 @@ jobs:
           persist-credentials: false
       - name: Set up the MSVC environment
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
-      - name: Build ggml-cuda for whisper.cpp and llama.cpp
+      - name: Build ggml-cuda
         env:
           SAURI_CUDA_COMPONENT_DIR: ${{ runner.temp }}\gpu-cuda
+          SAURI_CUDA_PROJECTS: ${{ matrix.project }}
         run: bash desktop/scripts/build-runtime-windows.sh cuda
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gpu-cuda-${{ matrix.project }}
+          path: ${{ runner.temp }}\gpu-cuda
+          retention-days: 7
+
+  cuda-component:
+    name: CUDA component
+    needs: cuda
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download both backends
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: gpu-cuda-*
+          path: parts
       - name: Pack the component
         run: |
-          cd "$RUNNER_TEMP"
+          mkdir gpu-cuda
+          cp -R parts/gpu-cuda-whisper/. gpu-cuda/
+          cp -R parts/gpu-cuda-llama/. gpu-cuda/
+          ls -laR gpu-cuda | head -40
           tar -czf gpu-cuda-windows-x64.tar.gz -C gpu-cuda .
           sha256sum gpu-cuda-windows-x64.tar.gz | tee gpu-cuda-windows-x64.tar.gz.sha256
-          ls -la gpu-cuda-windows-x64.tar.gz
       - name: Upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gpu-cuda-windows-x64
           path: |
-            ${{ runner.temp }}\gpu-cuda-windows-x64.tar.gz
-            ${{ runner.temp }}\gpu-cuda-windows-x64.tar.gz.sha256
+            gpu-cuda-windows-x64.tar.gz
+            gpu-cuda-windows-x64.tar.gz.sha256
           retention-days: 7

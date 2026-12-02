@@ -220,7 +220,8 @@ build_cuda() {
   export CUDA_PATH; CUDA_PATH="$(win "$cuda")"
   fresh_dir "$CUDA_OUT"
   local name repo commit
-  for name in whisper llama; do
+  # SAURI_CUDA_PROJECTS lets CI build whisper.cpp and llama.cpp on two machines at once.
+  for name in ${SAURI_CUDA_PROJECTS:-whisper llama}; do
     if [[ "$name" == whisper ]]; then repo="$WHISPER_REPO"; commit="$WHISPER_COMMIT"
     else repo="$LLAMA_REPO"; commit="$(pin llm llama_cpp_commit)"; fi
     local src="$WORK/$name-cuda-src" build="$WORK/$name-cuda-build"
