@@ -17,12 +17,14 @@ trap 'rm -rf "$TMP"' EXIT
 log() { printf '[verify-runtime-windows] %s\n' "$*"; }
 die() { printf '[verify-runtime-windows] ERROR: %s\n' "$*" >&2; exit 1; }
 win() { cygpath -w "$1"; }
+# Bytecode goes to a scratch folder: the runtime and its components must stay as their manifest pins them.
+export PYTHONPYCACHEPREFIX="$(win "$TMP/pycache")"
 
 # The installed app is %LOCALAPPDATA%\Programs\Sauri\resources\runtime\…; components install under %LOCALAPPDATA%\Sauri.
 PREFIX='Programs\Sauri\resources\runtime\'
 BUDGET=200
 
-log "python $("$PY" -I -c 'import sys; print(sys.version.split()[0])')"
+log "python $("$PY" -I -B -c 'import sys; print(sys.version.split()[0])')"
 for c in core:fastapi,sqlalchemy,asyncpg,alembic,uvicorn,argon2,jwt,aio_pika host-engine:fastapi,uvicorn,httpx \
          asr-engine:fastapi,uvicorn,pydantic,boto3,httpx llm-engine:fastapi,uvicorn,httpx \
          diar:fastapi,onnxruntime,umap,hdbscan,sklearn; do
@@ -74,7 +76,7 @@ n = len({s['speaker'] for s in r['raw_segments']}); print('speakers:', n); sys.e
   || die "the speaker component did not find the 2 voices"
 
 log "torch, path length and DLL imports"
-"$PY" -I - "$(win "$R")" "$PREFIX" "$BUDGET" <<'PY'
+"$PY" -I -B - "$(win "$R")" "$PREFIX" "$BUDGET" <<'PY'
 import os, struct, sys
 root, prefix, budget = sys.argv[1], sys.argv[2], int(sys.argv[3])
 system = os.path.join(os.environ.get("SYSTEMROOT", r"C:\Windows"), "System32")
