@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# Exercise a built Windows runtime with nothing but itself and Windows (unit W3; Requirements 1.6, 17.5).
+#
+#   verify-runtime-windows.sh <runtime folder>
+#
+# Checks: every Python component imports; PostgreSQL starts on 127.0.0.1 with a password and stops in order;
+# whisper.cpp, llama.cpp and ffmpeg run; every DLL a binary imports is in the runtime or in Windows itself; no torch;
+# the longest path inside the installed app fits the 200-character budget measured from %LOCALAPPDATA%.
+set -euo pipefail
+
+R="$(cd "${1:?usage: verify-runtime-windows.sh <runtime folder>}" && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+PY="$R/python/python.exe"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+log() { printf '[verify-runtime-windows] %s\n' "$*"; }
+die() { printf '[verify-runtime-windows] ERROR: %s\n' "$*" >&2; exit 1; }
+win() { cygpath -w "$1"; }
+
+# The installed app is %LOCALAPPDATA%\Programs\Sauri\resources\runtime\…; components install under %LOCALAPPDATA%\Sauri.
+PREFIX='Programs\Sauri\resources\runtime\'
+BUDGET=200
+
+log "python $("$PY" -I -c 'import sys; print(sys.version.split()[0])')"
+for c in core:fastapi,sqlalchemy,asyncpg,alembic,uvicorn,argon2,jwt,aio_pika host-engine:fastapi,uvicorn,httpx \
+         asr-engine:fastapi,uvicorn,pydantic,boto3,httpx llm-engine:fastapi,uvicorn,httpx; do
+  name="${c%%:*}"; mods="${c#*:}"
+  PYTHONPATH="$(win "$R/components/$name")" PYTHONNOUSERSITE=1 PYTHONSAFEPATH=1 "$PY" -c "import $mods" \
+    || die "component $name: import $mods failed"
+  log "component $name: import $mods ok"
+done
+PYTHONPATH="$(win "$R/components/core");$(win "$ROOT/backend")" PYTHONNOUSERSITE=1 "$PY" -c "import app.main, app.worker" \
+  || die "the API and the worker do not import with the runtime"
+log "app.main and app.worker import"
+
+log "postgresql over TCP with a password"
+printf 'synthetic-ci-password\n' >"$TMP/pw"
+"$R/pg/bin/initdb.exe" -D "$(win "$TMP/pgdata")" -U sauri --auth=scram-sha-256 --pwfile="$(win "$TMP/pw")" -E UTF8 \
+  --no-locale >/dev/null
+"$R/pg/bin/pg_ctl.exe" -D "$(win "$TMP/pgdata")" -o "-c listen_addresses=127.0.0.1 -p 41799" \
+  -l "$(win "$TMP/pg.log")" -w start
+PGPASSWORD=synthetic-ci-password "$R/pg/bin/psql.exe" -h 127.0.0.1 -p 41799 -U sauri -d postgres -Atc "select version()"
+"$R/pg/bin/pg_ctl.exe" -D "$(win "$TMP/pgdata")" -m fast -w stop
+
+log "engines"
+"$R/bin/whisper/whisper-cli.exe" --help >"$TMP/w.txt" 2>&1 || true
+grep -q -- "--model" "$TMP/w.txt" || { cat "$TMP/w.txt"; die "whisper-cli does not start"; }
+"$R/bin/whisper/whisper-vad-speech-segments.exe" --help >"$TMP/v.txt" 2>&1 || true
+grep -qi -- "vad" "$TMP/v.txt" || { cat "$TMP/v.txt"; die "whisper-vad-speech-segments does not start"; }
+"$R/bin/llama/llama-server.exe" --version 2>&1 | grep -E "^version|^built with" || die "llama-server does not start"
+"$R/bin/llama/llama-server.exe" --list-devices 2>&1 | tail -5
+
+log "ffmpeg"
+"$R/bin/ffmpeg.exe" -nostdin -v error -y -i "$(win "$ROOT/extension/src/fixtures/synthetic-av.webm")" -vn -ac 1 \
+  -ar 16000 -c:a pcm_s16le "$(win "$TMP/a.wav")"
+"$R/bin/ffmpeg.exe" -nostdin -v error -y -i "$(win "$TMP/a.wav")" -c:a libopus -b:a 24000 -f ogg "$(win "$TMP/a.ogg")"
+"$R/bin/ffprobe.exe" -v error -show_entries format=duration -of csv=p=0 "$(win "$TMP/a.ogg")"
+"$R/bin/ffmpeg.exe" -hide_banner -buildconf | grep -q -- '--enable-gpl' && die "ffmpeg was built with --enable-gpl"
+
+log "torch, path length and DLL imports"
+"$PY" -I - "$(win "$R")" "$PREFIX" "$BUDGET" <<'PY'
+import os, struct, sys
+root, prefix, budget = sys.argv[1], sys.argv[2], int(sys.argv[3])
+system = os.path.join(os.environ.get("SYSTEMROOT", r"C:\Windows"), "System32")
+
+def imports(path):
+    """DLL names a PE file imports (import directory only; delay-loaded DLLs are optional by design)."""
+    with open(path, "rb") as f: data = f.read()
+    if data[:2] != b"MZ": return []
+    pe = struct.unpack_from("<I", data, 0x3C)[0]
+    if data[pe:pe + 4] != b"PE\0\0": return []
+    sections_count = struct.unpack_from("<H", data, pe + 6)[0]
+    opt_size = struct.unpack_from("<H", data, pe + 20)[0]
+    opt = pe + 24
+    magic = struct.unpack_from("<H", data, opt)[0]
+    dirs = opt + (112 if magic == 0x20B else 96)
+    rva, size = struct.unpack_from("<II", data, dirs + 8)
+    if not rva: return []
+    sections = []
+    for i in range(sections_count):
+        s = opt + opt_size + 40 * i
+        vsize, vaddr, rsize, raddr = struct.unpack_from("<IIII", data, s + 8)
+        sections.append((vaddr, max(vsize, rsize), raddr))
+    def offset(r):
+        for vaddr, length, raddr in sections:
+            if vaddr <= r < vaddr + length: return raddr + r - vaddr
+        raise ValueError("rva outside sections")
+    names, at = [], offset(rva)
+    while True:
+        name_rva = struct.unpack_from("<I", data, at + 12)[0]
+        if not name_rva: break
+        start = offset(name_rva); end = data.index(b"\0", start)
+        names.append(data[start:end].decode("ascii", "replace")); at += 20
+    return names
+
+problems, longest, binaries = [], ("", 0), 0
+for dirpath, dirs, files in os.walk(root):
+    for name in files:
+        path = os.path.join(dirpath, name)
+        rel = os.path.relpath(path, root)
+        if (len(prefix) + len(rel)) > longest[1]: longest = (rel, len(prefix) + len(rel))
+        if name.lower().startswith("torch") or os.sep + "torch" + os.sep in path.lower():
+            problems.append(f"torch found: {rel}")
+        if not name.lower().endswith((".exe", ".dll", ".pyd")): continue
+        binaries += 1
+        for dll in imports(path):
+            low = dll.lower()
+            if low.startswith(("api-ms-win-", "ext-ms-")): continue
+            if os.path.exists(os.path.join(dirpath, dll)) or os.path.exists(os.path.join(system, dll)): continue
+            # Python extension modules find python311.dll and the DLLs folder through the interpreter.
+            if name.lower().endswith(".pyd") and os.path.exists(os.path.join(root, "python", dll)): continue
+            if os.path.exists(os.path.join(root, "python", "DLLs", dll)): continue
+            # Vulkan and CUDA come from the graphics driver; ggml loads its backends only when they are there.
+            if low in ("vulkan-1.dll", "nvcuda.dll") or (low.startswith(("cudart64_", "cublas")) and "ggml-cuda" in name):
+                continue
+            problems.append(f"{rel} imports {dll}, which is neither next to it nor in Windows")
+print(f"{binaries} binaries checked; longest installed path: {longest[1]} characters ({prefix}{longest[0]})")
+if longest[1] > budget: problems.append(f"the longest path is {longest[1]} characters (budget {budget})")
+if problems:
+    print("\n".join(problems), file=sys.stderr); sys.exit(1)
+PY
+log "ok"

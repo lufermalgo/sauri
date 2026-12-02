@@ -1,0 +1,136 @@
+# Windows x64 runtime and package (Windows/Linux spec #1272, units W3–W5).
+#
+# Standard GitHub-hosted runners only (free for this public repository); nothing here is published: every result
+# stays an artifact of the run. The build machines use Visual Studio 2022 (windows-2022), which the pinned CUDA
+# Toolkit supports.
+
+name: Windows package
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/package-windows.yml"
+      - "desktop/scripts/*windows*"
+      - "desktop/requirements/windows/**"
+      - "desktop/requirements/core.txt"
+      - "scripts/engines/engine-hashes.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VULKAN_SDK_VERSION: "1.4.363.1"
+  VULKAN_SDK_SHA256: "c02932bd9a968b22d404536108adaacac908c081cd6b0113f5bfefc523dd0a6a"
+  CUDA_VERSION: "12.8.1"
+
+jobs:
+  ffmpeg:
+    name: ffmpeg for Windows (cross-compiled)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Reuse an earlier build of the same script
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ffmpeg-windows
+          key: ffmpeg-windows-${{ hashFiles('desktop/scripts/build-ffmpeg-windows.sh') }}
+      - name: Install MinGW-w64
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: sudo apt-get update -q && sudo apt-get install -y -q mingw-w64 nasm pkg-config
+      - name: Build
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: bash desktop/scripts/build-ffmpeg-windows.sh "$PWD/ffmpeg-windows"
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ffmpeg-windows
+          path: ffmpeg-windows
+          retention-days: 7
+
+  runtime:
+    name: Runtime (CPU and Vulkan)
+    needs: ffmpeg
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Download ffmpeg
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ffmpeg-windows
+          path: ffmpeg-windows
+      - name: Set up uv
+        uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+      - name: Install the Vulkan SDK (pinned)
+        run: |
+          installer="$RUNNER_TEMP/vulkansdk.exe"
+          curl --proto '=https' --fail --location --silent --show-error -o "$installer" \
+            "https://sdk.lunarg.com/sdk/download/$VULKAN_SDK_VERSION/windows/vulkansdk-windows-X64-$VULKAN_SDK_VERSION.exe"
+          echo "$VULKAN_SDK_SHA256  $installer" | sha256sum --check --strict
+          root="C:\\VulkanSDK\\$VULKAN_SDK_VERSION"
+          "$installer" --root "$root" --accept-licenses --default-answer --confirm-command install
+          echo "VULKAN_SDK=$root" >> "$GITHUB_ENV"
+      - name: Build the runtime
+        env:
+          SAURI_RUNTIME_DIR: ${{ runner.temp }}\runtime
+          FFMPEG_DIR: ${{ github.workspace }}\ffmpeg-windows
+        run: bash desktop/scripts/build-runtime-windows.sh
+      - name: Check the runtime
+        run: bash desktop/scripts/verify-runtime-windows.sh "$RUNNER_TEMP/runtime"
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: runtime-windows-x64
+          path: ${{ runner.temp }}\runtime
+          retention-days: 7
+
+  cuda:
+    name: CUDA component
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install the CUDA Toolkit (pinned)
+        uses: Jimver/cuda-toolkit@b8bf9c6c28f8a92fbb04dcfcaee872e60c57462d # v0.2.36
+        with:
+          cuda: ${{ env.CUDA_VERSION }}
+          method: network
+          sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "thrust", "crt", "nvvm", "visual_studio_integration"]'
+          use-github-cache: false
+      - name: Build ggml-cuda for whisper.cpp and llama.cpp
+        env:
+          SAURI_CUDA_COMPONENT_DIR: ${{ runner.temp }}\gpu-cuda
+        run: bash desktop/scripts/build-runtime-windows.sh cuda
+      - name: Pack the component
+        run: |
+          cd "$RUNNER_TEMP"
+          tar -czf gpu-cuda-windows-x64.tar.gz -C gpu-cuda .
+          sha256sum gpu-cuda-windows-x64.tar.gz | tee gpu-cuda-windows-x64.tar.gz.sha256
+          ls -la gpu-cuda-windows-x64.tar.gz
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gpu-cuda-windows-x64
+          path: |
+            ${{ runner.temp }}\gpu-cuda-windows-x64.tar.gz
+            ${{ runner.temp }}\gpu-cuda-windows-x64.tar.gz.sha256
+          retention-days: 7
