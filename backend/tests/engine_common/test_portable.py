@@ -1,0 +1,323 @@
+"""The operating-system primitives behave the same on macOS, Linux and Windows (Windows/Linux spec, W1)."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import signal
+import stat
+import subprocess
+import sys
+import textwrap
+import time
+from pathlib import Path
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+from sauri_engine_common import portable
+
+ENGINE_COMMON = Path(portable.__file__).resolve().parents[1]
+WINDOWS = sys.platform == "win32"
+
+
+def python_child(code: str, **kwargs: object) -> subprocess.Popen[str]:
+    env = {**os.environ, "PYTHONPATH": str(ENGINE_COMMON)}
+    env.update(kwargs.pop("env", {}))  # type: ignore[arg-type]
+    return subprocess.Popen(
+        [sys.executable, "-c", textwrap.dedent(code)],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env, **kwargs,  # type: ignore[call-overload]
+    )
+
+
+def alive(pid: int) -> bool:
+    if WINDOWS:
+        listing = subprocess.run(
+            ["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"], capture_output=True, text=True, check=False,
+        )
+        return f'"{pid}"' in listing.stdout
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    # A zombie still answers kill(0): it counts as gone once its parent (this test) reaped it or it is a zombie.
+    try:
+        with open(f"/proc/{pid}/stat") as handle:
+            return handle.read().split(")")[-1].split()[0] != "Z"
+    except OSError:
+        return True
+
+
+def wait_dead(pid: int, seconds: float = 10) -> bool:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if not alive(pid):
+            return True
+        time.sleep(0.1)
+    return False
+
+
+# --- FileLock (P1) -------------------------------------------------------------------------------------------
+
+HOLDER = """
+    import os, sys
+    from sauri_engine_common.portable import FileLock
+    fd = os.open(sys.argv[1], os.O_RDWR | os.O_CREAT, 0o600)
+    lock = FileLock(fd)
+    print("locked" if lock.try_acquire() else "busy", flush=True)
+    sys.stdin.read()
+    lock.release()
+    os.close(fd)
+"""
+
+
+def holder(path: Path) -> subprocess.Popen[str]:
+    env = {**os.environ, "PYTHONPATH": str(ENGINE_COMMON)}
+    return subprocess.Popen(
+        [sys.executable, "-c", textwrap.dedent(HOLDER), str(path)],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env,
+    )
+
+
+def test_a_lock_held_by_another_process_is_refused_until_it_is_released(tmp_path: Path) -> None:
+    path = tmp_path / "login.lock"
+    first = holder(path)
+    assert first.stdout is not None and first.stdin is not None
+    assert first.stdout.readline().strip() == "locked"
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        lock = portable.FileLock(fd)
+        assert lock.try_acquire() is False
+        first.stdin.close()
+        first.wait(timeout=10)
+        deadline = time.monotonic() + 5
+        while not lock.try_acquire():
+            assert time.monotonic() < deadline, "lock not handed over after the holder released it"
+            time.sleep(0.05)
+        second = holder(path)
+        assert second.stdout is not None and second.stdin is not None
+        assert second.stdout.readline().strip() == "busy"
+        second.stdin.close()
+        second.wait(timeout=10)
+        lock.release()
+    finally:
+        os.close(fd)
+
+
+def test_release_without_the_lock_does_nothing(tmp_path: Path) -> None:
+    fd = os.open(tmp_path / "x.lock", os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        portable.FileLock(fd).release()
+    finally:
+        os.close(fd)
+
+
+# --- private files and links (P2) ----------------------------------------------------------------------------
+
+
+@settings(max_examples=50, deadline=None)
+@given(payload=st.binary(max_size=4096))
+def test_bytes_written_through_open_nofollow_come_back_unchanged(tmp_path_factory: pytest.TempPathFactory,
+                                                                 payload: bytes) -> None:
+    path = tmp_path_factory.mktemp("nofollow") / "data.part"
+    fd = portable.open_nofollow(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND)
+    with os.fdopen(fd, "ab") as out:
+        out.write(payload)
+    assert path.read_bytes() == payload
+
+
+def test_crlf_and_lf_are_never_translated(tmp_path: Path) -> None:
+    path = tmp_path / "lines.bin"
+    fd = portable.open_nofollow(path, os.O_WRONLY | os.O_CREAT)
+    with os.fdopen(fd, "wb") as out:
+        out.write(b"a\nb\r\nc")
+    fd = portable.open_nofollow(path, os.O_RDONLY)
+    with os.fdopen(fd, "rb") as handle:
+        assert handle.read() == b"a\nb\r\nc"
+
+
+def symlink_or_skip(link: Path, target: Path) -> None:
+    try:
+        link.symlink_to(target)
+    except OSError:
+        pytest.skip("this account may not create symbolic links")
+
+
+def test_open_nofollow_refuses_a_link_and_leaves_its_target_alone(tmp_path: Path) -> None:
+    target = tmp_path / "target"
+    target.write_bytes(b"keep")
+    link = tmp_path / "link"
+    symlink_or_skip(link, target)
+    assert portable.is_link(link)
+    for flags in (os.O_RDONLY, os.O_WRONLY | os.O_CREAT | os.O_APPEND):
+        with pytest.raises(OSError):
+            portable.open_nofollow(link, flags)
+    assert target.read_bytes() == b"keep"
+
+
+def test_is_link_is_false_for_files_folders_and_missing_paths(tmp_path: Path) -> None:
+    (tmp_path / "file").write_text("x")
+    assert not portable.is_link(tmp_path / "file")
+    assert not portable.is_link(tmp_path)
+    assert not portable.is_link(tmp_path / "missing")
+
+
+@pytest.mark.skipif(WINDOWS, reason="Windows limits access through the folder ACL, not file modes")
+def test_private_files_and_folders_are_owner_only(tmp_path: Path) -> None:
+    folder = tmp_path / "secrets"
+    folder.mkdir(mode=0o755)
+    portable.make_private_dir(folder)
+    assert stat.S_IMODE(folder.stat().st_mode) == 0o700
+    fd = os.open(folder / "value", os.O_WRONLY | os.O_CREAT, 0o644)
+    try:
+        portable.make_private(fd)
+    finally:
+        os.close(fd)
+    assert stat.S_IMODE((folder / "value").stat().st_mode) == 0o600
+
+
+# --- process trees (P3) --------------------------------------------------------------------------------------
+
+PARENT_WITH_GRANDCHILD = """
+    import subprocess, sys, time
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+    print(child.pid, flush=True)
+    time.sleep(120)
+"""
+
+
+def spawn_tree() -> tuple[subprocess.Popen[str], portable.ProcessTree, int]:
+    process = subprocess.Popen(
+        [sys.executable, "-c", textwrap.dedent(PARENT_WITH_GRANDCHILD)],
+        stdout=subprocess.PIPE, text=True, **portable.child_group_kwargs(),
+    )
+    tree = portable.ProcessTree(process.pid)
+    assert process.stdout is not None
+    grandchild = int(process.stdout.readline())
+    return process, tree, grandchild
+
+
+def test_kill_ends_the_child_and_everything_it_started() -> None:
+    process, tree, grandchild = spawn_tree()
+    try:
+        tree.kill()
+        process.wait(timeout=10)
+        assert wait_dead(grandchild)
+    finally:
+        tree.close()
+
+
+def test_terminate_also_reaches_the_grandchildren() -> None:
+    process, tree, grandchild = spawn_tree()
+    try:
+        tree.terminate()
+        process.wait(timeout=10)
+        assert wait_dead(grandchild)
+    finally:
+        tree.close()
+
+
+@pytest.mark.skipif(not WINDOWS, reason="a Job Object only exists on Windows")
+def test_closing_the_tree_handle_ends_what_is_left() -> None:
+    process, tree, grandchild = spawn_tree()
+    tree.close()
+    process.wait(timeout=10)
+    assert wait_dead(grandchild)
+
+
+@pytest.mark.skipif(WINDOWS, reason="process groups are POSIX")
+def test_the_child_leads_its_own_process_group() -> None:
+    process = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], **portable.child_group_kwargs())
+    try:
+        assert os.getpgid(process.pid) == process.pid
+    finally:
+        process.kill()
+        process.wait()
+
+
+# --- orderly shutdown (P4) -----------------------------------------------------------------------------------
+
+STOPPABLE = """
+    import asyncio
+    from sauri_engine_common.portable import install_shutdown
+
+    async def main():
+        stop = asyncio.Event()
+        calls = []
+        def on_stop():
+            calls.append(1)
+            stop.set()
+        install_shutdown(asyncio.get_running_loop(), on_stop)
+        print("ready", flush=True)
+        await stop.wait()
+        await asyncio.sleep(0.3)  # a second request in this window must not run the callback again
+        print("stopped", len(calls), flush=True)
+
+    asyncio.run(main())
+"""
+
+
+def test_the_end_of_stdin_stops_the_process_once_when_asked() -> None:
+    child = python_child(STOPPABLE, env={portable.STOP_ON_STDIN_EOF_ENV: "1"})
+    assert child.stdout is not None and child.stdin is not None
+    assert child.stdout.readline().strip() == "ready"
+    child.stdin.close()
+    assert child.wait(timeout=20) == 0
+    assert child.stdout.read().strip() == "stopped 1"
+
+
+def test_without_the_setting_stdin_eof_does_not_stop_the_process() -> None:
+    env = {k: v for k, v in os.environ.items() if k != portable.STOP_ON_STDIN_EOF_ENV}
+    child = subprocess.Popen(
+        [sys.executable, "-c", textwrap.dedent(STOPPABLE)],
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True,
+        env={**env, "PYTHONPATH": str(ENGINE_COMMON)},
+        # Ctrl+Break reaches only a process group that shares this console (so no CREATE_NO_WINDOW here).
+        **({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WINDOWS else {"start_new_session": True}),
+    )
+    assert child.stdout is not None
+    assert child.stdout.readline().strip() == "ready"
+    time.sleep(1)
+    assert child.poll() is None
+    if WINDOWS:
+        child.send_signal(signal.CTRL_BREAK_EVENT)
+    else:
+        child.send_signal(signal.SIGTERM)
+    out, _ = child.communicate(timeout=20)
+    assert out.strip() == "stopped 1"
+
+
+@pytest.mark.skipif(WINDOWS, reason="POSIX signals")
+@pytest.mark.parametrize("signals", [(signal.SIGTERM,), (signal.SIGINT,), (signal.SIGINT, signal.SIGTERM)])
+def test_stop_signals_run_the_callback_exactly_once(signals: tuple[signal.Signals, ...]) -> None:
+    child = python_child(STOPPABLE)
+    assert child.stdout is not None
+    assert child.stdout.readline().strip() == "ready"
+    for sig in signals:
+        child.send_signal(sig)
+        time.sleep(0.05)
+    out, _ = child.communicate(timeout=20)
+    assert out.strip() == "stopped 1"
+
+
+async def test_install_shutdown_in_process_keeps_the_callback_on_the_loop_thread() -> None:
+    if WINDOWS:
+        pytest.skip("signal handlers are covered by the child-process tests on Windows")
+    loop = asyncio.get_running_loop()
+    seen: list[bool] = []
+    done = asyncio.Event()
+
+    def on_stop() -> None:
+        seen.append(True)
+        done.set()
+
+    portable.install_shutdown(loop, on_stop)
+    try:
+        os.kill(os.getpid(), signal.SIGTERM)
+        await asyncio.wait_for(done.wait(), timeout=5)
+        assert seen == [True]
+    finally:
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            loop.remove_signal_handler(sig)

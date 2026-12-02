@@ -1,0 +1,74 @@
+# Builds the Linux x64 runtime on Ubuntu 22.04 (desktop/scripts/build-runtime-linux.sh), checks it from a clean copy
+# and uploads it as a workflow artifact (never as a release). CUDA is opt-in on manual runs: it needs the CUDA
+# toolkit on the runner and adds a long compile; the default build carries the CPU and Vulkan backends.
+
+name: Linux runtime
+
+on:
+  pull_request:
+    paths:
+      - desktop/scripts/build-runtime-linux.sh
+      - desktop/requirements/**
+      - backend/diar-engine/onnx_diarizer/models.json
+      - .github/workflows/runtime-linux.yml
+  workflow_dispatch:
+    inputs:
+      cuda:
+        description: "Also build the CUDA backend (slow)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and verify the Linux runtime
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    env:
+      SAURI_RUNTIME_DIR: ${{ github.workspace }}/desktop/runtime
+      SAURI_GGML_CUDA: ${{ inputs.cuda && '1' || '0' }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          echo "SAURI_RUNTIME_WORK=$RUNNER_TEMP/runtime-work" >> "$GITHUB_ENV"
+          sudo apt-get update -q
+          sudo apt-get install -y -q build-essential cmake pkg-config nasm bison flex zlib1g-dev xz-utils patchelf libvulkan-dev
+          python3 -m pip install --user -q uv
+      - name: Install the CUDA toolkit
+        if: inputs.cuda
+        run: |
+          wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/cuda-keyring_1.1-1_all.deb
+          sudo dpkg -i cuda-keyring_1.1-1_all.deb
+          sudo apt-get update -q
+          sudo apt-get install -y -q cuda-toolkit-12-8
+          echo "/usr/local/cuda/bin" >> "$GITHUB_PATH"
+      - name: Linux locks match their sources
+        run: |
+          desktop/scripts/build-runtime-linux.sh --lock
+          git diff --exit-code -- desktop/requirements/linux
+      - name: Build the runtime
+        run: desktop/scripts/build-runtime-linux.sh
+      - name: Verify the runtime from a clean copy
+        run: desktop/scripts/build-runtime-linux.sh --verify
+      - name: Summary
+        run: |
+          {
+            echo "### Linux runtime"
+            echo '```json'
+            python3 -c "import json; d=json.load(open('desktop/runtime-manifest-linux.json')); print(json.dumps({k: d[k] for k in ('platform','base_size_mb','downloadable_size_mb')}, indent=2)); [print(a['name'], a.get('ggml_backends', '')) for a in d['artifacts'] if a.get('ggml_backends')]"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Pack the runtime
+        run: tar -C desktop -czf "$RUNNER_TEMP/sauri-runtime-linux-x64.tar.gz" runtime runtime-manifest-linux.json
+      - name: Upload the runtime
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: sauri-runtime-linux-x64
+          path: ${{ runner.temp }}/sauri-runtime-linux-x64.tar.gz
+          retention-days: 14

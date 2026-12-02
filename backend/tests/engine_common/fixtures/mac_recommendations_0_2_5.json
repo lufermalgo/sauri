@@ -1,0 +1,3816 @@
+[
+{
+"arch": "arm64",
+"macos": 13,
+"memory_gib": 0,
+"plan": [],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 0,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": []
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 0,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider"
+]
+},
+"transcription": {
+"model_id": null,
+"process": "transcription",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 0,
+"min_ram_gib": 4,
+"needs": "memory"
+},
+"status": null,
+"warnings": []
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 13,
+"memory_gib": 2,
+"plan": [],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 2,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 2,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": null,
+"process": "transcription",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 2,
+"min_ram_gib": 4,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 13,
+"memory_gib": 4,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 4,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 4,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "memory",
+"memory_gib": 4,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 13,
+"memory_gib": 6,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 6,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 6,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "memory",
+"memory_gib": 6,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 13,
+"memory_gib": 7.9,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 7.9,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 7.9,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "memory",
+"memory_gib": 7.9,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 13,
+"memory_gib": 8,
+"plan": [
+"whisper-large-v3-turbo-q5_0",
+"silero-vad-v6.2.0",
+"qwen3.5-4b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 8,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": "qwen3.5-4b-q4_k_m",
+"process": "summary",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "qwen3.5-9b-q4_k_m",
+"limited_by": "memory",
+"memory_gib": 8,
+"min_ram_gib": 8
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-large-v3-turbo-q5_0",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 8,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 13,
+"memory_gib": 12,
+"plan": [
+"whisper-large-v3-turbo-q5_0",
+"silero-vad-v6.2.0",
+"qwen3.5-4b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 12,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": "qwen3.5-4b-q4_k_m",
+"process": "summary",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "qwen3.5-9b-q4_k_m",
+"limited_by": "memory",
+"memory_gib": 12,
+"min_ram_gib": 8
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-large-v3-turbo-q5_0",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 12,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 13,
+"memory_gib": 15.9,
+"plan": [
+"whisper-large-v3-turbo-q5_0",
+"silero-vad-v6.2.0",
+"qwen3.5-4b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 15.9,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": "qwen3.5-4b-q4_k_m",
+"process": "summary",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "qwen3.5-9b-q4_k_m",
+"limited_by": "memory",
+"memory_gib": 15.9,
+"min_ram_gib": 8
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-large-v3-turbo-q5_0",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 15.9,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 13,
+"memory_gib": 16,
+"plan": [
+"whisper-large-v3-turbo-q5_0",
+"silero-vad-v6.2.0",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 16,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 16,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "whisper-large-v3-turbo-q5_0",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 16,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": []
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 13,
+"memory_gib": 24,
+"plan": [
+"whisper-large-v3-turbo-q5_0",
+"silero-vad-v6.2.0",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 24,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 24,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "whisper-large-v3-turbo-q5_0",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 24,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": []
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 13,
+"memory_gib": 32,
+"plan": [
+"whisper-large-v3-turbo-q5_0",
+"silero-vad-v6.2.0",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 32,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 32,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "whisper-large-v3-turbo-q5_0",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 32,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": []
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 13,
+"memory_gib": 64,
+"plan": [
+"whisper-large-v3-turbo-q5_0",
+"silero-vad-v6.2.0",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 64,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 64,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "whisper-large-v3-turbo-q5_0",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 64,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": []
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 14,
+"memory_gib": 0,
+"plan": [],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 0,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": []
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 0,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider"
+]
+},
+"transcription": {
+"model_id": null,
+"process": "transcription",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 0,
+"min_ram_gib": 4,
+"needs": "memory"
+},
+"status": null,
+"warnings": []
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 14,
+"memory_gib": 2,
+"plan": [],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 2,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 2,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": null,
+"process": "transcription",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 2,
+"min_ram_gib": 4,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 14,
+"memory_gib": 4,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 4,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 4,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "memory",
+"memory_gib": 4,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 14,
+"memory_gib": 6,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 6,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 6,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "memory",
+"memory_gib": 6,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 14,
+"memory_gib": 7.9,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 7.9,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 7.9,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "memory",
+"memory_gib": 7.9,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 14,
+"memory_gib": 8,
+"plan": [
+"parakeet-tdt-0.6b-v3-ultra-coreml",
+"qwen3.5-4b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 8,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": "qwen3.5-4b-q4_k_m",
+"process": "summary",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "qwen3.5-9b-q4_k_m",
+"limited_by": "memory",
+"memory_gib": 8,
+"min_ram_gib": 8
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "parakeet-tdt-0.6b-v3-ultra-coreml",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 8,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 14,
+"memory_gib": 12,
+"plan": [
+"parakeet-tdt-0.6b-v3-ultra-coreml",
+"qwen3.5-4b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 12,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": "qwen3.5-4b-q4_k_m",
+"process": "summary",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "qwen3.5-9b-q4_k_m",
+"limited_by": "memory",
+"memory_gib": 12,
+"min_ram_gib": 8
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "parakeet-tdt-0.6b-v3-ultra-coreml",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 12,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 14,
+"memory_gib": 15.9,
+"plan": [
+"parakeet-tdt-0.6b-v3-ultra-coreml",
+"qwen3.5-4b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 15.9,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": "qwen3.5-4b-q4_k_m",
+"process": "summary",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "qwen3.5-9b-q4_k_m",
+"limited_by": "memory",
+"memory_gib": 15.9,
+"min_ram_gib": 8
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "parakeet-tdt-0.6b-v3-ultra-coreml",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 15.9,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 14,
+"memory_gib": 16,
+"plan": [
+"parakeet-tdt-0.6b-v3-ultra-coreml",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 16,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 16,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "parakeet-tdt-0.6b-v3-ultra-coreml",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 16,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": []
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 14,
+"memory_gib": 24,
+"plan": [
+"parakeet-tdt-0.6b-v3-ultra-coreml",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 24,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 24,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "parakeet-tdt-0.6b-v3-ultra-coreml",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 24,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": []
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 14,
+"memory_gib": 32,
+"plan": [
+"parakeet-tdt-0.6b-v3-ultra-coreml",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 32,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 32,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "parakeet-tdt-0.6b-v3-ultra-coreml",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 32,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": []
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 14,
+"memory_gib": 64,
+"plan": [
+"parakeet-tdt-0.6b-v3-ultra-coreml",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 64,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 64,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "parakeet-tdt-0.6b-v3-ultra-coreml",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 64,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": []
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 26,
+"memory_gib": 0,
+"plan": [],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 0,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": []
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 0,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider"
+]
+},
+"transcription": {
+"model_id": null,
+"process": "transcription",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 0,
+"min_ram_gib": 4,
+"needs": "memory"
+},
+"status": null,
+"warnings": []
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 26,
+"memory_gib": 2,
+"plan": [],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 2,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 2,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": null,
+"process": "transcription",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 2,
+"min_ram_gib": 4,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 26,
+"memory_gib": 4,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 4,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 4,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "memory",
+"memory_gib": 4,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 26,
+"memory_gib": 6,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 6,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 6,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "memory",
+"memory_gib": 6,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 26,
+"memory_gib": 7.9,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 7.9,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 7.9,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "memory",
+"memory_gib": 7.9,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 26,
+"memory_gib": 8,
+"plan": [
+"parakeet-tdt-0.6b-v3-ultra-coreml",
+"qwen3.5-4b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 8,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": "qwen3.5-4b-q4_k_m",
+"process": "summary",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "qwen3.5-9b-q4_k_m",
+"limited_by": "memory",
+"memory_gib": 8,
+"min_ram_gib": 8
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "parakeet-tdt-0.6b-v3-ultra-coreml",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 8,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 26,
+"memory_gib": 12,
+"plan": [
+"parakeet-tdt-0.6b-v3-ultra-coreml",
+"qwen3.5-4b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 12,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": "qwen3.5-4b-q4_k_m",
+"process": "summary",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "qwen3.5-9b-q4_k_m",
+"limited_by": "memory",
+"memory_gib": 12,
+"min_ram_gib": 8
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "parakeet-tdt-0.6b-v3-ultra-coreml",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 12,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 26,
+"memory_gib": 15.9,
+"plan": [
+"parakeet-tdt-0.6b-v3-ultra-coreml",
+"qwen3.5-4b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 15.9,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": "qwen3.5-4b-q4_k_m",
+"process": "summary",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "qwen3.5-9b-q4_k_m",
+"limited_by": "memory",
+"memory_gib": 15.9,
+"min_ram_gib": 8
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "parakeet-tdt-0.6b-v3-ultra-coreml",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 15.9,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": [
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 26,
+"memory_gib": 16,
+"plan": [
+"parakeet-tdt-0.6b-v3-ultra-coreml",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 16,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 16,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "parakeet-tdt-0.6b-v3-ultra-coreml",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 16,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": []
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 26,
+"memory_gib": 24,
+"plan": [
+"parakeet-tdt-0.6b-v3-ultra-coreml",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 24,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 24,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "parakeet-tdt-0.6b-v3-ultra-coreml",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 24,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": []
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 26,
+"memory_gib": 32,
+"plan": [
+"parakeet-tdt-0.6b-v3-ultra-coreml",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 32,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 32,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "parakeet-tdt-0.6b-v3-ultra-coreml",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 32,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": []
+}
+}
+},
+{
+"arch": "arm64",
+"macos": 26,
+"memory_gib": 64,
+"plan": [
+"parakeet-tdt-0.6b-v3-ultra-coreml",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": "senko-coreml",
+"process": "diarization",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 64,
+"min_ram_gib": 0
+},
+"status": "measured",
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 64,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "parakeet-tdt-0.6b-v3-ultra-coreml",
+"process": "transcription",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 64,
+"min_ram_gib": 8
+},
+"status": "measured",
+"warnings": []
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 13,
+"memory_gib": 0,
+"plan": [],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 0,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": []
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 0,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider"
+]
+},
+"transcription": {
+"model_id": null,
+"process": "transcription",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 0,
+"min_ram_gib": 4,
+"needs": "memory"
+},
+"status": null,
+"warnings": []
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 13,
+"memory_gib": 2,
+"plan": [],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 2,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 2,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": null,
+"process": "transcription",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 2,
+"min_ram_gib": 4,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 13,
+"memory_gib": 4,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 4,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 4,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "memory",
+"memory_gib": 4,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 13,
+"memory_gib": 6,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 6,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 6,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "memory",
+"memory_gib": 6,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 13,
+"memory_gib": 7.9,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 7.9,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 7.9,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "memory",
+"memory_gib": 7.9,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 13,
+"memory_gib": 8,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-4b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 8,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": "qwen3.5-4b-q4_k_m",
+"process": "summary",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "qwen3.5-9b-q4_k_m",
+"limited_by": "memory",
+"memory_gib": 8,
+"min_ram_gib": 8
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 8,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 13,
+"memory_gib": 12,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-4b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 12,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": "qwen3.5-4b-q4_k_m",
+"process": "summary",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "qwen3.5-9b-q4_k_m",
+"limited_by": "memory",
+"memory_gib": 12,
+"min_ram_gib": 8
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 12,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 13,
+"memory_gib": 15.9,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-4b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 15.9,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": "qwen3.5-4b-q4_k_m",
+"process": "summary",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "qwen3.5-9b-q4_k_m",
+"limited_by": "memory",
+"memory_gib": 15.9,
+"min_ram_gib": 8
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 15.9,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 13,
+"memory_gib": 16,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 16,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 16,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 16,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 13,
+"memory_gib": 24,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 24,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 24,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 24,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 13,
+"memory_gib": 32,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 32,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 32,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 32,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 13,
+"memory_gib": 64,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 64,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 64,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 64,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 14,
+"memory_gib": 0,
+"plan": [],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 0,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": []
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 0,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider"
+]
+},
+"transcription": {
+"model_id": null,
+"process": "transcription",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 0,
+"min_ram_gib": 4,
+"needs": "memory"
+},
+"status": null,
+"warnings": []
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 14,
+"memory_gib": 2,
+"plan": [],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 2,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 2,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": null,
+"process": "transcription",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 2,
+"min_ram_gib": 4,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 14,
+"memory_gib": 4,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 4,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 4,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "memory",
+"memory_gib": 4,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 14,
+"memory_gib": 6,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 6,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 6,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "memory",
+"memory_gib": 6,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 14,
+"memory_gib": 7.9,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 7.9,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 7.9,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "memory",
+"memory_gib": 7.9,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 14,
+"memory_gib": 8,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-4b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 8,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": "qwen3.5-4b-q4_k_m",
+"process": "summary",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "qwen3.5-9b-q4_k_m",
+"limited_by": "memory",
+"memory_gib": 8,
+"min_ram_gib": 8
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 8,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 14,
+"memory_gib": 12,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-4b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 12,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": "qwen3.5-4b-q4_k_m",
+"process": "summary",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "qwen3.5-9b-q4_k_m",
+"limited_by": "memory",
+"memory_gib": 12,
+"min_ram_gib": 8
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 12,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 14,
+"memory_gib": 15.9,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-4b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 15.9,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": "qwen3.5-4b-q4_k_m",
+"process": "summary",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "qwen3.5-9b-q4_k_m",
+"limited_by": "memory",
+"memory_gib": 15.9,
+"min_ram_gib": 8
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 15.9,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 14,
+"memory_gib": 16,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 16,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 16,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 16,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 14,
+"memory_gib": 24,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 24,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 24,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 24,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 14,
+"memory_gib": 32,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 32,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 32,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 32,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 14,
+"memory_gib": 64,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 64,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 64,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 64,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 26,
+"memory_gib": 0,
+"plan": [],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 0,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": []
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 0,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider"
+]
+},
+"transcription": {
+"model_id": null,
+"process": "transcription",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 0,
+"min_ram_gib": 4,
+"needs": "memory"
+},
+"status": null,
+"warnings": []
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 26,
+"memory_gib": 2,
+"plan": [],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 2,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 2,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": null,
+"process": "transcription",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 2,
+"min_ram_gib": 4,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 26,
+"memory_gib": 4,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 4,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 4,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "memory",
+"memory_gib": 4,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 26,
+"memory_gib": 6,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 6,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 6,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "memory",
+"memory_gib": 6,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 26,
+"memory_gib": 7.9,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 7.9,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": null,
+"process": "summary",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 7.9,
+"min_ram_gib": 8,
+"needs": "memory"
+},
+"status": null,
+"warnings": [
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "memory",
+"memory_gib": 7.9,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 26,
+"memory_gib": 8,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-4b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 8,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": "qwen3.5-4b-q4_k_m",
+"process": "summary",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "qwen3.5-9b-q4_k_m",
+"limited_by": "memory",
+"memory_gib": 8,
+"min_ram_gib": 8
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 8,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 26,
+"memory_gib": 12,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-4b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 12,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": "qwen3.5-4b-q4_k_m",
+"process": "summary",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "qwen3.5-9b-q4_k_m",
+"limited_by": "memory",
+"memory_gib": 12,
+"min_ram_gib": 8
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 12,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 26,
+"memory_gib": 15.9,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-4b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 15.9,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": [
+"low_memory_slow"
+]
+},
+"summary": {
+"model_id": "qwen3.5-4b-q4_k_m",
+"process": "summary",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "qwen3.5-9b-q4_k_m",
+"limited_by": "memory",
+"memory_gib": 15.9,
+"min_ram_gib": 8
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"suggest_external_provider",
+"low_memory_slow"
+]
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 15.9,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow",
+"low_memory_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 26,
+"memory_gib": 16,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 16,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 16,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 16,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 26,
+"memory_gib": 24,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 24,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 24,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 24,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 26,
+"memory_gib": 32,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 32,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 32,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 32,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow"
+]
+}
+}
+},
+{
+"arch": "x86_64",
+"macos": 26,
+"memory_gib": 64,
+"plan": [
+"whisper-small-q5_1",
+"silero-vad-v6.2.0",
+"qwen3.5-9b-q4_k_m"
+],
+"recommend": {
+"diarization": {
+"model_id": null,
+"process": "diarization",
+"reason_key": "no_local_model",
+"reason_params": {
+"memory_gib": 64,
+"min_ram_gib": 0,
+"needs": "metal"
+},
+"status": null,
+"warnings": []
+},
+"summary": {
+"model_id": "qwen3.5-9b-q4_k_m",
+"process": "summary",
+"reason_key": "fits",
+"reason_params": {
+"memory_gib": 64,
+"min_ram_gib": 16
+},
+"status": "measured",
+"warnings": []
+},
+"transcription": {
+"model_id": "whisper-small-q5_1",
+"process": "transcription",
+"reason_key": "reduced",
+"reason_params": {
+"better_id": "whisper-large-v3-turbo-q5_0",
+"limited_by": "metal",
+"memory_gib": 64,
+"min_ram_gib": 4
+},
+"status": "proposal",
+"warnings": [
+"unmeasured_proposal",
+"lower_quality_expected",
+"no_metal_slow"
+]
+}
+}
+}
+]

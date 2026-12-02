@@ -181,4 +181,6 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    # Findings quote the accented text; Windows consoles default to a legacy code page that cannot show it.
+    sys.stdout.reconfigure(encoding="utf-8")
     raise SystemExit(main(sys.argv[1:]))

@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appPaths, type AppPaths, defaultFolders, type UserFolders, writeMarker } from "./paths.ts";
 import {
   afterExitSweep,
@@ -16,7 +16,15 @@ import {
   treeBytes,
   type UninstallDeps,
   UninstallError,
+  withinOwnedRoots,
 } from "./uninstall.ts";
+import { mac, type Platform, win } from "./platform/index.ts";
+
+// These cases pin macOS behaviour: the default platform is macOS on any host (Linux CI included).
+vi.mock("./platform/index.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./platform/index.ts")>();
+  return { ...actual, currentPlatform: () => actual.mac };
+});
 
 const INSTALL = "11111111-2222-4333-8444-555555555555";
 const APP_ID = "com.sauri.desktop";
@@ -288,12 +296,49 @@ describe("afterExitSweep", () => {
     fs.symlinkSync(outside, link);
     // A process that has already ended.
     const done = spawnSync("/usr/bin/true");
-    const { command, args } = afterExitSweep(done.pid as number, [paths.dataDir, paths.logsDir, link]);
+    const sweep = afterExitSweep(done.pid as number, [paths.dataDir, paths.logsDir, link]);
+    if (!sweep) throw new Error("macOS always has an after-exit sweep");
+    const { command, args } = sweep;
     const result = spawnSync(command, args, { timeout: 10_000 });
     expect(result.status).toBe(0);
     expect(fs.existsSync(paths.dataDir)).toBe(false);
     expect(fs.existsSync(paths.logsDir)).toBe(false);
     expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
     expect(fs.readFileSync(path.join(outside, "precious.txt"), "utf8")).toBe("precious");
+  });
+});
+
+describe("owned roots", () => {
+  it("never accepts ~/Library itself on macOS, only what is inside it", () => {
+    const paths = mac.appPaths({ dev: false, home: "/Users/ana", env: {} });
+    const roots = mac.ownedRoots(paths);
+    expect(mac.deletableRoots(paths)).toEqual([]);
+    expect(withinOwnedRoots("/Users/ana/Library", roots, path.posix, mac.deletableRoots(paths))).toBe(false);
+    expect(withinOwnedRoots("/Users/ana/Library/", roots, path.posix, mac.deletableRoots(paths))).toBe(false);
+    expect(withinOwnedRoots(paths.dataDir, roots, path.posix, mac.deletableRoots(paths))).toBe(true);
+  });
+
+  it("refuses an uninstall plan whose internal path is the macOS root itself", () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-roots-"));
+    try {
+      const paths = mac.appPaths({ dev: false, home, env: {} });
+      const rooted: Platform = { ...mac, internalPaths: () => [path.join(home, "Library")] };
+      expect(() => planUninstall({ paths, installId: "id", appBundle: null, platform: rooted })).toThrow(UninstallError);
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("on Windows lets the data folder go as a whole, but never the install folder or a look-alike", () => {
+    const env = { LOCALAPPDATA: "C:\\Users\\ana\\AppData\\Local", USERPROFILE: "C:\\Users\\ana" };
+    const paths = win.appPaths({ dev: false, env });
+    const roots = win.ownedRoots(paths);
+    const deletable = win.deletableRoots(paths);
+    expect(deletable).toEqual(["C:\\Users\\ana\\AppData\\Local\\Sauri"]);
+    expect(withinOwnedRoots(paths.dataDir, roots, path.win32, deletable)).toBe(true);
+    expect(withinOwnedRoots("C:\\Users\\ana\\AppData\\Local\\Programs\\Sauri", roots, path.win32, deletable)).toBe(false);
+    expect(withinOwnedRoots("C:\\Users\\ana\\AppData\\Local", roots, path.win32, deletable)).toBe(false);
+    expect(win.deletableRoots({ ...paths, dataDir: "C:\\Users\\ana\\AppData\\Local\\Other" })).toEqual([]);
+    expect(win.deletableRoots({ ...paths, dataDir: "Sauri" })).toEqual([]);
   });
 });

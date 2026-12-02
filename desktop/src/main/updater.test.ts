@@ -28,6 +28,12 @@ import {
   zipName,
 } from "./updater.ts";
 
+// These cases pin macOS behaviour: the default platform is macOS on any host (Linux CI included).
+vi.mock("./platform/index.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./platform/index.ts")>();
+  return { ...actual, currentPlatform: () => actual.mac };
+});
+
 const REPO = "owner/sauri-app";
 let dir: string;
 
@@ -208,7 +214,8 @@ function zipOf(version: string): Buffer {
 
 const shaLine = (data: Buffer, name: string) => `${createHash("sha256").update(data).digest("hex")}  ${name}\n`;
 
-describe("download and staging", () => {
+// The Mac updater stages with ditto and plutil, which only macOS has; each platform tests its own strategy.
+describe.runIf(process.platform === "darwin")("download and staging", () => {
   it("downloads, verifies and unpacks a newer version, sending no cookie or token", async () => {
     const zip = zipOf("0.1.1");
     const sum = shaLine(zip, zipName("0.1.1"));

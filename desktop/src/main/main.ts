@@ -14,20 +14,21 @@ import { ABOUT_WINDOW_SIZE, aboutView, isRepositoryUrl } from "./about.ts";
 import { ABOUT_CHANNELS } from "../shared/about-api.ts";
 import { setLaunchAtLogin } from "./autostart.ts";
 import { type AppConfig, ConfigError, loadConfig, phaseADone, saveConfig } from "./config.ts";
-import { appPaths, FOLDER_KINDS, type FolderKind, folderProblems, PathError, socketPath, type UserFolders } from "./paths.ts";
+import { appPaths, FOLDER_KINDS, type FolderKind, folderProblems, PathError, type UserFolders } from "./paths.ts";
 import { folderUsage, relocate } from "./relocate.ts";
-import { busyPorts, DEFAULT_API_PORT, portPlan, portsToCheck } from "./ports.ts";
+import { busyPorts, DEFAULT_API_PORT, portPlan } from "./ports.ts";
 import {
   bundleLayout,
+  checkDatabaseAddress,
   Core,
   CoreError,
   ensureSecrets,
   type Layout,
-  PG_SOCKET_PORT,
   prepareDatabase,
   readSecret,
   resourcesLayout,
   type ServiceContext,
+  startupPortsToCheck,
 } from "./services.ts";
 import { releaseSource } from "./releases.ts";
 import { UpdateController } from "./update-menu.ts";
@@ -440,10 +441,10 @@ async function startServices(): Promise<void> {
     const kind = t(locale(), `folder.${problem.kind}`).toLowerCase();
     return showError(t(locale(), `error.folder.${problem.reason}`, { kind, path: problem.path }));
   }
-  const busy = await busyPorts(portsToCheck(ports));
+  const busy = await busyPorts(startupPortsToCheck(ports));
   if (busy.length > 0) return showError(t(locale(), "error.ports", { ports: busy.join(", ") }));
   try {
-    socketPath(paths.runDir, PG_SOCKET_PORT);
+    checkDatabaseAddress(paths);
   } catch (error) {
     if (error instanceof PathError) return showError(t(locale(), "error.socket_path_too_long", { path: error.detail }), false);
     throw error;
@@ -635,7 +636,7 @@ async function uninstallFlow(): Promise<void> {
   });
   // Electron may write its profile and logs again while it exits: remove them once more after the exit.
   const sweep = afterExitSweep(process.pid, internalPaths(paths, dev ? undefined : APP_ID));
-  spawn(sweep.command, sweep.args, { detached: true, stdio: "ignore" }).unref();
+  if (sweep) spawn(sweep.command, sweep.args, { detached: true, stdio: "ignore" }).unref();
   app.exit(0);
 }
 

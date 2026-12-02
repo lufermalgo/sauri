@@ -55,7 +55,10 @@ Status = Literal["measured", "proposal"]
 PROCESSES: Final[tuple[Process, ...]] = ("transcription", "summary", "diarization")
 KINDS: Final = frozenset({"model", "auxiliary", "managed_engine", "component"})
 STATUSES: Final = frozenset({"measured", "proposal"})
-CAPABILITIES: Final = frozenset({"metal"})
+# ``metal``: Apple silicon on macOS. ``gpu``: the engines run on a graphics card (Metal, CUDA or Vulkan).
+CAPABILITIES: Final = frozenset({"metal", "gpu", "cuda", "vulkan"})
+PLATFORMS: Final = frozenset({"macos-arm64", "windows-x64", "linux-x64"})
+GPU_LEVELS: Final = frozenset({"cuda", "vulkan"})
 CATALOG_VERSION: Final = 1
 DEFAULT_CATALOG_PATH: Final = Path(__file__).resolve().parents[3] / "scripts" / "engines" / "model-catalog.json"
 
@@ -74,6 +77,13 @@ class CatalogError(ValueError):
     """The catalog file is malformed; the message names the field, never a value."""
 
 
+def platform_id(system: str, arch: str) -> str:
+    """``macos-arm64``, ``windows-x64``, ``linux-x64`` (an Intel Mac is ``macos-x64``); "" for anything else."""
+    arch = "arm64" if arch.lower() in ("arm64", "aarch64") else "x64" if arch.lower() in ("amd64", "x86_64") else ""
+    family = {"Darwin": "macos", "Windows": "windows", "Linux": "linux"}.get(system)
+    return f"{family}-{arch}" if family and arch else ""
+
+
 @dataclass(frozen=True)
 class HardwareProfile:
     arch: str
@@ -83,9 +93,20 @@ class HardwareProfile:
     disk_free_bytes: int = 0
     system: str = ""
     macos_major: int = 0  # 0 when unknown or not macOS
+    # Windows and Linux (``sauri_engine_common.accel``): "cuda", "vulkan" or "cpu", and the card's memory.
+    accel: str = ""
+    vram_gib: float = 0.0
 
     def has(self, capability: str) -> bool:
-        return capability == "metal" and self.metal
+        if capability == "metal":
+            return self.metal
+        if capability == "gpu":
+            return self.metal or self.accel in GPU_LEVELS
+        return capability in GPU_LEVELS and self.accel == capability
+
+    @property
+    def platform(self) -> str:
+        return platform_id(self.system, self.arch)
 
 
 @dataclass(frozen=True)
@@ -123,6 +144,9 @@ class CatalogModel:
     unpacked_size: int | None = None
     # Id of the managed engine this component stands in for inside the desktop app.
     replaces: str | None = None
+    # Where it runs (empty: everywhere) and, on a card with its own memory, how much of it it needs.
+    platforms: tuple[str, ...] = ()
+    min_vram_gib: float | None = None
 
     @property
     def bundle(self) -> bool:
@@ -219,6 +243,9 @@ def _parse_model(raw: Any) -> CatalogModel:
     _require(type(preferred) is bool and (not preferred or kind == "model"), "preferred")
     _require(needs is None or (isinstance(needs, str) and _ID.fullmatch(needs) is not None), "needs")
     _require(min_macos is None or (type(min_macos) is int and min_macos > 0), "min_macos")
+    platforms, min_vram = entry.get("platforms", []), entry.get("min_vram_gib")
+    _require(isinstance(platforms, list) and set(platforms) <= PLATFORMS, "platforms")
+    _require(min_vram is None or (type(min_vram) in (int, float) and min_vram > 0), "min_vram_gib")
     licence, attribution = entry.get("license"), entry.get("attribution")
     _require(licence is None or (isinstance(licence, str) and 0 < len(licence) <= 64), "license")
     _require(attribution is None or (isinstance(attribution, str) and 0 < len(attribution) <= 1024), "attribution")
@@ -244,6 +271,8 @@ def _parse_model(raw: Any) -> CatalogModel:
         min_macos=min_macos,
         license=licence,
         attribution=attribution,
+        platforms=tuple(cast(list[str], platforms)),
+        min_vram_gib=None if min_vram is None else float(min_vram),
         **component,
     )
 
@@ -297,13 +326,28 @@ def load_catalog(path: Path = DEFAULT_CATALOG_PATH) -> Catalog:
         raise CatalogError("catalog_unreadable") from None
 
 
+def runs_on(model: CatalogModel, hardware: HardwareProfile | str) -> bool:
+    """A model built for another system is not a candidate at all (not a better option the hardware lacks)."""
+    target = hardware if isinstance(hardware, str) else hardware.platform
+    # Same system is enough: on another processor (an Intel Mac) ``requires`` still says why it cannot run.
+    family = target.split("-")[0]
+    return not model.platforms or any(entry.split("-")[0] == family for entry in model.platforms)
+
+
 def _blocker(model: CatalogModel, hardware: HardwareProfile) -> str | None:
     if model.min_ram_gib > hardware.memory_gib:
         return "memory"
-    if any(not hardware.has(capability) for capability in model.requires):
-        return "metal"
+    missing = [capability for capability in model.requires if not hardware.has(capability)]
+    if missing:
+        return "metal" if hardware.system == "Darwin" or "metal" in missing else "gpu"
     if model.min_macos is not None and hardware.macos_major < model.min_macos:
         return "macos"
+    # A Mac shares one memory between processor and graphics (``min_ram_gib`` covers it); a PC card has its own.
+    if model.min_vram_gib is not None and hardware.system != "Darwin":
+        if hardware.accel not in GPU_LEVELS:
+            return "gpu"
+        if hardware.vram_gib < model.min_vram_gib:
+            return "vram"
     return None
 
 
@@ -322,7 +366,7 @@ def _recommend_process(process: Process, hardware: HardwareProfile, models: Iter
         (
             model for model in models
             if model.process == process and model.kind != "auxiliary" and model.id not in dependencies
-            and model.id not in standing_in
+            and model.id not in standing_in and runs_on(model, hardware)
         ),
         key=lambda model: (-model.rank, model.id),
     )
@@ -352,8 +396,8 @@ def _recommend_process(process: Process, hardware: HardwareProfile, models: Iter
         warnings.append("lower_quality_expected")
         if process == "summary":
             warnings.append("suggest_external_provider")
-    if process == "transcription" and not hardware.metal:
-        warnings.append("no_metal_slow")
+    if process == "transcription" and not hardware.has("gpu"):
+        warnings.append("no_metal_slow" if hardware.system == "Darwin" else "no_gpu_slow")
     warnings.extend(_memory_warning(hardware))
     return Recommendation(process, chosen.id, chosen.status, reason, params, tuple(warnings))
 

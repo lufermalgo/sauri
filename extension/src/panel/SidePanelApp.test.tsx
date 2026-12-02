@@ -459,7 +459,8 @@ describe("T1.9: durable same-recording completion feedback", () => {
   ])("renders exactly one durable outcome for %s even when capture is idle", async (status, label) => {
     await createCompletion(record(status));
     await mount();
-    outcome(label);
+    // The completion arrives from storage after the first render: wait for it instead of racing it.
+    await waitFor(() => outcome(label));
   });
 
   it("retains unresolved capture feedback without implying successful upload", async () => {
