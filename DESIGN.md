@@ -20,7 +20,8 @@ Herramienta de trabajo, no página de marketing. Jerarquía por superficie, tama
 - **Regla:** `spark` (verde voltio) es una chispa mínima (en torno al 3 % de la superficie) y solo se usa sobre `nav-bg` o sobre superficies oscuras (borde del elemento activo de la navegación, anillo de foco y borde del hablante activo en oscuro, centro del isotipo); nunca sobre superficies claras, donde mide ~1.2:1. Texto sobre `spark`: `on-spark`.
 - **Regla:** el panel de navegación (carril lateral del portal y barra superior móvil) usa los tokens `nav-*` en ambos temas: `nav-bg` índigo, texto `nav-fg`, fila activa o con hover `nav-fg-strong` sobre `nav-active-bg` con un borde izquierdo de 2px en `spark`. `sidebar` queda para paneles y grupos suaves, no para la navegación.
 - Aspecto de aplicación de escritorio, no de página web: regiones planas (paneles) separadas por bordes de 1px, cada una con su cabecera y su scroll; sin tarjetas flotantes en las regiones principales (ver 5b y 6). Sombras solo en controles elevados, menús y diálogos.
-- **No hacer:** gradientes, desenfoques de fondo (glassmorphism), sombras grandes por tarjeta, animaciones que muevan el contenido al pasar el cursor, varios botones primarios en un mismo grupo de acciones, mezclar familias de iconos.
+- **Dos capas («Sauri Glass 2026», a partir de Liquid Glass de macOS 27):** la **capa de contenido** es opaca (filas de la biblioteca, la reunión con su video, transcripción y resumen, el contenido de Configuración) y usa `bg`, `surface` y `surface-raised`. La **capa funcional** flota sobre ella y es de vidrio (ver 3b): la barra de herramientas de la ventana, el panel lateral, los controles flotantes del reproductor, menús, popovers, diálogos y hojas. Nada más lleva vidrio.
+- **No hacer:** vidrio en la capa de contenido (tarjetas, filas, paneles de lectura), vidrio sobre vidrio claro, degradados decorativos (solo se permiten como máscara del borde de desplazamiento y como velo oscuro sobre el video), sombras grandes por tarjeta, animaciones que muevan el contenido al pasar el cursor, varios botones primarios en un mismo grupo de acciones, mezclar familias de iconos.
 
 ## 2. Arquitectura de tokens
 
@@ -169,6 +170,29 @@ Medición adicional (prueba): `on-scrim` sobre `scrim-strong` compuesto sobre bl
 - **Regla:** sin `data-theme`, la interfaz sigue `prefers-color-scheme`. `<html data-theme="light">` o `"dark"` fuerza el modo. En el portal se elige en Configuración > Apariencia («Sistema», «Claro», «Oscuro»): se aplica al instante y se recuerda por dispositivo en `localStorage` (`sauri_theme`; «Sistema» quita el atributo). Un script en línea de `index.html` lo aplica antes del primer pintado para que no haya destello; si el almacenamiento está bloqueado, solo dura la visita. La extensión no tiene selector: sigue al sistema.
 - Los diálogos nativos (`<dialog>`) y menús heredan el tema porque están dentro del documento.
 - El overlay de Meet vive en un Shadow DOM de una página ajena: `overlay/recording.ts` incorpora `tokens.css` como texto en su hoja (`:host` en lugar de `:root`) y fija `color-scheme: light dark` en el anfitrión; sigue la preferencia del sistema, no el tema de Meet.
+
+## 3b. Materiales (vidrio)
+
+Tokens en un bloque propio de `tokens.css`, **fuera** del bloque de paleta (la tabla 3.1 y su prueba solo cubren la paleta). El bloque es idéntico en el portal y en la extensión. Valores con `light-dark(<claro>, <oscuro>)`.
+
+| Token `--ds-…` | Claro | Oscuro | Uso |
+|---|---|---|---|
+| `glass-regular` | `rgb(250 249 254 / 0.72)` | `rgb(31 26 51 / 0.70)` | Vidrio normal: barras de herramientas, barras flotantes |
+| `glass-thick` | `rgb(255 255 255 / 0.82)` | `rgb(42 35 66 / 0.88)` | Menús, popovers, diálogos y hojas (más opaco: llevan texto largo) |
+| `glass-nav` | `rgb(22 18 35 / 0.80)` | `rgb(16 13 28 / 0.78)` | Panel lateral: vidrio índigo en ambos temas (la navegación sigue siendo índigo) |
+| `glass-clear` | `rgb(22 18 35 / 0.28)` | `rgb(22 18 35 / 0.28)` | Solo sobre video, con desenfoque de 16px y un velo oscuro del 35 % en la parte baja del video |
+| `glass-blur` | `24px` | | Desenfoque del vidrio (`backdrop-filter: blur(var(--ds-glass-blur)) saturate(170%)`) |
+| `glass-edge-light` | `inset 0 1px 0` blanco 0.45 | blanco 0.12 | Brillo interior de 1px en el borde superior (aspecto macOS 27) |
+| `glass-edge-dark` | `0 0 0 0.5px` índigo 0.14 | negro 0.5 | Línea exterior de 0.5px, más oscura que el vidrio |
+| `shadow-float` | `0 8px 24px` índigo 0.16 | negro 0.45 | Sombra del vidrio que flota (menús, popovers, hojas, barra del reproductor) |
+| `ease-spring` | `linear(…)` | | Muelle críticamente amortiguado (amortiguación 1, sin rebote) muestreado para CSS |
+| `duration-spring` | `350ms` | `150ms` con movimiento reducido | Duración del muelle |
+
+- **Regla:** el vidrio es solo de la capa funcional (ver 1). Los componentes no escriben `backdrop-filter` con valores propios: usan `blur(var(--ds-glass-blur))` (la prueba `tokens.test.ts` lo vigila). Las clases compartidas viven en `ui/ui.css`: `ui-glass` (normal), `ui-glass--thick`, `ui-glass--nav`, `ui-glass--clear` y `ui-glass--float`; menús, popovers, `Dialog` y `<dialog>` ya traen `glass-thick`.
+- **Borde de desplazamiento:** donde el contenido pasa bajo el vidrio, una máscara de 16px (`ui-scroll-edge`, solo cuando el panel ya se desplazó) en lugar de una línea dura de 1px.
+- **Contraste en el peor caso (medido en la prueba):** `fg` sobre `glass-regular` y `glass-thick` compuestos sobre negro (claro) y blanco (oscuro), `fg-muted` sobre `glass-thick` en esos mismos extremos, `fg-muted` sobre `glass-regular` compuesto sobre cada superficie del grupo `surfaces` y `nav-fg` sobre `glass-nav` compuesto sobre blanco: todos ≥4.5:1. Por eso el `glass-thick` oscuro sube a 0.88 (con 0.82 `fg-muted` medía 4.1:1 sobre un video blanco).
+- **Alternativas obligatorias** (`ui/ui.css`, lista única de superficies de vidrio): sin soporte de `backdrop-filter` → `surface-raised` sólido (`nav-bg` en el panel lateral, `scrim-strong` sobre video); `prefers-reduced-transparency: reduce` → lo mismo y sin desenfoque; `prefers-contrast: more` → superficies sólidas más un contorno de 1px `border-strong`; `forced-colors: active` → colores del sistema (`Canvas`, `CanvasText`), sin desenfoque ni sombras.
+- **Vibrancia nativa (app de escritorio):** la ventana del portal puede usar el material `sidebar` de macOS bajo el panel lateral (`vibrancy`, fondo de ventana transparente, `visualEffectState: "followWindow"`); el portal deja transparente solo la región del panel lateral cuando el puente lo informa (`vibrancy: "sidebar"` en `window.sauriDesktop`). **Decisión:** por defecto está apagada (variable de entorno `SAURI_NATIVE_VIBRANCY=1` para probarla) y el panel usa el vidrio CSS, hasta comprobar en un Mac real la legibilidad y el soporte en Electron 44.
 
 ## 4. Tipografía
 
