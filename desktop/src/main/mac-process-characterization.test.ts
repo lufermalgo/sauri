@@ -5,6 +5,12 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// These cases pin macOS behaviour: the default platform is macOS on any host (Linux CI included).
+vi.mock("./platform/index.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./platform/index.ts")>();
+  return { ...actual, currentPlatform: () => actual.mac };
+});
+
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>();
   return { ...actual, spawn: vi.fn(actual.spawn), execFile: vi.fn(actual.execFile) };
