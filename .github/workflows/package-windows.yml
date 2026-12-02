@@ -175,7 +175,7 @@ jobs:
           retention-days: 7
 
   package:
-    name: Installer and zip
+    name: Installer
     needs: [runtime, diar-models]
     runs-on: windows-2022
     timeout-minutes: 90
@@ -199,7 +199,7 @@ jobs:
         with:
           name: runtime-windows-x64
           path: ${{ runner.temp }}\runtime
-      - name: Build the installer and the zip
+      - name: Build the installer
         run: bash desktop/scripts/package-windows.sh "$RUNNER_TEMP/runtime"
       # The future release asset of the speaker component (same name, tag and catalog entry shape as Linux's
       # package-diar-component.sh); the end-to-end test places it as if downloaded.
@@ -278,7 +278,6 @@ jobs:
           name: sauri-windows-x64
           path: |
             desktop/out/Sauri-*-win-x64.exe
-            desktop/out/Sauri-*-win-x64.zip
             desktop/out/*.sha256
             desktop/out/diar-*-windows-x64.tar.gz
             desktop/out/diar-windows-x64.catalog.json

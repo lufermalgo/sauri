@@ -99,7 +99,7 @@ The Windows package is made only on GitHub runners, by `.github/workflows/packag
 `gh workflow run "Windows package" --ref <branch>`): the speaker models are exported once on Linux, the runtime is
 built on `windows-2022` (`build-runtime-windows.sh`, checked by `verify-runtime-windows.sh`), then
 `desktop/scripts/package-windows.sh <runtime>` makes `Sauri-<v>-win-x64.exe` (per-user NSIS installer, no
-elevation), `Sauri-<v>-win-x64.zip` (what the updater downloads) and their `.sha256`, and checks the packaged
+elevation; installed apps download it as their update and the person runs it) and its `.sha256`, and checks the packaged
 runtime, no torch and the 200-character path budget. The `e2e` job installs it with `/S` on a clean `windows-2025`,
 runs `desktop/scripts/e2e-windows.mjs` (CPU only: transcription, speakers, summary, `Sauri.exe --quit`, silent
 uninstall) and writes the stage times to the run summary. Everything stays an artifact of the run for 7 days.

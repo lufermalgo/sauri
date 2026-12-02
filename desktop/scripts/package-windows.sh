@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds desktop/out/Sauri-<version>-win-x64.exe (per-user NSIS installer) and Sauri-<version>-win-x64.zip (what the
-# updater downloads), each with its .sha256, in Git Bash on Windows x64, from a runtime made by
+# Builds desktop/out/Sauri-<version>-win-x64.exe (per-user NSIS installer; also what the updater downloads) and its
+# .sha256, in Git Bash on Windows x64, from a runtime made by
 # build-runtime-windows.sh. The speaker component (components/diar) is left out, as on macOS: it is downloaded on
 # first use. Then the checks of Requirement 17.5: the packaged runtime is the staged one and every binary equals the
 # manifest, no torch, and the longest installed path measured from %LOCALAPPDATA% fits 200 characters.
@@ -34,9 +34,8 @@ rm -rf "$OUT"
 
 version="$(node -p 'require("./desktop/package.json").version')"
 exe="$OUT/Sauri-$version-win-x64.exe"
-zip="$OUT/Sauri-$version-win-x64.zip"
 unpacked="$OUT/win-unpacked"
-[[ -f "$exe" && -f "$zip" && -f "$unpacked/Sauri.exe" ]] || { ls -la "$OUT"; die "electron-builder did not make the installer and the zip"; }
+[[ -f "$exe" && -f "$unpacked/Sauri.exe" ]] || { ls -la "$OUT"; die "electron-builder did not make the installer"; }
 
 log "checks"
 node desktop/scripts/verify-package.mjs "$(cygpath -w "$unpacked")" "$(cygpath -w "$RUNTIME")"
@@ -72,11 +71,11 @@ if (problems.length) {
 JS
 
 # The format the updater parses: "<hex>  <file name>".
-for file in "$exe" "$zip"; do
+for file in "$exe"; do
   printf '%s  %s\n' "$(sha256sum <"$file" | cut -d' ' -f1)" "$(basename "$file")" >"$file.sha256"
 done
 du_mb() { du -sm "$1" | cut -f1; }
-summary="installer $(du_mb "$exe") MB, zip $(du_mb "$zip") MB, installed $(du_mb "$unpacked") MB"
+summary="installer $(du_mb "$exe") MB, installed $(du_mb "$unpacked") MB"
 log "$summary"
 [[ -z "${GITHUB_STEP_SUMMARY:-}" ]] || printf '### Windows package\n\n%s\n' "$summary" >>"$GITHUB_STEP_SUMMARY"
 
