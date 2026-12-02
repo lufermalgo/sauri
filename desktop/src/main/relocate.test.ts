@@ -135,7 +135,8 @@ describe("copyAndVerify (property 9)", () => {
     ).rejects.toMatchObject({ code: "verify_failed", detail: "a.bin" });
   });
 
-  it("keeps the permission bits PostgreSQL requires", async () => {
+  // POSIX permission bits: Windows has none to carry over.
+  it.runIf(process.platform !== "win32")("keeps the permission bits PostgreSQL requires", async () => {
     const source = path.join(dir, "source");
     fs.mkdirSync(path.join(source, "pgdata"), { recursive: true });
     fs.chmodSync(path.join(source, "pgdata"), 0o700);
@@ -422,7 +423,8 @@ describe("checkTarget", () => {
     expect(checkTarget("recordings", folders, path.join(dir, "Fresh", "Recordings"), id)).toBeNull();
   });
 
-  it("refuses a folder Sauri cannot write to", () => {
+  // POSIX permission bits: Windows ignores the mode of a folder.
+  it.runIf(process.platform !== "win32")("refuses a folder Sauri cannot write to", () => {
     const { config, folders } = installation();
     const locked = path.join(dir, "Locked");
     fs.mkdirSync(locked);

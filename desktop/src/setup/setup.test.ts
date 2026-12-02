@@ -7,7 +7,8 @@ import type { FolderInfo, SetupApi, SetupState, View } from "../shared/setup-api
 
 const here = import.meta.dirname;
 const html = fs.readFileSync(path.join(here, "index.html"), "utf8");
-const css = fs.readFileSync(path.join(here, "setup.css"), "utf8");
+// A Windows checkout can turn line endings into CRLF; the rules below are matched against LF.
+const css = fs.readFileSync(path.join(here, "setup.css"), "utf8").replace(/\r\n/g, "\n");
 
 const HARDWARE: HardwareReport = {
   arch: "arm64",

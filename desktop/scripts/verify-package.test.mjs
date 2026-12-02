@@ -38,9 +38,10 @@ describe("packaged runtime check", () => {
       write(path.join(dir, root), "python/lib/python3.11/stray.pyc", "bytecode");
       write(path.join(dir, root), "components/core/sqlalchemy/__pycache__/sql.cpython-311.pyc", "pinned bytecode");
     }
+    // Paths inside the runtime use the separator of the system that packages it.
     expect(runtimeProblems(path.join(dir, "packaged"), path.join(dir, "source"))).toEqual([
-      "python/lib/python3.11/re/__pycache__/_parser.cpython-311.pyc is stray Python bytecode",
-      "python/lib/python3.11/stray.pyc is stray Python bytecode",
+      `${path.join("python", "lib", "python3.11", "re", "__pycache__", "_parser.cpython-311.pyc")} is stray Python bytecode`,
+      `${path.join("python", "lib", "python3.11", "stray.pyc")} is stray Python bytecode`,
     ]);
   });
 
@@ -49,8 +50,8 @@ describe("packaged runtime check", () => {
     write(path.join(dir, "packaged"), "python/lib/module.so", "extension, signed again");
     expect(runtimeProblems(path.join(dir, "packaged"), path.join(dir, "source"))).toEqual([
       "bin/whisper-cli differs from its pin",
-      "bin/whisper-cli differs from the staged runtime",
-      "python/lib/module.so differs from the staged runtime",
+      `${path.join("bin", "whisper-cli")} differs from the staged runtime`,
+      `${path.join("python", "lib", "module.so")} differs from the staged runtime`,
     ]);
   });
 });

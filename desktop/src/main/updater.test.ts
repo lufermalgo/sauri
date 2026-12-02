@@ -363,7 +363,8 @@ describe("applying a version (Property 10)", () => {
     expect(s.calls).toEqual(["stop", "db-start", "db-stop", "restart"]);
   });
 
-  it("with a staged core whose alembic fails on purpose, through the real migration runner", async () => {
+  // The staged app's python3 and psql are /bin/sh scripts inside a macOS bundle.
+  it.runIf(process.platform !== "win32")("with a staged core whose alembic fails on purpose, through the real migration runner", async () => {
     const s = setup();
     // The staged app's own Python and psql: psql says the database exists, "alembic" writes into pgdata and fails.
     const layout = bundleLayout(s.staged.appPath);
@@ -401,7 +402,8 @@ describe("applying a version (Property 10)", () => {
     expect(treeDigest(s.current)).toBe(s.before.app);
   });
 
-  it("swaps the app after a good migration, keeps only the last pgdata copy and relaunches", async () => {
+  // Swaps a .app bundle with the macOS platform's POSIX paths; Windows updates go through the installer instead.
+  it.runIf(process.platform !== "win32")("swaps the app after a good migration, keeps only the last pgdata copy and relaunches", async () => {
     const s = setup();
     const result = await apply(s);
     expect(result).toEqual({ ok: true, version: "0.1.1" });

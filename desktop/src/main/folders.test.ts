@@ -39,8 +39,10 @@ const folders = (): UserFolders => defaultFolders({ home: dir, dev: false });
 
 describe("paths", () => {
   it("keeps development data apart from the real installation", () => {
-    expect(appPaths({ dev: true, home: dir }).dataDir).toBe(path.join(dir, "Library", "Application Support", "Sauri-dev"));
-    expect(appPaths({ dev: false, home: dir }).logsDir).toBe(path.join(dir, "Library", "Logs", "Sauri"));
+    // The macOS layout is POSIX on any host; nothing is created there.
+    const home = "/Users/ana";
+    expect(appPaths({ dev: true, home }).dataDir).toBe(path.posix.join(home, "Library", "Application Support", "Sauri-dev"));
+    expect(appPaths({ dev: false, home }).logsDir).toBe(path.posix.join(home, "Library", "Logs", "Sauri"));
     expect(defaultFolders({ home: dir, dev: false })).toEqual({
       recordings: path.join(dir, "Sauri", "Recordings"),
       database: path.join(dir, "Sauri", "Database"),
@@ -77,7 +79,8 @@ describe("folders", () => {
     expect(info.freeBytes).toBeGreaterThan(0);
   });
 
-  it("rejects a folder without write permission", () => {
+  // POSIX permission bits: Windows ignores the mode of a folder.
+  it.runIf(process.platform !== "win32")("rejects a folder without write permission", () => {
     const locked = path.join(dir, "locked");
     fs.mkdirSync(locked, { mode: 0o500 });
     expect(inspectFolder("models", path.join(locked, "Models"), INSTALL).issue).toBe("not_writable");
@@ -109,12 +112,24 @@ describe("folders", () => {
     expect(prepareFolders(paths, INSTALL)).toEqual([]);
   });
 
-  it("creates nothing when one folder is rejected", () => {
+  // POSIX permission bits: Windows ignores the mode of a folder.
+  it.runIf(process.platform !== "win32")("creates nothing when one folder cannot be written", () => {
     const paths = folders();
     const locked = path.join(dir, "locked");
     fs.mkdirSync(locked, { mode: 0o500 });
     const result = prepareFolders({ ...paths, models: path.join(locked, "Models") }, INSTALL);
     expect(result.find((info) => info.kind === "models")?.issue).toBe("not_writable");
+    expect(fs.existsSync(paths.recordings)).toBe(false);
+  });
+
+  it("creates nothing when one folder is rejected", () => {
+    // Another installation's folder is refused on every system.
+    const paths = folders();
+    const foreign = path.join(dir, "foreign");
+    fs.mkdirSync(foreign);
+    writeMarker(foreign, { installId: "another", kind: "models" });
+    const result = prepareFolders({ ...paths, models: foreign }, INSTALL);
+    expect(result.find((info) => info.kind === "models")?.issue).toBe("foreign");
     expect(fs.existsSync(paths.recordings)).toBe(false);
   });
 });

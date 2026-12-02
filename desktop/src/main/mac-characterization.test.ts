@@ -30,6 +30,8 @@ const DATA = `${HOME}/Library/Application Support/Sauri`;
 const RESOURCES = "/Applications/Sauri.app/Contents/Resources";
 const RUNTIME = `${RESOURCES}/runtime`;
 const SOURCES = `${RESOURCES}/app-sources`;
+/** Shared service code joins these paths with the host's path module, so the macOS values come out on a POSIX host only. */
+const posixHost = it.runIf(process.platform !== "win32");
 
 function context(): ServiceContext {
   const paths = appPaths({ dev: false, home: HOME });
@@ -118,7 +120,7 @@ describe("mac bundle and update names", () => {
     expect(zipName("0.2.5")).toBe("Sauri-0.2.5-mac-arm64.zip");
   });
 
-  it("finds the code inside Contents/Resources", () => {
+  posixHost("finds the code inside Contents/Resources", () => {
     expect(bundleLayout("/Applications/Sauri.app")).toEqual({
       runtimeDir: RUNTIME,
       sourceRoot: SOURCES,
@@ -128,7 +130,7 @@ describe("mac bundle and update names", () => {
 });
 
 describe("mac service environment", () => {
-  it("builds the minimal environment from the parent's HOME, LANG, TMPDIR, USER and LOGNAME", () => {
+  posixHost("builds the minimal environment from the parent's HOME, LANG, TMPDIR, USER and LOGNAME", () => {
     vi.stubEnv("DATABASE_URL", "postgresql://developer-shell/should-not-leak");
     const env = baseEnv(context());
     expect(env).toStrictEqual({
@@ -171,7 +173,7 @@ describe("mac service environment", () => {
     expect("LOGNAME" in env).toBe(false);
   });
 
-  it("joins PYTHONPATH with ':' and points at the runtime's binaries", () => {
+  posixHost("joins PYTHONPATH with ':' and points at the runtime's binaries", () => {
     const ctx = context();
     expect(coreEnv(ctx, { api: true }).PYTHONPATH).toBe(`${SOURCES}/backend:${RUNTIME}/components/core`);
     const asr = engineEnv(ctx, "asr");
@@ -193,7 +195,7 @@ describe("mac service environment", () => {
     );
   });
 
-  it("runs PostgreSQL on a private socket with no TCP port", () => {
+  posixHost("runs PostgreSQL on a private socket with no TCP port", () => {
     const spec = postgresSpec(context());
     const pgdata = `${HOME}/Sauri/Database/pgdata`;
     expect(spec).toMatchObject({
@@ -212,7 +214,7 @@ describe("mac service environment", () => {
     expect(spec.env).toStrictEqual(baseEnv(context()));
   });
 
-  it("starts the Python services with the runtime's python3", () => {
+  posixHost("starts the Python services with the runtime's python3", () => {
     const ctx = context();
     const python = `${RUNTIME}/python/bin/python3`;
     expect(apiSpec(ctx)).toMatchObject({ command: python, cwd: `${SOURCES}/backend`, pidFile: `${DATA}/run/api.pid` });
