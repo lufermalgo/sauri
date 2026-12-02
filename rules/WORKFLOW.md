@@ -56,8 +56,9 @@ Open it against `main` and fill in the template:
   `AGENTS.md`, `rules/` and `SECURITY.md`.
 - Screenshots for UI changes. Never of a real meeting.
 
-CI runs the backend tests, the portal and extension tests and builds, and the public-safe check. A red CI is fixed in
-the branch; do not ask for review on red.
+CI runs the backend tests, the portal and extension tests and builds, the public-safe check, and the portable checks on
+`windows-latest` and `ubuntu-22.04`. A red CI on any platform is fixed in the branch; do not ask for review on red.
+Before merge, the branch must include the current `main`: two changes that are green alone can break together.
 
 ## 7. Review and merge
 
@@ -70,8 +71,10 @@ the branch; do not ask for review on red.
 
 | Change | Also do |
 |---|---|
-| Anything that sends data out of the Mac | Show it to the person before it happens; describe it in `SECURITY.md` if it is a new path. |
+| Anything that sends data out of the computer | Show it to the person before it happens; describe it in `SECURITY.md` if it is a new path. |
 | Ports, pairing, the capability token, the updater allow-list | Explain the threat model in the pull request; add a test for the refusal case. |
 | Database schema | A new migration, tested on an existing database; never edit a shipped one. |
 | Models or components | New SHA-256 in `scripts/engines/model-catalog.json`; licence added to `THIRD_PARTY_NOTICES.md`. |
-| Release, packaging, landing | Follow [`RELEASE.md`](RELEASE.md). |
+| Release, packaging, landing | Follow [`RELEASE.md`](RELEASE.md), including the [release order](RELEASE.md#release-order) for every platform. |
+| Paths, processes, ports, secrets, sleep, startup or anything else the operating system does differently | Put the difference in the platform layer (`desktop/src/main/platform/`, `sauri_engine_common/portable.py`), add a test per platform, and keep the macOS characterization tests green. |
+| A feature or fix for one platform only | Say in the pull request which platform and why the others do not need it. |
