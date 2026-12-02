@@ -158,11 +158,14 @@ async function main() {
   });
 
   await stage("engines running", async () => {
+    let last = {};
     const engines = await waitFor("asr, diar and llm", 10 * 60_000, async () => {
       const status = await api("GET", "/api/v1/engines/status");
-      const states = Object.fromEntries(status.engines.map((engine) => [engine.id, engine.state]));
-      return ["asr", "diar", "llm"].every((id) => states[id] === "running") ? states : undefined;
-    }, 5000);
+      last = Object.fromEntries(status.engines.map((engine) => [engine.id, engine.state]));
+      return ["asr", "diar", "llm"].every((id) => last[id] === "running") ? last : undefined;
+    }, 5000).catch((error) => {
+      throw new Error(`${error.message}; last states ${JSON.stringify(last)} (see desktop.log for why)`);
+    });
     return { engines };
   });
 

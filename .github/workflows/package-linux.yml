@@ -99,9 +99,11 @@ jobs:
           sysctl -n net.ipv4.ip_local_reserved_ports
           sysctl -n net.ipv4.ip_local_reserved_ports | grep -q '41750-41759'
           grep -q '41750-41759' /etc/sysctl.d/60-sauri-ports.conf
-          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
-            cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns
+          # Where AppArmor restricts user namespaces (24.04), the package's profile must be in place so Chrome's
+          # sandbox works; 22.04 needs none and its AppArmor cannot read the profile.
+          if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]; then
             test -f /etc/apparmor.d/sauri
+            sudo aa-status | grep -q sauri
           fi
       - name: Place the speaker component
         run: |
