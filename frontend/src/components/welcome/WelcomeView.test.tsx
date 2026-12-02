@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { LocalJob } from "@sauri/shared-types";
 import { answerEnginesApi } from "../engineApiStub";
 import { EXTENSION_STORE_URL, WelcomeView } from "./WelcomeView";
 import { DIAR, LARGE_LLM, PARAKEET, SMALL_LLM, VAD, WHISPER, desktopListing, localProcess, withInstalled } from "./welcomeFixtures";
-import { t } from "../../i18n";
+import i18n, { setLanguage, t } from "../../i18n";
+import { LANGUAGE_NAMES } from "../../i18n/languages";
 
 const POLL_MS = 10;
 
@@ -77,6 +78,17 @@ function stubHost(host: Host) {
   return installed;
 }
 
+/** The step the dots mark as current, read the way a screen reader gets it. */
+function expectStep(n: number) {
+  const steps = screen.getByRole("list", { name: t("welcome:steps") });
+  const items = within(steps).getAllByRole("listitem");
+  expect(items).toHaveLength(2);
+  const current = items.filter((item) => item.getAttribute("aria-current") === "step");
+  expect(current).toHaveLength(1);
+  expect(current[0]).toHaveTextContent(t("welcome:step", { n }));
+  expect(items.indexOf(current[0])).toBe(n - 1);
+}
+
 const installs = (host: Host) => host.calls.filter((call) => call.startsWith("POST") && call.endsWith("/install"));
 
 beforeEach(() => {
@@ -102,13 +114,16 @@ describe("WelcomeView", () => {
     const onFinished = vi.fn();
     render(<WelcomeView onFinished={onFinished} pollIntervalMs={POLL_MS} />);
 
-    expect(screen.getByText(t("welcome:step", { n: 1 }))).toBeInTheDocument();
+    expectStep(1);
     const continueButton = screen.getByRole("button", { name: t("welcome:models.continue") });
     expect(continueButton).toBeDisabled();
     expect(await screen.findByText(t("welcome:models.installing", { what: t("welcome:models.items.transcription"), n: 1, count: 3 }))).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: t("welcome:models.progressLabel") })).toBeInTheDocument();
     // No choice to make: no install buttons, no model names, no list of options.
-    expect(screen.queryAllByRole("button").map((button) => button.textContent)).toEqual([t("welcome:models.continue")]);
+    const models = screen.getByRole("region", { name: t("welcome:models.title") });
+    expect(within(models).queryAllByRole("button").map((button) => button.textContent)).toEqual([t("welcome:models.continue")]);
+    // The disabled Continue says why.
+    expect(continueButton).toHaveAccessibleDescription(t("welcome:models.continueHint"));
     expect(screen.queryByText(new RegExp(PARAKEET))).toBeNull();
 
     expect(await screen.findByText(t("welcome:models.ready"))).toBeInTheDocument();
@@ -117,8 +132,9 @@ describe("WelcomeView", () => {
     // On 16 GB every process already runs its recommended model with `local:default`: nothing to save.
     expect(host.calls.some((call) => call.startsWith("PUT"))).toBe(false);
 
+    expect(screen.getByRole("button", { name: t("welcome:models.continue") })).not.toHaveAttribute("aria-describedby");
     fireEvent.click(screen.getByRole("button", { name: t("welcome:models.continue") }));
-    expect(screen.getByText(t("welcome:step", { n: 2 }))).toBeInTheDocument();
+    expectStep(2);
     const store = screen.getByRole("link", { name: t("welcome:extension.install") });
     expect(store).toHaveAttribute("href", EXTENSION_STORE_URL);
     expect(store).toHaveAttribute("rel", "noopener noreferrer");
@@ -197,7 +213,7 @@ describe("WelcomeView", () => {
     render(<WelcomeView onFinished={vi.fn()} pollIntervalMs={POLL_MS} />);
     expect(await screen.findByRole("alert")).toHaveTextContent(t("welcome:models.failed.host"));
     fireEvent.click(screen.getByRole("button", { name: t("welcome:models.skip") }));
-    expect(screen.getByText(t("welcome:step", { n: 2 }))).toBeInTheDocument();
+    expectStep(2);
   });
 
   it("can finish without the extension, and in a normal browser without the desktop bridge", async () => {
@@ -210,7 +226,7 @@ describe("WelcomeView", () => {
     expect(await screen.findByText(t("welcome:extension.waiting"))).toBeInTheDocument();
     expect(screen.getByText(t("welcome:extension.later"))).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: t("welcome:back") }));
-    expect(screen.getByText(t("welcome:step", { n: 1 }))).toBeInTheDocument();
+    expectStep(1);
     // Coming back finds everything installed and does not download again.
     await screen.findByText(t("welcome:models.ready"));
     expect(installs(host)).toHaveLength(3);
@@ -229,5 +245,58 @@ describe("WelcomeView", () => {
     fireEvent.click(screen.getByRole("button", { name: t("welcome:finish") }));
     expect(await screen.findByRole("alert")).toHaveTextContent(t("welcome:finishError"));
     expect(onFinished).not.toHaveBeenCalled();
+  });
+
+  it("shows the official logo and marks the current step with dots, sliding forward and back", async () => {
+    stubHost({ calls: [], paired: [false] });
+    const { container } = render(<WelcomeView onFinished={vi.fn()} pollIntervalMs={POLL_MS} />);
+    const logo = container.querySelector("svg.welcome-logo");
+    expect(logo).toHaveAttribute("height", "28");
+    expect(logo?.querySelector(".ui-brand-word")).not.toBeNull();
+    expectStep(1);
+    expect(screen.queryByText(/Paso \d de/, { ignore: ".welcome-sr-only" })).toBeNull();
+    // The first step appears without moving; later steps enter along the spring.
+    expect(container.querySelector(".welcome-stage")).toHaveClass("welcome-stage", { exact: true });
+    await screen.findByText(t("welcome:models.ready"));
+    fireEvent.click(screen.getByRole("button", { name: t("welcome:models.continue") }));
+    expect(container.querySelector(".welcome-stage")).toHaveClass("welcome-stage--forward");
+    fireEvent.click(screen.getByRole("button", { name: t("welcome:back") }));
+    expect(container.querySelector(".welcome-stage")).toHaveClass("welcome-stage--back");
+  });
+
+  it("says plainly that it is checking the extension before the first answer", async () => {
+    stubHost({ calls: [], paired: [false] });
+    render(<WelcomeView onFinished={vi.fn()} pollIntervalMs={POLL_MS} />);
+    await screen.findByText(t("welcome:models.ready"));
+    fireEvent.click(screen.getByRole("button", { name: t("welcome:models.continue") }));
+    expect(screen.getByText(t("welcome:extension.checking"))).toBeInTheDocument();
+    expect(await screen.findByText(t("welcome:extension.waiting"))).toBeInTheDocument();
+  });
+
+  it("changes the interface language from a menu button with each language written in itself", async () => {
+    stubHost({ calls: [], paired: [false] });
+    render(<WelcomeView onFinished={vi.fn()} pollIntervalMs={POLL_MS} />);
+    expect(document.querySelector("select")).toBeNull();
+    const trigger = screen.getByRole("button", { name: t("welcome:language", { language: LANGUAGE_NAMES.es }) });
+    expect(trigger).toHaveAttribute("aria-haspopup", "menu");
+    expect(trigger).toHaveTextContent(LANGUAGE_NAMES.es);
+    fireEvent.click(trigger);
+    const menu = screen.getByRole("menu");
+    const items = within(menu).getAllByRole("menuitemradio");
+    expect(items.map((item) => [item.textContent, item.getAttribute("aria-checked"), item.querySelector("[lang]")?.getAttribute("lang")])).toEqual([
+      [LANGUAGE_NAMES.es, "true", "es"],
+      ["English", "false", "en"],
+    ]);
+    expect(document.activeElement).toBe(items[0]);
+    fireEvent.click(items[1]);
+    try {
+      await waitFor(() => expect(i18n.language).toBe("en"));
+      expect(await screen.findByRole("heading", { name: "Welcome to Sauri" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Language: English" })).toHaveFocus();
+      // The change is announced in the language just chosen.
+      expect(screen.getByText(t("language:changed", { language: "English" }))).toHaveAttribute("role", "status");
+    } finally {
+      await setLanguage("es", { persist: false });
+    }
   });
 });

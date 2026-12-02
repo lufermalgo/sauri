@@ -11,7 +11,20 @@
     <link rel="stylesheet" href="setup.css" />
   </head>
   <body>
-    <main id="app" aria-live="polite"></main>
+    <!-- Inside the Mac app the window has no title bar: this strip moves it and keeps clear of the traffic lights. -->
+    <div class="titlebar" aria-hidden="true"></div>
+    <div class="scroller">
+      <div class="column">
+        <header class="top">
+          <picture>
+            <source srcset="sauri-logo-dark.svg" media="(prefers-color-scheme: dark)" />
+            <img class="logo" src="sauri-logo.svg" alt="Sauri" width="89" height="28" />
+          </picture>
+          <div id="language"></div>
+        </header>
+        <main id="app" aria-live="polite"></main>
+      </div>
+    </div>
     <script src="setup.js"></script>
   </body>
 </html>

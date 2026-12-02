@@ -1,5 +1,5 @@
 // Bundles the main process (ESM), the setup, portal and about preloads (CommonJS: sandboxed preloads cannot be ESM),
-// the setup window and the «About Sauri» window (with the logo files from brand/) into dist/.
+// the setup window and the «About Sauri» window (each with the logo files from brand/) into dist/.
 import fs from "node:fs";
 import path from "node:path";
 import { build } from "esbuild";
@@ -70,6 +70,8 @@ for (const file of ["index.html", "about.css"]) {
   fs.copyFileSync(path.join(root, "src/about", file), path.join(out, "about", file));
 }
 for (const file of ["sauri-logo.svg", "sauri-logo-dark.svg"]) {
-  fs.copyFileSync(path.join(root, "..", "brand", file), path.join(out, "about", file));
+  for (const window of ["setup", "about"]) {
+    fs.copyFileSync(path.join(root, "..", "brand", file), path.join(out, window, file));
+  }
 }
 console.log("built desktop/dist");

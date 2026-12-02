@@ -1,105 +1,290 @@
-/* First-run welcome (phase B): one centered column, the same cards as Settings. */
+/*
+ * First-run welcome (phase B), in the same language as the desktop setup window: a centered 560px column with the
+ * official logo, step dots, grouped inset lists and one primary capsule at the bottom-right of the column.
+ */
 .welcome {
-  min-height: 100vh;
+  display: grid;
+  place-items: center;
   box-sizing: border-box;
-  padding: var(--ds-space-8) var(--ds-space-4);
+  min-height: 100vh;
+  /* 52px on top keeps the column clear of the traffic lights of the Mac window. */
+  padding: var(--ds-toolbar-h) var(--ds-space-4) var(--ds-space-8);
   background: var(--ds-bg);
   color: var(--ds-fg);
 }
 
-.welcome-frame {
-  display: grid;
-  gap: var(--ds-space-6);
-  max-width: 46rem;
-  margin: 0 auto;
+/* A steady box: the actions stay at its bottom-right whatever the step holds, never floating mid-page. */
+.welcome-column {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  min-height: min(600px, calc(100vh - var(--ds-toolbar-h) - var(--ds-space-8)));
+  min-width: 0;
 }
 
-.welcome-header {
-  display: grid;
-  gap: var(--ds-space-2);
+.welcome-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  margin-bottom: var(--ds-space-6);
 }
 
-.welcome-step {
-  margin: var(--ds-space-4) 0 0;
-  color: var(--ds-accent-text);
+.welcome-logo {
+  display: block;
+  flex: none;
+}
+
+.welcome-language .ui-menu-trigger {
+  min-height: var(--ds-control-h-sm);
+  border-radius: var(--ds-radius-pill);
+  color: var(--ds-fg-muted);
+  background: transparent;
   font-size: var(--ds-text-sm);
-  font-weight: var(--ds-weight-semibold);
+}
+
+.welcome-language .ui-menu-trigger:hover,
+.welcome-language .ui-menu-trigger[aria-expanded="true"] {
+  background: var(--ds-fill-hover);
+}
+
+.welcome-language .ui-menu-panel {
+  min-width: 10rem;
+}
+
+.welcome-language .ui-menu-item[aria-checked="false"] .welcome-language-check {
+  visibility: hidden;
+}
+
+.welcome-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Step dots: the current step is a wider capsule in accent-line, the others fill-strong. */
+.welcome-dots {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 var(--ds-space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.welcome-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-fill-strong);
+  transition: width var(--ds-duration-spring) var(--ds-ease-spring), background-color var(--ds-duration) var(--ds-ease);
+}
+
+.welcome-dot[aria-current="step"] {
+  width: 18px;
+  background: var(--ds-accent-line);
 }
 
 .welcome-title {
-  margin: 0;
-  font-size: var(--ds-text-2xl);
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: var(--ds-weight-semibold);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
 }
 
-.welcome-section,
-.welcome-process {
-  display: grid;
+.welcome-help {
+  margin: 0;
+  color: var(--ds-fg-muted);
+  font-size: var(--ds-text-md);
+  line-height: var(--ds-leading);
+}
+
+.welcome-stage {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  margin-top: var(--ds-space-6);
+  min-width: 0;
+}
+
+.welcome-section {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
   gap: var(--ds-space-3);
   min-width: 0;
 }
 
 .welcome-section-title {
   margin: 0;
-  font-size: var(--ds-text-xl);
-}
-
-.welcome-process {
-  margin-top: var(--ds-space-2);
-}
-
-.welcome-process-title {
-  margin: 0;
   font-size: var(--ds-text-lg);
+  font-weight: var(--ds-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+.welcome-group {
+  margin: var(--ds-space-1) 0;
+}
+
+.welcome-install-row {
+  align-items: flex-start;
+  min-height: 44px;
+  padding-block: 11px;
 }
 
 .welcome-install:empty {
   display: none;
 }
 
-.welcome-install p {
+.welcome-install p,
+.welcome-failure {
   margin: 0;
 }
 
+.welcome-failure {
+  color: var(--ds-danger-text);
+}
+
 .welcome-install-ready {
-  display: flex;
-  align-items: center;
-  gap: var(--ds-space-2);
   color: var(--ds-success);
-  font-weight: var(--ds-weight-semibold);
+  font-weight: var(--ds-weight-medium);
+}
+
+.welcome-ok {
+  flex: none;
+  color: var(--ds-success);
+}
+
+.welcome-error {
+  flex: none;
+  color: var(--ds-danger-text);
+}
+
+.welcome-percent {
+  flex: none;
+  color: var(--ds-fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.welcome-progress-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--ds-space-2);
+  padding-block: var(--ds-space-3);
+}
+
+.welcome-bytes {
+  margin: 0;
+  color: var(--ds-fg-subtle);
+  font-size: var(--ds-text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .welcome-store-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ds-space-2);
+  flex: none;
   text-decoration: none;
 }
 
 .welcome-pairing {
-  display: flex;
-  align-items: center;
-  gap: var(--ds-space-2);
-  font-size: var(--ds-text-sm);
-}
-
-.welcome-pairing:empty {
-  display: none;
+  min-height: 44px;
 }
 
 .welcome-pairing--paired {
   color: var(--ds-success);
-  font-weight: var(--ds-weight-semibold);
+  font-weight: var(--ds-weight-medium);
 }
 
 .welcome-pairing--waiting,
+.welcome-pairing--checking,
 .welcome-pairing--error {
   color: var(--ds-fg-muted);
+}
+
+/* A quiet live dot while waiting for the extension; the text says the same, so it is decorative. */
+.welcome-pairing-pulse {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 5px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-accent-line);
+}
+
+.welcome-finish-error {
+  margin: 0;
 }
 
 .welcome-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: var(--ds-space-2);
-  padding-top: var(--ds-space-2);
+  margin-top: auto;
+  padding-top: var(--ds-space-4);
+}
+
+.welcome-actions-hint {
+  flex: 1 1 200px;
+  margin: 0;
+  color: var(--ds-fg-subtle);
+  font-size: var(--ds-text-sm);
+}
+
+/* Motion: a change of step cross-fades and slides along the spring; reduced motion keeps a short cross-fade. */
+@keyframes welcome-step-in {
+  from {
+    opacity: 0;
+    translate: var(--welcome-from, 16px) 0;
+  }
+}
+
+@keyframes welcome-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes welcome-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-stage--forward,
+  .welcome-stage--back {
+    animation: welcome-step-in var(--ds-duration-spring) var(--ds-ease-spring);
+  }
+
+  .welcome-stage--back {
+    --welcome-from: -16px;
+  }
+
+  .welcome-pairing-pulse {
+    animation: welcome-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-stage--forward,
+  .welcome-stage--back {
+    animation: welcome-fade-in var(--ds-duration-spring) ease-out;
+  }
+}
+
+@media (forced-colors: active) {
+  .welcome-dot,
+  .welcome-pairing-pulse {
+    background: GrayText;
+  }
+
+  .welcome-dot[aria-current="step"] {
+    background: Highlight;
+  }
 }

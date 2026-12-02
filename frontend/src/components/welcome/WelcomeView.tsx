@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CircleCheck, ExternalLink } from "lucide-react";
+import { Check, CircleAlert, CircleCheck, ExternalLink } from "lucide-react";
 import type { EngineProcess, LocalJob, LocalModelList } from "@sauri/shared-types";
 import {
   EnginesApiError,
@@ -14,11 +14,10 @@ import {
 import { desktopBridge } from "../../desktop-bridge";
 import { JOB_POLL_INTERVAL_MS } from "../settings/LocalModelCard";
 import { formatBytes } from "../settings/engineLabels";
-import { BrandLogo, Button, Icon, ProgressBar } from "../ui";
+import { BrandLogo, Button, Icon, Menu, MenuItem, ProgressBar } from "../ui";
 import { actionFor, isLowMemory, pendingItems, recommendedChoices } from "./setupPlan";
-import "../../styles/settings.css";
 import "../../styles/welcome.css";
-import { useT } from "../../i18n";
+import { LANGUAGE_NAMES, SUPPORTED_LANGUAGES, isLanguage, setLanguage, t as translate, useT, type Language } from "../../i18n";
 
 /**
  * The extension's Chrome Web Store listing. The store assigns the id when the extension is published (U10); until
@@ -34,6 +33,8 @@ const PROCESSES: readonly EngineProcess[] = ["transcription", "diarization", "su
 
 type Step = "models" | "extension";
 
+const STEPS: readonly Step[] = ["models", "extension"];
+
 interface WelcomeViewProps {
   /** Called once setup is saved as done (or right away in a normal browser). */
   onFinished: () => void;
@@ -45,6 +46,7 @@ interface WelcomeViewProps {
 export function WelcomeView({ onFinished, pollIntervalMs }: WelcomeViewProps) {
   const { t } = useT();
   const [step, setStep] = useState<Step>("models");
+  const [direction, setDirection] = useState<"forward" | "back" | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState(false);
 
@@ -61,28 +63,83 @@ export function WelcomeView({ onFinished, pollIntervalMs }: WelcomeViewProps) {
     }
   }
 
+  const go = (next: Step) => {
+    setDirection(STEPS.indexOf(next) < STEPS.indexOf(step) ? "back" : "forward");
+    setStep(next);
+  };
+
   return (
     <main className="welcome" aria-labelledby="welcome-title">
-      <div className="welcome-frame">
-        <header className="welcome-header">
-          <BrandLogo />
-          <p className="welcome-step">{t("welcome:step", { n: step === "models" ? 1 : 2 })}</p>
-          <h1 id="welcome-title" className="welcome-title">{t("welcome:title")}</h1>
-          <p className="settings-help">{t("welcome:intro")}</p>
+      <div className="welcome-column">
+        <header className="welcome-top">
+          <BrandLogo height={28} className="welcome-logo" />
+          <LanguageMenu />
         </header>
-        {step === "models" ? (
-          <ModelsStep pollIntervalMs={pollIntervalMs} onContinue={() => setStep("extension")} />
-        ) : (
-          <ExtensionStep
-            pollIntervalMs={pollIntervalMs ?? PAIRING_POLL_MS}
-            finishing={finishing}
-            finishError={finishError}
-            onBack={() => setStep("models")}
-            onFinish={() => void finish()}
-          />
-        )}
+        <StepDots current={STEPS.indexOf(step) + 1} />
+        <h1 id="welcome-title" className="welcome-title">{t("welcome:title")}</h1>
+        <p className="welcome-help">{t("welcome:intro")}</p>
+        {/* Keyed by step so each change of step plays the entrance along the spring. */}
+        <div key={step} className={direction ? `welcome-stage welcome-stage--${direction}` : "welcome-stage"}>
+          {step === "models" ? (
+            <ModelsStep pollIntervalMs={pollIntervalMs} onContinue={() => go("extension")} />
+          ) : (
+            <ExtensionStep
+              pollIntervalMs={pollIntervalMs ?? PAIRING_POLL_MS}
+              finishing={finishing}
+              finishError={finishError}
+              onBack={() => go("models")}
+              onFinish={() => void finish()}
+            />
+          )}
+        </div>
       </div>
     </main>
+  );
+}
+
+/** Step dots: the current step is a wider capsule; each dot names its step for screen readers. */
+function StepDots({ current }: { current: number }) {
+  const { t } = useT();
+  return (
+    <ol className="welcome-dots" aria-label={t("welcome:steps")}>
+      {STEPS.map((step, index) => (
+        <li key={step} className="welcome-dot" aria-current={index + 1 === current ? "step" : undefined}>
+          <span className="welcome-sr-only">{t("welcome:step", { n: index + 1 })}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Interface language as a menu button: each language written in itself, the result announced in the new one. */
+function LanguageMenu() {
+  const { t, i18n } = useT();
+  const [announcement, setAnnouncement] = useState("");
+  const current: Language = isLanguage(i18n.language) ? i18n.language : "es";
+
+  async function choose(next: Language) {
+    if (next === current) return;
+    try {
+      await setLanguage(next);
+    } catch {
+      return; // the other language could not be loaded: the interface stays as it was
+    }
+    setAnnouncement(translate("language:changed", { language: LANGUAGE_NAMES[next] }));
+  }
+
+  return (
+    <>
+      <Menu className="welcome-language" label={t("welcome:language", { language: LANGUAGE_NAMES[current] })}
+        triggerLabel={LANGUAGE_NAMES[current]} triggerVariant="secondary">
+        {SUPPORTED_LANGUAGES.map((language) => (
+          <MenuItem key={language} checked={language === current} onSelect={() => void choose(language)}>
+            <Icon icon={Check} size={14} className="welcome-language-check" />
+            <span lang={language}>{LANGUAGE_NAMES[language]}</span>
+          </MenuItem>
+        ))}
+      </Menu>
+      <span className="welcome-sr-only" role="status">{announcement}</span>
+    </>
   );
 }
 
@@ -223,70 +280,79 @@ function ModelsStep({ onContinue, pollIntervalMs = JOB_POLL_INTERVAL_MS }: { onC
   }, [attempt, pollIntervalMs]);
 
   const busy = phase.kind !== "ready" && phase.kind !== "failed";
+  const percent = phase.kind === "working" ? Math.floor((phase.done / Math.max(phase.total, 1)) * 100) : undefined;
   return (
     <section className="welcome-section" aria-labelledby="welcome-models-title" aria-busy={busy}>
       <h2 id="welcome-models-title" className="welcome-section-title">{t("welcome:models.title")}</h2>
-      <p className="settings-help">{t("welcome:models.intro")}</p>
-      {lowMemory && <p className="settings-help">{t("welcome:models.lowMemory")}</p>}
-      <div role="status" className="welcome-install">
-        {phase.kind === "preparing" && <p>{t("welcome:models.preparing")}</p>}
-        {phase.kind === "waiting" && <p>{t("welcome:models.waiting")}</p>}
-        {phase.kind === "saving" && <p>{t("welcome:models.saving")}</p>}
-        {phase.kind === "working" && (
-          <p>
-            {t(phase.action === "install" ? "welcome:models.installing" : "welcome:models.checking", {
-              what: t(`welcome:models.items.${phase.process}`),
-              n: phase.n,
-              count: phase.count,
-            })}
-          </p>
-        )}
-        {phase.kind === "ready" && (
-          <p className="welcome-install-ready">
-            <Icon icon={CircleCheck} />
-            {t("welcome:models.ready")}
-          </p>
+      <p className="welcome-help">{t("welcome:models.intro")}</p>
+      {lowMemory && <p className="welcome-help">{t("welcome:models.lowMemory")}</p>}
+      <div className="ui-group welcome-group">
+        <div className="ui-group-row welcome-install-row">
+          {phase.kind === "ready" && <Icon icon={CircleCheck} className="welcome-ok" />}
+          {phase.kind === "failed" && <Icon icon={CircleAlert} className="welcome-error" />}
+          <div role="status" className="welcome-install ui-group-label">
+            {phase.kind === "preparing" && <p>{t("welcome:models.preparing")}</p>}
+            {phase.kind === "waiting" && <p>{t("welcome:models.waiting")}</p>}
+            {phase.kind === "saving" && <p>{t("welcome:models.saving")}</p>}
+            {phase.kind === "working" && (
+              <p>
+                {t(phase.action === "install" ? "welcome:models.installing" : "welcome:models.checking", {
+                  what: t(`welcome:models.items.${phase.process}`),
+                  n: phase.n,
+                  count: phase.count,
+                })}
+              </p>
+            )}
+            {phase.kind === "ready" && <p className="welcome-install-ready">{t("welcome:models.ready")}</p>}
+          </div>
+          {phase.kind === "failed" && (
+            <p role="alert" className="welcome-failure ui-group-label">
+              {phase.failure === "disk"
+                ? t("welcome:models.failed.disk", { needed: formatBytes(phase.needed ?? 0), free: formatBytes(phase.free ?? 0) })
+                : t(`welcome:models.failed.${phase.failure}`)}
+            </p>
+          )}
+          {percent !== undefined && <span className="welcome-percent" aria-hidden="true">{percent} %</span>}
+        </div>
+        {busy && (
+          <div className="ui-group-row welcome-progress-row">
+            <ProgressBar
+              label={t("welcome:models.progressLabel")}
+              value={percent}
+              valueText={percent !== undefined ? `${percent} %` : undefined}
+            />
+            {phase.kind === "working" && (
+              <p className="welcome-bytes">
+                {t("welcome:models.bytes", { done: formatBytes(phase.done), total: formatBytes(phase.total) })}
+                {" · "}
+                {t("welcome:models.estimate", { size: formatBytes(phase.total) })}
+              </p>
+            )}
+          </div>
         )}
       </div>
-      {busy && (
-        <ProgressBar
-          label={t("welcome:models.progressLabel")}
-          value={phase.kind === "working" ? Math.floor((phase.done / Math.max(phase.total, 1)) * 100) : undefined}
-          valueText={phase.kind === "working" ? `${Math.floor((phase.done / Math.max(phase.total, 1)) * 100)} %` : undefined}
-        />
-      )}
-      {phase.kind === "working" && (
-        <p className="settings-help">
-          {t("welcome:models.bytes", { done: formatBytes(phase.done), total: formatBytes(phase.total) })}
-          {" · "}
-          {t("welcome:models.estimate", { size: formatBytes(phase.total) })}
-        </p>
-      )}
       {phase.kind === "ready" && phase.noLocal.map((process) => (
-        <p key={process} className="settings-help">
+        <p key={process} className="welcome-help">
           {t("welcome:models.noLocal", { process: t(`welcome:models.processes.${process}.title`) })}
         </p>
       ))}
-      {phase.kind === "failed" && (
-        <>
-          <p role="alert" className="ui-field-error">
-            {phase.failure === "disk"
-              ? t("welcome:models.failed.disk", { needed: formatBytes(phase.needed ?? 0), free: formatBytes(phase.free ?? 0) })
-              : t(`welcome:models.failed.${phase.failure}`)}
-          </p>
-          <p className="settings-help">{t("welcome:models.skipHelp")}</p>
-        </>
-      )}
-      {phase.kind === "ready" && <p className="settings-help">{t("welcome:models.later")}</p>}
+      {phase.kind === "failed" && <p className="welcome-help">{t("welcome:models.skipHelp")}</p>}
+      {phase.kind === "ready" && <p className="welcome-help">{t("welcome:models.later")}</p>}
       <div className="welcome-actions">
         {phase.kind === "failed" && (
           <>
-            <Button variant="ghost" onClick={onContinue}>{t("welcome:models.skip")}</Button>
-            <Button variant="primary" onClick={() => setAttempt((value) => value + 1)}>{t("welcome:models.retry")}</Button>
+            <Button variant="ghost" className="ui-button--capsule" onClick={onContinue}>{t("welcome:models.skip")}</Button>
+            <Button variant="primary" className="ui-button--capsule" onClick={() => setAttempt((value) => value + 1)}>{t("welcome:models.retry")}</Button>
           </>
         )}
         {phase.kind !== "failed" && (
-          <Button variant="primary" disabled={phase.kind !== "ready"} onClick={onContinue}>{t("welcome:models.continue")}</Button>
+          <>
+            {busy && <p id="welcome-continue-hint" className="welcome-actions-hint">{t("welcome:models.continueHint")}</p>}
+            <Button variant="primary" className="ui-button--capsule" disabled={phase.kind !== "ready"}
+              aria-describedby={busy ? "welcome-continue-hint" : undefined} onClick={onContinue}>
+              {t("welcome:models.continue")}
+            </Button>
+          </>
         )}
       </div>
     </section>
@@ -333,29 +399,33 @@ function ExtensionStep({ pollIntervalMs, finishing, finishError, onBack, onFinis
   return (
     <section className="welcome-section" aria-labelledby="welcome-extension-title">
       <h2 id="welcome-extension-title" className="welcome-section-title">{t("welcome:extension.title")}</h2>
-      <p className="settings-help">{t("welcome:extension.intro")}</p>
-      <p>
-        <a className="ui-button ui-button--secondary ui-button--md welcome-store-link" href={EXTENSION_STORE_URL} target="_blank" rel="noopener noreferrer">
-          {t("welcome:extension.install")}
-          <Icon icon={ExternalLink} size={14} />
-        </a>
-      </p>
-      <p className="settings-help">{t("welcome:extension.how")}</p>
-      <div role="status" className={`welcome-pairing welcome-pairing--${pairing}`}>
-        {pairing === "paired" && (
-          <>
-            <Icon icon={CircleCheck} />
-            {t("welcome:extension.paired")}
-          </>
-        )}
-        {pairing === "waiting" && t("welcome:extension.waiting")}
-        {pairing === "error" && t("welcome:extension.statusError")}
-      </div>
-      {pairing !== "paired" && <p className="settings-help">{t("welcome:extension.later")}</p>}
-      {finishError && <p role="alert" className="ui-field-error">{t("welcome:finishError")}</p>}
+      <p className="welcome-help">{t("welcome:extension.intro")}</p>
+      <ul className="ui-group welcome-group">
+        <li className="ui-group-row">
+          <span className="ui-group-label">{t("welcome:extension.storeLabel")}</span>
+          <a className="ui-button ui-button--secondary ui-button--sm ui-button--capsule welcome-store-link" href={EXTENSION_STORE_URL} target="_blank" rel="noopener noreferrer">
+            {t("welcome:extension.install")}
+            <Icon icon={ExternalLink} size={14} />
+          </a>
+        </li>
+        <li className={`ui-group-row welcome-pairing welcome-pairing--${pairing}`}>
+          {pairing === "paired" && <Icon icon={CircleCheck} className="welcome-ok" />}
+          {pairing === "error" && <Icon icon={CircleAlert} className="welcome-error" />}
+          {(pairing === "waiting" || pairing === "checking") && <span className="welcome-pairing-pulse" aria-hidden="true" />}
+          <div role="status" className="ui-group-label">
+            {pairing === "checking" && t("welcome:extension.checking")}
+            {pairing === "paired" && t("welcome:extension.paired")}
+            {pairing === "waiting" && t("welcome:extension.waiting")}
+            {pairing === "error" && t("welcome:extension.statusError")}
+          </div>
+        </li>
+      </ul>
+      <p className="welcome-help">{t("welcome:extension.how")}</p>
+      {pairing !== "paired" && <p className="welcome-help">{t("welcome:extension.later")}</p>}
+      {finishError && <p role="alert" className="ui-field-error welcome-finish-error">{t("welcome:finishError")}</p>}
       <div className="welcome-actions">
-        <Button variant="ghost" onClick={onBack}>{t("welcome:back")}</Button>
-        <Button variant="primary" disabled={finishing} onClick={onFinish}>{t("welcome:finish")}</Button>
+        <Button variant="ghost" className="ui-button--capsule" onClick={onBack}>{t("welcome:back")}</Button>
+        <Button variant="primary" className="ui-button--capsule" disabled={finishing} onClick={onFinish}>{t("welcome:finish")}</Button>
       </div>
     </section>
   );
