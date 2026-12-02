@@ -149,6 +149,7 @@ describe("win service environment (Requirement 8.5, P6)", () => {
       PYTHONSAFEPATH: "1",
       PYTHONUNBUFFERED: "1",
       PYTHONPYCACHEPREFIX: `${LOCAL}\\Sauri\\cache\\pycache`,
+      NUMBA_CACHE_DIR: `${LOCAL}\\Sauri\\cache\\numba`,
       PYTHONUTF8: "1",
       SAURI_STOP_ON_STDIN_EOF: "1",
     });
@@ -162,6 +163,7 @@ describe("win service environment (Requirement 8.5, P6)", () => {
     "PYTHONSAFEPATH",
     "PYTHONUNBUFFERED",
     "PYTHONPYCACHEPREFIX",
+    "NUMBA_CACHE_DIR",
     "PYTHONUTF8",
     "SAURI_STOP_ON_STDIN_EOF",
   ]);
