@@ -4,6 +4,7 @@
 import { dialog, type MenuItemConstructorOptions } from "electron";
 import { type Locale, plural, t } from "../i18n.ts";
 import type { UpdateStatus } from "../shared/portal-api.ts";
+import type { Platform } from "./platform/index.ts";
 import type { ReleaseSource } from "./releases.ts";
 import {
   type ApplyDeps,
@@ -33,6 +34,9 @@ export interface UpdateControllerOptions {
   log: (line: string) => void;
   onChange: () => void;
   firstCheckDelayMs?: number;
+  /** The platform whose installer opens a downloaded update (Electron's shell.openPath in the app). */
+  platform: () => Platform;
+  openPath: (file: string) => Promise<string>;
 }
 
 export class UpdateController {
@@ -207,6 +211,15 @@ export class UpdateController {
     if (status.error === "processing") detail = plural(locale, "update.failed.processing", status.count ?? 0);
     else if (status.error === "not_writable") detail = t(locale, "update.failed.not_writable", { path: status.manualZip ?? "" });
     else detail = t(locale, `update.failed.${status.error === "migration_failed" ? "migration_failed" : "generic"}`);
-    await dialog.showMessageBox({ type: "warning", message: t(locale, "update.failed.title"), detail, buttons: [t(locale, "update.ok")] });
+    // Outside macOS the verified file is an installer (.deb, .exe): one click hands it to the system's installer.
+    const installer = status.error === "not_writable" && status.manualZip && this.opts.platform().id !== "mac"
+      ? status.manualZip
+      : null;
+    const buttons = installer ? [t(locale, "update.ok"), t(locale, "update.openInstaller")] : [t(locale, "update.ok")];
+    const answer = await dialog.showMessageBox({ type: "warning", message: t(locale, "update.failed.title"), detail, buttons });
+    if (installer && answer.response === 1) {
+      const failure = await this.opts.openPath(installer);
+      if (failure) this.opts.log(`update: the installer could not be opened (${failure})`);
+    }
   }
 }

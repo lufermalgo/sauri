@@ -195,6 +195,7 @@
   "update.upToDate": "You have the latest version of Sauri ({version}).",
   "update.checkFailed": "We couldn't check for updates right now ({code}). We'll try again later.",
   "update.ok": "OK",
+  "update.openInstaller": "Open the installer",
   "update.ready.title": "Sauri {version} is ready to install",
   "update.ready.detail": "Sauri will close, save a copy of your database, prepare it for the new version and open again. If anything fails, everything stays as it was.",
   "update.later": "Later",
