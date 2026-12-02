@@ -14,10 +14,12 @@ import {
   postgresAddressArgs,
   PG_WATCH_SCRIPT,
   postgresSpec,
+  databaseLeftRunning,
   type ServiceContext,
   startupPortsToCheck,
 } from "../services.ts";
 import { internalPaths, withinOwnedRoots } from "../uninstall.ts";
+import { mac } from "./mac.ts";
 import { PlatformError } from "./types.ts";
 import { readEnv, WIN_INHERITED_VARIABLES, win, winCommandLineQuery, winForceStopCommand } from "./win.ts";
 
@@ -299,6 +301,28 @@ describe("services on Windows", () => {
     };
   }
 
+  it("asks pg_ctl whether a crashed Sauri left our PostgreSQL running, only when its pid file is there", async () => {
+    const database = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-left-running-"));
+    try {
+      const ctx = { ...context(), folders: { ...context().folders, database } };
+      const answers: string[][] = [];
+      const status = (code: number) => async (command: string, args: string[]) => {
+        answers.push([command, ...args]);
+        return { code, stdout: "" };
+      };
+      expect(await databaseLeftRunning(ctx, status(0))).toBe(false);
+      expect(answers).toEqual([]);
+      fs.mkdirSync(pgDataDir(ctx.folders), { recursive: true });
+      fs.writeFileSync(path.join(pgDataDir(ctx.folders), "postmaster.pid"), "4242\n");
+      expect(await databaseLeftRunning(ctx, status(0))).toBe(true);
+      expect(answers[0]).toEqual([`${RUNTIME}\\pg\\bin\\pg_ctl.exe`, "status", "-D", pgDataDir(ctx.folders)]);
+      expect(await databaseLeftRunning(ctx, status(3))).toBe(false);
+      expect(await databaseLeftRunning({ ...ctx, platform: mac }, status(0))).toBe(false);
+    } finally {
+      fs.rmSync(database, { recursive: true, force: true });
+    }
+  });
+
   it("stops PostgreSQL with its own fast shutdown, never a kill first, and an immediate one before a kill (Requirement 8.2)", () => {
     const ctx = context();
     const spec = postgresSpec(ctx);
@@ -317,6 +341,7 @@ describe("services on Windows", () => {
     const logs = path.join(ctx.paths.logsDir, "postgres");
     expect(JSON.parse(spec.args[1])).toEqual({
       pgCtl: [`${RUNTIME}\\pg\\bin\\pg_ctl.exe`],
+      postgres: `${RUNTIME}\\pg\\bin\\postgres.exe`,
       pgdata: pgDataDir(ctx.folders),
       options: [
         "-p 18106 -c listen_addresses=127.0.0.1",

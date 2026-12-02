@@ -9,6 +9,8 @@ import path from "node:path";
 export interface WatchConfig {
   /** pg_ctl, as a command and its leading arguments. */
   pgCtl: string[];
+  /** Our postgres executable: a server left running counts as ours only when it runs this program on `pgdata`. */
+  postgres: string;
   pgdata: string;
   /** What pg_ctl passes on to postgres (`-o`). */
   options: string;
@@ -21,7 +23,9 @@ export interface WatchDeps {
   /** Runs pg_ctl with these arguments to its end; its exit code, or null when it could not run. */
   pgCtl(args: string[]): number | null;
   readFile(file: string): string | null;
-  alive(pid: number): boolean;
+  removeFile(file: string): void;
+  /** The executable path and command line of a running process, or null when there is none to read. */
+  processCommand(pid: number): string | null;
   sleep(ms: number): Promise<void>;
   log(line: string): void;
 }
@@ -34,28 +38,38 @@ export function readPostmasterPid(text: string | null): { pid: number; dataDir: 
   return Number.isInteger(pid) && pid > 0 && dataDir ? { pid, dataDir: dataDir.trim() } : null;
 }
 
-/** The same folder, whatever the separators, the case or a trailing separator (Windows paths). */
-export function sameFolder(a: string, b: string): boolean {
-  const norm = (dir: string) => path.win32.resolve(dir).replace(/[\\/]+$/, "").toLowerCase();
-  return norm(a) === norm(b);
+/** A command line as text to search in: one kind of separator, one case, no quotes. */
+const flat = (text: string) => text.replace(/[\\/]+/g, "/").replace(/"/g, "").toLowerCase();
+
+/** Whether a process is our postmaster: our postgres executable, started on our data folder. */
+export function isOurPostmaster(command: string | null, config: Pick<WatchConfig, "postgres" | "pgdata">): boolean {
+  if (!command) return false;
+  const text = flat(command);
+  return text.includes(flat(config.postgres)) && text.includes(flat(config.pgdata).replace(/\/$/, ""));
 }
 
-/** Starts the server and waits for it to end; the exit code: 0 after a clean shutdown, 1 otherwise. */
+/**
+ * Starts the server and waits for it to end; the exit code: 0 after a clean shutdown, 1 otherwise. Whether a server
+ * runs is only ever pg_ctl's answer (`status` asks the postmaster itself), never a bare PID, which a stale
+ * postmaster.pid may hand to any other process after a power cut.
+ */
 export async function watch(config: WatchConfig, deps: WatchDeps): Promise<number> {
   const pidFile = path.join(config.pgdata, "postmaster.pid");
+  const running = () => deps.pgCtl(["status", "-D", config.pgdata]) === 0;
   const left = readPostmasterPid(deps.readFile(pidFile));
-  if (left && deps.alive(left.pid)) {
-    // Never another PostgreSQL: only a server whose own pid file names exactly this data folder.
-    if (!sameFolder(left.dataDir, config.pgdata)) {
-      deps.log(`postmaster.pid names ${left.dataDir}, not ${config.pgdata}; not touching it`);
-      return 1;
-    }
-    // A Sauri that crashed leaves its server running: stop it, so this start uses our current settings.
-    deps.log(`a server left behind (PID ${left.pid}) is still running; stopping it first`);
-    const base = ["stop", "-D", config.pgdata, "-w", "-t", "60"];
-    if (deps.pgCtl([...base, "-m", "fast"]) !== 0 && deps.pgCtl([...base, "-m", "immediate"]) !== 0) {
-      deps.log("the server left behind did not stop");
-      return 1;
+  if (left && running()) {
+    if (!isOurPostmaster(deps.processCommand(left.pid), config)) {
+      // pg_ctl found a server at that PID, but not ours on this folder: the pid file is stale (the PID went to
+      // another PostgreSQL). It is never stopped; only our stale lock goes, so our server can start.
+      deps.log(`postmaster.pid points at PID ${left.pid}, which is not this data folder's server; removing the stale file`);
+      deps.removeFile(pidFile);
+    } else {
+      // A Sauri that crashed leaves its server running: stop it in order, so this start uses our current settings.
+      deps.log(`a server left behind (PID ${left.pid}) is still running; stopping it first`);
+      if (deps.pgCtl(["stop", "-D", config.pgdata, "-w", "-t", "60", "-m", "fast"]) !== 0) {
+        deps.log("the server left behind did not stop");
+        return 1;
+      }
     }
   }
   if (deps.pgCtl(["start", "-w", "-t", "60", "-D", config.pgdata, "-o", config.options]) !== 0) {
@@ -68,7 +82,7 @@ export async function watch(config: WatchConfig, deps: WatchDeps): Promise<numbe
     return 1;
   }
   deps.log(`server running (PID ${started.pid})`);
-  while (deps.alive(started.pid)) await deps.sleep(config.pollMs ?? 1000);
+  while (running()) await deps.sleep(config.pollMs ?? 2000);
   // A clean shutdown removes postmaster.pid; a crash leaves it.
   const clean = deps.readFile(pidFile) === null;
   deps.log(clean ? "server stopped" : "server ended without a clean shutdown");
@@ -95,13 +109,26 @@ function liveDeps(config: WatchConfig): WatchDeps {
         return null;
       }
     },
-    alive(pid) {
-      try {
-        process.kill(pid, 0);
-        return true;
-      } catch (error) {
-        return (error as NodeJS.ErrnoException).code === "EPERM";
-      }
+    removeFile(file) {
+      fs.rmSync(file, { force: true });
+    },
+    processCommand(pid) {
+      // Only asked when pg_ctl says a server runs at that PID, so a slow PowerShell start is rare.
+      const result =
+        process.platform === "win32"
+          ? spawnSync(
+              path.win32.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
+              [
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                `$ProgressPreference = 'SilentlyContinue'; $p = Get-CimInstance Win32_Process -Filter "ProcessId=${Number(pid)}"; if ($p) { $p.ExecutablePath + ' ' + $p.CommandLine }`,
+              ],
+              { encoding: "utf8", windowsHide: true, timeout: 30_000 },
+            )
+          : spawnSync("ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8" });
+      const text = result.status === 0 ? result.stdout.trim() : "";
+      return text || null;
     },
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     log: (line) => console.log(`[pg-watch] ${line}`),

@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { type AppPaths, ensurePrivateDir, pgDataDir, socketPath, type UserFolders } from "./paths.ts";
 import { currentPlatform, hideWindow, type Platform } from "./platform/index.ts";
+import { run } from "./platform/run.ts";
 import type { ServicesStatus } from "../shared/portal-api.ts";
 import { type PortPlan, portsToCheck } from "./ports.ts";
 import { loopbackDownloadEnv, releasesRepo } from "./releases.ts";
@@ -92,6 +93,21 @@ export function startupPortsToCheck(
   // Our own PostgreSQL, still up after the first-run setup, holds its port: that is not another program.
   if (platform.database.transport !== "tcp" || opts.ownDatabaseRunning) return list;
   return [...list, postgresPort(ports, platform)].sort((a, b) => a - b);
+}
+
+/**
+ * Windows: whether our PostgreSQL is still running, left by a Sauri that crashed (its server outlives it). pg_ctl asks
+ * the postmaster itself; the watcher then stops it and starts a fresh one, so its port is not someone else's.
+ */
+export async function databaseLeftRunning(
+  ctx: ServiceContext,
+  runCommand: typeof run = run,
+): Promise<boolean> {
+  if (platformOf(ctx).database.transport !== "tcp") return false;
+  const pgdata = pgDataDir(ctx.folders);
+  if (!fs.existsSync(path.join(pgdata, "postmaster.pid"))) return false;
+  const status = await runCommand(exe(ctx, ["pg", "bin"], "pg_ctl"), ["status", "-D", pgdata], { windowsHide: true });
+  return status.code === 0;
 }
 
 /** Fails with `socket_path_too_long` when the platform's PostgreSQL socket would not fit; TCP has no such limit. */
@@ -343,7 +359,7 @@ export function postgresSpec(ctx: ServiceContext): ServiceSpec {
     "-c", "log_rotation_size=0",
     "-c", "log_truncate_on_rotation=on",
   ].join(" ");
-  const config = { pgCtl: [pgCtl], pgdata, options, startLog: path.join(serverLogs, "start.log") };
+  const config = { pgCtl: [pgCtl], postgres: exe(ctx, ["pg", "bin"], "postgres"), pgdata, options, startLog: path.join(serverLogs, "start.log") };
   return {
     ...common,
     command: process.execPath,
