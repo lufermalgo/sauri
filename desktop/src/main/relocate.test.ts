@@ -80,6 +80,7 @@ function emptyDirs(root: string): string[] {
 }
 
 describe("copyAndVerify (property 9)", () => {
+  // 25 trees copied and hashed twice: real disk work, slower on a shared CI runner than vitest's 5 s default.
   it("leaves every file at the same relative path with the same size and SHA-256, for random trees", async () => {
     for (let seed = 1; seed <= 25; seed += 1) {
       const source = path.join(dir, `source-${seed}`);
@@ -93,7 +94,7 @@ describe("copyAndVerify (property 9)", () => {
       expect(emptyDirs(target)).toEqual(emptyDirs(source));
       expect((fs.readdirSync(target, { recursive: true }) as string[]).some((name) => name.endsWith(PART_SUFFIX))).toBe(false);
     }
-  });
+  }, 30_000);
 
   it("resumes an interrupted copy, replacing a half-written .part file", async () => {
     const source = path.join(dir, "source");
