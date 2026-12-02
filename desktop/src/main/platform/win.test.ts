@@ -1,0 +1,306 @@
+import type { ChildProcess } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { defaultFolders, pgDataDir } from "../paths.ts";
+import { portPlan } from "../ports.ts";
+import {
+  apiSpec,
+  checkDatabaseAddress,
+  coreEnv,
+  databaseUrl,
+  engineEnv,
+  postgresAddressArgs,
+  postgresSpec,
+  type ServiceContext,
+  startupPortsToCheck,
+} from "../services.ts";
+import { internalPaths, withinOwnedRoots } from "../uninstall.ts";
+import { PlatformError } from "./types.ts";
+import { readEnv, WIN_INHERITED_VARIABLES, win, winCommandLineQuery, winForceStopCommand } from "./win.ts";
+
+const w = path.win32;
+const PROFILE = "C:\\Users\\ana";
+const LOCAL = "C:\\Users\\ana\\AppData\\Local";
+const RUNTIME = "C:\\Users\\ana\\AppData\\Local\\Programs\\Sauri\\resources\\runtime";
+
+/** A parent environment as Windows hands it out: mixed-case names plus variables that must never pass. */
+const PARENT: NodeJS.ProcessEnv = {
+  SystemRoot: "C:\\Windows",
+  windir: "C:\\Windows",
+  SystemDrive: "C:",
+  USERPROFILE: PROFILE,
+  USERNAME: "ana",
+  USERDOMAIN: "ACME",
+  APPDATA: "C:\\Users\\ana\\AppData\\Roaming",
+  LOCALAPPDATA: LOCAL,
+  ProgramData: "C:\\ProgramData",
+  TEMP: "C:\\Users\\ana\\AppData\\Local\\Temp",
+  TMP: "C:\\Users\\ana\\AppData\\Local\\Temp",
+  PATHEXT: ".COM;.EXE;.BAT;.CMD",
+  ComSpec: "C:\\Windows\\system32\\cmd.exe",
+  NUMBER_OF_PROCESSORS: "8",
+  PROCESSOR_ARCHITECTURE: "AMD64",
+  Path: "C:\\Python312;C:\\Windows\\system32",
+  DATABASE_URL: "postgresql://developer-shell/should-not-leak",
+  PYTHONPATH: "C:\\elsewhere",
+  HOME: "C:\\not-the-profile",
+  PSModulePath: "C:\\modules",
+};
+
+describe("win app paths (design D5)", () => {
+  it("keeps everything under %LOCALAPPDATA%\\Sauri, logs included", () => {
+    const data = `${LOCAL}\\Sauri`;
+    expect(win.appPaths({ dev: false, env: PARENT })).toStrictEqual({
+      dev: false,
+      home: PROFILE,
+      dataDir: data,
+      configFile: `${data}\\config.json`,
+      secretsDir: `${data}\\secrets`,
+      runDir: `${data}\\run`,
+      enginesDir: `${data}\\engines`,
+      componentsDir: `${data}\\components`,
+      updatesDir: `${data}\\updates`,
+      cacheDir: `${data}\\cache`,
+      electronDir: `${data}\\electron`,
+      logsDir: `${data}\\logs`,
+    });
+  });
+
+  it.each([
+    ["development", { dev: true, env: PARENT }, PROFILE, `${LOCAL}\\Sauri-dev`],
+    ["lower-case names", { dev: false, env: { userprofile: PROFILE, localappdata: "D:\\Local" } }, PROFILE, "D:\\Local\\Sauri"],
+    ["no LOCALAPPDATA", { dev: false, env: { USERPROFILE: PROFILE } }, PROFILE, `${LOCAL}\\Sauri`],
+    [
+      "a test home replaces USERPROFILE and LOCALAPPDATA",
+      { dev: true, home: "D:\\fixture\\home", env: PARENT },
+      "D:\\fixture\\home",
+      "D:\\fixture\\home\\AppData\\Local\\Sauri-dev",
+    ],
+  ])("%s", (_name, opts, home, dataDir) => {
+    const paths = win.appPaths(opts);
+    expect(paths.home).toBe(home);
+    expect(paths.dataDir).toBe(dataDir);
+    expect(paths.logsDir).toBe(`${dataDir}\\logs`);
+  });
+
+  it("owns only its data folder and the per-user install folder", () => {
+    expect(win.ownedRoots(win.appPaths({ dev: false, env: PARENT }))).toEqual([`${LOCAL}\\Sauri`, `${LOCAL}\\Programs\\Sauri`]);
+    expect(win.ownedRoots(win.appPaths({ dev: true, env: PARENT }))).toEqual([`${LOCAL}\\Sauri-dev`, `${LOCAL}\\Programs\\Sauri`]);
+  });
+
+  it("deletes nothing outside the owned roots on uninstall (P12)", () => {
+    for (const dev of [false, true]) {
+      const paths = win.appPaths({ dev, env: PARENT });
+      const roots = win.ownedRoots(paths);
+      const targets = [...internalPaths(paths, "com.sauri.desktop", win), ...internalPaths(paths, undefined, win)];
+      expect(targets.length).toBeGreaterThan(0);
+      for (const target of targets) expect(withinOwnedRoots(target, roots, w)).toBe(true);
+      const { home: _home, dev: _dev, ...internal } = paths;
+      for (const item of Object.values(internal)) expect(withinOwnedRoots(item, [roots[0]], w)).toBe(true);
+    }
+    const roots = win.ownedRoots(win.appPaths({ dev: false, env: PARENT }));
+    for (const outside of [LOCAL, `${LOCAL}\\Sauri-other`, `${LOCAL}\\Sauri\\..\\Other`, PROFILE, "D:\\Sauri"]) {
+      expect(withinOwnedRoots(outside, roots, w)).toBe(false);
+    }
+  });
+
+  it("lists the data folder once: the logs are inside it", () => {
+    const paths = win.appPaths({ dev: false, env: PARENT });
+    expect(win.internalPaths(paths, "com.sauri.desktop")).toEqual([paths.dataDir]);
+  });
+});
+
+describe("win service environment (Requirement 8.5, P6)", () => {
+  const input = { runtimeDir: RUNTIME, home: PROFILE, cacheDir: `${LOCAL}\\Sauri\\cache` };
+
+  it("passes only the allow-list, with PATH into the runtime and the system folders", () => {
+    expect(win.baseEnv({ ...input, env: PARENT })).toStrictEqual({
+      PATH: [
+        `${RUNTIME}\\bin`,
+        `${RUNTIME}\\bin\\whisper`,
+        `${RUNTIME}\\bin\\llama`,
+        `${RUNTIME}\\pg\\bin`,
+        "C:\\Windows\\System32",
+        "C:\\Windows",
+        "C:\\Windows\\System32\\Wbem",
+        "C:\\Windows\\System32\\WindowsPowerShell\\v1.0",
+      ].join(";"),
+      SYSTEMROOT: "C:\\Windows",
+      WINDIR: "C:\\Windows",
+      SYSTEMDRIVE: "C:",
+      USERPROFILE: PROFILE,
+      USERNAME: "ana",
+      USERDOMAIN: "ACME",
+      APPDATA: "C:\\Users\\ana\\AppData\\Roaming",
+      LOCALAPPDATA: LOCAL,
+      PROGRAMDATA: "C:\\ProgramData",
+      TEMP: "C:\\Users\\ana\\AppData\\Local\\Temp",
+      TMP: "C:\\Users\\ana\\AppData\\Local\\Temp",
+      PATHEXT: ".COM;.EXE;.BAT;.CMD",
+      COMSPEC: "C:\\Windows\\system32\\cmd.exe",
+      NUMBER_OF_PROCESSORS: "8",
+      PROCESSOR_ARCHITECTURE: "AMD64",
+      HOME: PROFILE,
+      PYTHONNOUSERSITE: "1",
+      PYTHONSAFEPATH: "1",
+      PYTHONUNBUFFERED: "1",
+      PYTHONPYCACHEPREFIX: `${LOCAL}\\Sauri\\cache\\pycache`,
+      PYTHONUTF8: "1",
+      SAURI_STOP_ON_STDIN_EOF: "1",
+    });
+  });
+
+  const allowed = new Set<string>([
+    ...WIN_INHERITED_VARIABLES,
+    "PATH",
+    "HOME",
+    "PYTHONNOUSERSITE",
+    "PYTHONSAFEPATH",
+    "PYTHONUNBUFFERED",
+    "PYTHONPYCACHEPREFIX",
+    "PYTHONUTF8",
+    "SAURI_STOP_ON_STDIN_EOF",
+  ]);
+
+  it.each([
+    ["a full parent", PARENT],
+    ["an empty parent", {}],
+    ["only windir", { windir: "E:\\Win" }],
+    ["empty values", { SYSTEMROOT: "", TEMP: "", USERPROFILE: "" }],
+    ["upper-case names", Object.fromEntries(Object.entries(PARENT).map(([key, value]) => [key.toUpperCase(), value]))],
+  ])("never lets anything else through: %s", (_name, env) => {
+    const out = win.baseEnv({ ...input, env });
+    for (const key of Object.keys(out)) expect(allowed.has(key)).toBe(true);
+    for (const value of Object.values(out)) expect(value).not.toBe("");
+    expect(Object.values(out).join("\n")).not.toContain("should-not-leak");
+    for (const required of ["SYSTEMROOT", "USERPROFILE", "TEMP", "PATHEXT"]) {
+      expect(required in out).toBe(readEnv(env, required) !== undefined);
+    }
+    const root = readEnv(env, "SYSTEMROOT") ?? readEnv(env, "WINDIR") ?? "C:\\Windows";
+    expect(out.PATH.split(";")).toEqual([
+      `${RUNTIME}\\bin`,
+      `${RUNTIME}\\bin\\whisper`,
+      `${RUNTIME}\\bin\\llama`,
+      `${RUNTIME}\\pg\\bin`,
+      `${root}\\System32`,
+      root,
+      `${root}\\System32\\Wbem`,
+      `${root}\\System32\\WindowsPowerShell\\v1.0`,
+    ]);
+    expect(out.HOME).toBe(readEnv(env, "USERPROFILE") ?? PROFILE);
+  });
+
+  it.each([
+    [{ Path: "x" }, "PATH", "x"],
+    [{ path: "x" }, "PATH", "x"],
+    [{ path: "", PATH: "y" }, "Path", "y"],
+    [{ SystemRoot: "C:\\W" }, "SYSTEMROOT", "C:\\W"],
+    [{}, "TEMP", undefined],
+  ])("reads %o's %s ignoring case", (env, name, value) => {
+    expect(readEnv(env, name)).toBe(value);
+  });
+});
+
+describe("win executables, processes and database", () => {
+  it("names the runtime's binaries with .exe and lists paths with ';'", () => {
+    expect(win.pythonExecutable(RUNTIME)).toBe(`${RUNTIME}\\python\\python.exe`);
+    expect(win.executable(`${RUNTIME}\\pg\\bin`, "postgres")).toBe(`${RUNTIME}\\pg\\bin\\postgres.exe`);
+    expect(win.executable(`${RUNTIME}/bin`, "whisper-cli")).toBe(`${RUNTIME}\\bin\\whisper-cli.exe`);
+    expect(win.pathListSeparator).toBe(";");
+    expect(win.database).toEqual({ transport: "tcp", portOffset: 6 });
+  });
+
+  it("spawns services hidden, in no group, with stdin as the stop channel (D2)", () => {
+    expect(win.serviceSpawn).toEqual({ detached: false, windowsHide: true, stdin: "pipe" });
+    expect(win.killGroupAfterExit).toBe(false);
+    let ended = 0;
+    const child = { stdin: { destroyed: false, end: () => (ended += 1) } } as unknown as ChildProcess;
+    expect(win.requestStop({ pid: 10, child }, { signal: "SIGTERM", group: true })).toBe(true);
+    expect(ended).toBe(1);
+    expect(win.requestStop({ pid: 10 }, { signal: "SIGTERM", group: true })).toBe(false);
+    const closed = { stdin: { destroyed: true, end: () => (ended += 1) } } as unknown as ChildProcess;
+    expect(win.requestStop({ pid: 10, child: closed }, { signal: "SIGTERM", group: true })).toBe(false);
+    expect(ended).toBe(1);
+  });
+
+  it("forces a stop with taskkill /T /F and reads command lines through CIM, from SystemRoot", () => {
+    expect(winForceStopCommand(4242, { SystemRoot: "D:\\Win" })).toEqual({
+      command: "D:\\Win\\System32\\taskkill.exe",
+      args: ["/PID", "4242", "/T", "/F"],
+    });
+    expect(winCommandLineQuery(4242, {})).toEqual({
+      command: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      args: ["-NoProfile", "-NonInteractive", "-Command", '(Get-CimInstance Win32_Process -Filter "ProcessId=4242").CommandLine'],
+    });
+    for (const pid of [0, -1, 1.5, Number.NaN]) {
+      expect(winForceStopCommand(pid, {})).toBeNull();
+      expect(winCommandLineQuery(pid, {})).toBeNull();
+    }
+  });
+
+  it("creates a private folder (the ACL comes with W4)", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-win-"));
+    try {
+      win.makePrivateDir(path.join(dir, "a", "b"));
+      expect(fs.statSync(path.join(dir, "a", "b")).isDirectory()).toBe(true);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ["afterExitSweep", () => win.afterExitSweep(1, ["x"])],
+    ["setLaunchAtLogin", () => win.setLaunchAtLogin(true, { setLoginItemSettings: () => undefined })],
+    ["update.assetName", () => win.update.assetName("0.3.0")],
+    ["update.unpack", () => win.update.unpack("a.zip", "b")],
+    ["update.stagedVersion", () => win.update.stagedVersion("a")],
+    ["update.bundleMarker", () => win.update.bundleMarker("a")],
+    ["update.resourcesDir", () => win.update.resourcesDir("a")],
+    ["update.swap", () => win.update.swap("a", "b")],
+  ])("%s is not available before its unit, and never answers with a macOS value", (_name, call) => {
+    expect(call).toThrow(PlatformError);
+    expect(call).toThrow("not_implemented_on_windows");
+  });
+});
+
+describe("services on Windows", () => {
+  function context(): ServiceContext {
+    const paths = win.appPaths({ dev: false, env: PARENT });
+    return {
+      layout: { runtimeDir: RUNTIME, sourceRoot: `${RUNTIME}\\..\\app-sources`, portalDir: `${RUNTIME}\\..\\portal` },
+      paths,
+      folders: defaultFolders(paths),
+      ports: portPlan(18100),
+      platform: win,
+    };
+  }
+
+  it("runs PostgreSQL on 127.0.0.1 at api + 6, never on a socket (D6)", () => {
+    const ctx = context();
+    const spec = postgresSpec(ctx);
+    expect(spec.command).toBe(`${RUNTIME}\\pg\\bin\\postgres.exe`);
+    expect(spec.args).toEqual(["-D", pgDataDir(ctx.folders), "-p", "18106", "-c", "listen_addresses=127.0.0.1"]);
+    expect(postgresAddressArgs(ctx)).toEqual(["-h", "127.0.0.1", "-p", "18106"]);
+    expect(databaseUrl(ctx)).toBe("postgresql+asyncpg://sauri@127.0.0.1:18106/sauri");
+    expect(coreEnv(ctx, { api: true }).DATABASE_URL).toBe("postgresql+asyncpg://sauri@127.0.0.1:18106/sauri");
+  });
+
+  it("checks PostgreSQL's port before starting, and no socket path length", () => {
+    expect(startupPortsToCheck(portPlan(18100), win)).toEqual([18100, 18101, 18102, 18103, 18104, 18105, 18106]);
+    const long = { ...context().paths, runDir: `C:\\${"x".repeat(200)}\\run` };
+    expect(() => checkDatabaseAddress(long, win)).not.toThrow();
+  });
+
+  it("starts Python from python.exe with ';' between PYTHONPATH entries", () => {
+    const ctx = context();
+    expect(apiSpec(ctx).command).toBe(`${RUNTIME}\\python\\python.exe`);
+    expect(coreEnv(ctx, { api: false }).PYTHONPATH.split(";")).toHaveLength(2);
+    const asr = engineEnv(ctx, "asr");
+    expect(asr.PYTHONPATH.split(";")).toHaveLength(2);
+    expect(asr.WHISPER_CLI).toBe(`${RUNTIME}\\bin\\whisper-cli.exe`);
+    expect(engineEnv(ctx, "llm").SAURI_LLAMA_SERVER).toBe(`${RUNTIME}\\bin\\llama-server.exe`);
+    expect(asr.SAURI_STOP_ON_STDIN_EOF).toBe("1");
+  });
+});

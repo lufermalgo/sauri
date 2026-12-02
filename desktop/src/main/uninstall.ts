@@ -1,10 +1,12 @@
 // "Uninstall Sauri" (Requirement 10): stops the services, deletes Sauri's internal paths, and only on a separate,
 // explicit answer moves the user's three folders to the Trash (kept by default). Nothing outside paths the app owns
-// is ever touched: internal paths are fixed locations under ~/Library, user folders must carry this installation's
-// `.sauri-folder` marker, a path that is itself a link is refused, and deletion never follows a link.
+// is ever touched: internal paths are fixed locations inside the roots the platform owns (~/Library on macOS), user
+// folders must carry this installation's `.sauri-folder` marker, a path that is itself a link is refused, and
+// deletion never follows a link.
 import fs from "node:fs";
 import path from "node:path";
 import { type AppPaths, FOLDER_KINDS, type FolderKind, readMarker, type UserFolders } from "./paths.ts";
+import { currentPlatform, type Platform } from "./platform/index.ts";
 
 export type FolderVerdict = "ok" | "missing" | "symlink" | "marker_missing" | "foreign" | "unsafe_location" | "symlink_escape";
 
@@ -35,6 +37,7 @@ export interface UninstallPlan {
 
 export class UninstallError extends Error {
   constructor(
+    /** `outside_library`: an internal path outside every root the platform owns (named after macOS's ~/Library). */
     readonly code: "symlink_refused" | "outside_library",
     readonly detail: string,
   ) {
@@ -44,25 +47,23 @@ export class UninstallError extends Error {
 
 /**
  * Every internal path of the installation: data (config, secrets, run, engines, Electron profile), logs and, for the
- * installed app, what macOS keeps under the bundle id.
+ * installed app, what the OS keeps under the app id.
  */
-export function internalPaths(paths: AppPaths, appId?: string): string[] {
-  const library = path.join(paths.home, "Library");
-  const list = [paths.dataDir, paths.logsDir];
-  if (appId) {
-    list.push(
-      path.join(library, "Caches", appId),
-      path.join(library, "HTTPStorages", appId),
-      path.join(library, "Preferences", `${appId}.plist`),
-      path.join(library, "Saved Application State", `${appId}.savedState`),
-    );
-  }
-  return list;
+export function internalPaths(paths: AppPaths, appId?: string, platform: Platform = currentPlatform()): string[] {
+  return platform.internalPaths(paths, appId);
 }
 
 function isInside(child: string, parent: string): boolean {
   const relative = path.relative(parent, child);
   return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+}
+
+/** `child` is one of the platform's owned roots or inside one of them. */
+export function withinOwnedRoots(child: string, roots: string[], api: Platform["path"] = path): boolean {
+  return roots.some((root) => {
+    const relative = api.relative(root, child);
+    return relative === "" || (!relative.startsWith("..") && !api.isAbsolute(relative));
+  });
 }
 
 /** Bytes of regular files under `target`, without following links. */
@@ -135,13 +136,15 @@ export function planUninstall(opts: {
   installId: string;
   appId?: string;
   appBundle: AppBundleTarget | null;
+  platform?: Platform;
 }): UninstallPlan {
   const { paths } = opts;
-  const library = path.join(paths.home, "Library");
+  const platform = opts.platform ?? currentPlatform();
+  const roots = platform.ownedRoots(paths);
   const internal: InternalTarget[] = [];
   const refused: string[] = [];
-  for (const item of internalPaths(paths, opts.appId)) {
-    if (!isInside(item, library)) throw new UninstallError("outside_library", item);
+  for (const item of internalPaths(paths, opts.appId, platform)) {
+    if (!withinOwnedRoots(item, roots, platform.path)) throw new UninstallError("outside_library", item);
     const info = fs.lstatSync(item, { throwIfNoEntry: false });
     if (!info) continue;
     if (info.isSymbolicLink()) refused.push(item);
@@ -189,13 +192,15 @@ export function removeOwnedTree(target: string): void {
 }
 
 /**
- * A detached `/bin/sh` that waits for this process to end and removes the internal paths once more: the Electron
- * profile and logs can be written again while the app shuts down. The same link refusal applies (`[ -L ]`), and
- * `rm -R` never follows links inside the tree.
+ * A detached command that waits for this process to end and removes the internal paths once more: the Electron
+ * profile and logs can be written again while the app shuts down. Links are refused as above.
  */
-export function afterExitSweep(pid: number, targets: string[]): { command: string; args: string[] } {
-  const script = 'pid="$1"; shift; while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done; for p in "$@"; do [ -L "$p" ] || rm -rf -- "$p"; done';
-  return { command: "/bin/sh", args: ["-c", script, "sauri-uninstall", String(pid), ...targets] };
+export function afterExitSweep(
+  pid: number,
+  targets: string[],
+  platform: Platform = currentPlatform(),
+): { command: string; args: string[] } {
+  return platform.afterExitSweep(pid, targets);
 }
 
 export interface UninstallChoice {

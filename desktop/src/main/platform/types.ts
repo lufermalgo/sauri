@@ -1,0 +1,114 @@
+// What differs between operating systems, behind one injectable object (design D4). Modules take a `Platform`
+// parameter that defaults to `currentPlatform()`, so tests exercise every implementation on any host.
+import type { ChildProcess } from "node:child_process";
+import type { PlatformPath } from "node:path";
+
+export type PlatformId = "mac" | "win" | "linux";
+
+export type PlatformErrorCode =
+  | "not_implemented_on_windows"
+  | "not_implemented_on_linux"
+  | "unsupported_platform"
+  /** A bundle could not be copied into place during an update swap. */
+  | "copy_failed";
+
+export class PlatformError extends Error {
+  constructor(
+    readonly code: PlatformErrorCode,
+    readonly detail = "",
+  ) {
+    super(detail ? `${code}: ${detail}` : code);
+  }
+}
+
+export interface AppPaths {
+  dev: boolean;
+  home: string;
+  dataDir: string;
+  configFile: string;
+  secretsDir: string;
+  runDir: string;
+  enginesDir: string;
+  /** Downloadable components (the speaker runtime) once installed (design D9, D11). */
+  componentsDir: string;
+  /** Downloaded and verified app versions waiting to be applied (design D12). */
+  updatesDir: string;
+  cacheDir: string;
+  electronDir: string;
+  logsDir: string;
+}
+
+/** How the core reaches PostgreSQL: a private socket folder, or TCP on 127.0.0.1 at `api + portOffset` (design D6). */
+export type DatabaseTransport = { transport: "socket" } | { transport: "tcp"; portOffset: number };
+
+/** What `setLaunchAtLogin` needs from Electron's `app`; kept structural so this layer never imports Electron. */
+export interface LoginItems {
+  setLoginItemSettings(settings: { openAtLogin: boolean }): void;
+}
+
+export interface UpdateStrategy {
+  /** The release asset this platform installs: "Sauri-<v>-mac-arm64.zip", "Sauri-<v>-win-x64.zip"… */
+  assetName(version: string): string;
+  /** Unpacks a verified zip into the empty folder `into`; the staged app's path, or null when it cannot be unpacked. */
+  unpack(zip: string, into: string): Promise<string | null>;
+  /** The version a staged app declares, or null when it cannot be read. */
+  stagedVersion(appPath: string): Promise<string | null>;
+  /** A file whose presence shows a staged app is still whole on disk. */
+  bundleMarker(appPath: string): string;
+  /** Where an app carries its runtime, sources and portal (`Contents/Resources` on macOS). */
+  resourcesDir(appPath: string): string;
+  /** Puts the staged app in place of the current one; the old one comes back when that fails. */
+  swap(current: string, staged: string): Promise<void>;
+}
+
+export interface Platform {
+  readonly id: PlatformId;
+  /** `path.posix` or `path.win32`: every path this object returns is built with it. */
+  readonly path: PlatformPath;
+
+  /**
+   * Internal locations (D5 on Windows); development uses "Sauri-dev". `home` is the SAURI_DESKTOP_HOME override for an
+   * isolated test run: without it the user's real home folder is used.
+   */
+  appPaths(opts: { dev: boolean; home?: string; env: NodeJS.ProcessEnv }): AppPaths;
+  /** Where the uninstaller may delete: every internal path must be one of these or inside one of them. */
+  ownedRoots(paths: AppPaths): string[];
+  /** Everything the uninstaller removes besides the user's folders; `appId` adds what the OS keeps per app id. */
+  internalPaths(paths: AppPaths, appId?: string): string[];
+  /** Creates a folder only this user can read (POSIX 0700). */
+  makePrivateDir(dir: string): void;
+
+  /** The runtime's Python interpreter. */
+  pythonExecutable(runtimeDir: string): string;
+  /** A runtime binary by its bare name (Windows adds ".exe"). */
+  executable(dir: string, name: string): string;
+  /**
+   * The whole environment a service starts from: PATH into the runtime plus the few system variables the OS needs.
+   * Nothing else from `env` (the parent's environment) may pass.
+   */
+  baseEnv(input: { runtimeDir: string; home: string; cacheDir: string; env: NodeJS.ProcessEnv }): Record<string, string>;
+  /** Separator of PATH-like lists (PYTHONPATH). */
+  readonly pathListSeparator: ":" | ";";
+  readonly database: DatabaseTransport;
+
+  /** Spawn options of a supervised service (POSIX: its own process group; Windows: hidden, stdin as a pipe). */
+  readonly serviceSpawn: { detached: boolean; windowsHide: boolean; stdin: "ignore" | "pipe" };
+  /**
+   * Asks a service to stop: POSIX sends `signal` (to its group when `group`); Windows closes the child's stdin (D2).
+   * `child` is absent for a copy left by an earlier session. False when no request could be delivered, so the caller
+   * forces the stop right away instead of waiting.
+   */
+  requestStop(target: { pid: number; child?: ChildProcess }, opts: { signal: NodeJS.Signals; group: boolean }): boolean;
+  /** Ends a service now: POSIX SIGKILL (to its group when `group`); Windows `taskkill /T /F`. */
+  forceStop(pid: number, group: boolean): void;
+  /** After a group-stopped service exits, its leftover helpers are killed by group (POSIX only: Windows PIDs recycle). */
+  readonly killGroupAfterExit: boolean;
+  /** The command line of a running process, "" when it cannot be read. */
+  commandLine(pid: number): Promise<string>;
+
+  /** A detached command that waits for `pid` to end, then removes `targets` again without following links. */
+  afterExitSweep(pid: number, targets: string[]): { command: string; args: string[] };
+  /** Registers the installed app to open at login (the caller skips development runs). */
+  setLaunchAtLogin(on: boolean, app: LoginItems): void;
+  readonly update: UpdateStrategy;
+}
