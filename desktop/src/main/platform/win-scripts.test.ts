@@ -116,7 +116,7 @@ describe("helper script launch", () => {
     });
   });
 
-  it("is launched by a detached PowerShell that starts it hidden, so it outlives Sauri without a window", () => {
+  it("is launched by a hidden PowerShell that starts it with no window and ends, so it outlives Sauri", () => {
     const script = `${UPDATES}\\it's\\helper.cmd`;
     const launcher = winAfterExitLauncher(script, UPDATES, ENV);
     expect(launcher.command).toBe(`${S32}\\WindowsPowerShell\\v1.0\\powershell.exe`);

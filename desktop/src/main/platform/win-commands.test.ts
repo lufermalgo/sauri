@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>();
-  return { ...actual, spawn: vi.fn(), execFile: vi.fn(), execFileSync: vi.fn() };
+  return { ...actual, spawn: vi.fn(), spawnSync: vi.fn(), execFile: vi.fn(), execFileSync: vi.fn() };
 });
 
 const childProcess = await import("node:child_process");
@@ -22,6 +22,7 @@ const { runOnce, postgresSpec } = await import("../services.ts");
 const { commandHealth, RotatingLog } = await import("../supervisor.ts");
 
 const spawnMock = vi.mocked(childProcess.spawn);
+const spawnSyncMock = vi.mocked(childProcess.spawnSync);
 const execFileMock = vi.mocked(childProcess.execFile);
 const execFileSyncMock = vi.mocked(childProcess.execFileSync);
 const S32 = `${process.env.SystemRoot ?? process.env.SYSTEMROOT ?? "C:\\Windows"}\\System32`;
@@ -42,6 +43,7 @@ function fakeChild(code = 0, stdout = "") {
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-win-commands-"));
   spawnMock.mockReset();
+  spawnSyncMock.mockReset();
   execFileMock.mockReset();
   execFileSyncMock.mockReset();
   spawnMock.mockImplementation(() => fakeChild());
@@ -89,9 +91,10 @@ describe("hidden console programs (Requirement 8.5)", () => {
     expect(execFileMock.mock.calls[1][2]).toStrictEqual({ env: {}, timeout: 3000 });
   });
 
-  it("starts a hidden after-exit command detached (out of the job killed with Sauri), from its own folder", () => {
+  it("runs a hidden after-exit launcher to completion, with no window, from its own folder", () => {
     startAfterExit({ command: "C:\\Windows\\System32\\cmd.exe", args: ["/d", "/s", "/c", '""x.cmd""'], hidden: true, verbatimArguments: true, cwd: "C:\\t" });
-    expect(spawnMock.mock.calls[0][2]).toStrictEqual({ detached: true, stdio: "ignore", windowsHide: true, windowsVerbatimArguments: true, cwd: "C:\\t" });
+    expect(spawnMock).not.toHaveBeenCalled();
+    expect(spawnSyncMock.mock.calls[0][2]).toStrictEqual({ stdio: "ignore", windowsHide: true, timeout: 60_000, windowsVerbatimArguments: true, cwd: "C:\\t" });
   });
 
   it("starts the macOS sweep detached with stdin ignored, as before", () => {
@@ -150,14 +153,14 @@ describe("reserved ports and the update installer on Windows", () => {
   });
 
   // It writes its script into %TEMP% by a Windows path, which only names a real folder on Windows.
-  it.runIf(process.platform === "win32")("starts the installer after exit through a detached launcher", async () => {
+  it.runIf(process.platform === "win32")("starts the installer after exit through its launcher", async () => {
     const installer = path.join(dir, "Sauri-0.3.0-win-x64.exe");
     expect(await win.update.openInstaller?.(installer)).toBe("");
     const script = path.join(process.env.TEMP ?? os.tmpdir(), `sauri-install-${process.pid}.cmd`);
     try {
       expect(fs.readFileSync(script, "utf8")).toContain(`set "INSTALLER=${installer}"`);
-      expect(spawnMock.mock.calls[0][0]).toBe(`${S32}\\WindowsPowerShell\\v1.0\\powershell.exe`);
-      expect(spawnMock.mock.calls[0][2]).toMatchObject({ detached: true, windowsHide: true });
+      expect(spawnSyncMock.mock.calls[0][0]).toBe(`${S32}\\WindowsPowerShell\\v1.0\\powershell.exe`);
+      expect(spawnSyncMock.mock.calls[0][2]).toMatchObject({ windowsHide: true });
     } finally {
       fs.rmSync(script, { force: true });
     }
@@ -165,7 +168,7 @@ describe("reserved ports and the update installer on Windows", () => {
 
   it("says why it cannot start an installer whose path a batch file cannot carry, writing nothing", async () => {
     expect(await win.update.openInstaller?.('C:\\bad"name.exe')).toContain("unsafe_path");
-    expect(spawnMock).not.toHaveBeenCalled();
+    expect(spawnSyncMock).not.toHaveBeenCalled();
   });
 
   it("stages the verified installer itself, and reads its version from the version resource through PowerShell", async () => {
