@@ -149,10 +149,11 @@ describe("reserved ports and the update installer on Windows", () => {
     expect(await win.excludedPortRanges?.()).toEqual([]);
   });
 
-  it("starts the installer after exit through a detached launcher, and says why when it cannot", async () => {
+  // It writes its script into %TEMP% by a Windows path, which only names a real folder on Windows.
+  it.runIf(process.platform === "win32")("starts the installer after exit through a detached launcher", async () => {
     const installer = path.join(dir, "Sauri-0.3.0-win-x64.exe");
     expect(await win.update.openInstaller?.(installer)).toBe("");
-    const script = path.win32.join(process.env.TEMP ?? os.tmpdir(), `sauri-install-${process.pid}.cmd`);
+    const script = path.join(process.env.TEMP ?? os.tmpdir(), `sauri-install-${process.pid}.cmd`);
     try {
       expect(fs.readFileSync(script, "utf8")).toContain(`set "INSTALLER=${installer}"`);
       expect(spawnMock.mock.calls[0][0]).toBe(`${S32}\\WindowsPowerShell\\v1.0\\powershell.exe`);
@@ -160,7 +161,11 @@ describe("reserved ports and the update installer on Windows", () => {
     } finally {
       fs.rmSync(script, { force: true });
     }
+  });
+
+  it("says why it cannot start an installer whose path a batch file cannot carry, writing nothing", async () => {
     expect(await win.update.openInstaller?.('C:\\bad"name.exe')).toContain("unsafe_path");
+    expect(spawnMock).not.toHaveBeenCalled();
   });
 
   it("stages the verified installer itself, and reads its version from the version resource through PowerShell", async () => {
