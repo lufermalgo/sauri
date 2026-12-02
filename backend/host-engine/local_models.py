@@ -242,7 +242,8 @@ def tree_sha256(base: Path) -> tuple[str, int, int]:
         dirs.sort()
         for name in sorted(names):
             path = os.path.join(dirpath, name)
-            relative = os.path.relpath(path, base)
+            # Forward slashes on every system, as the runtime builds write it (Windows would give backslashes).
+            relative = os.path.relpath(path, base).replace(os.sep, "/")
             if os.path.islink(path):
                 lines.append(f"{relative}\0link:{os.readlink(path)}\n")
                 continue
