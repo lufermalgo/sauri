@@ -28,6 +28,12 @@ import {
   zipName,
 } from "./updater.ts";
 
+// This file pins the macOS behaviour: on a Linux or Windows CI machine the default platform would be that system's.
+vi.mock("./platform/index.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./platform/index.ts")>();
+  return { ...actual, currentPlatform: () => actual.mac };
+});
+
 const REPO = "owner/sauri-app";
 let dir: string;
 
