@@ -19,6 +19,7 @@ import {
   winExcludedPortsCommand,
   winPrivateDirCommand,
   winScriptCommand,
+  winInstallerScript,
   winSweepScript,
 } from "./win.ts";
 
@@ -129,6 +130,24 @@ describe("helper script launch", () => {
   });
 });
 
+describe("update installer script (D10)", () => {
+  it("waits for Sauri to exit, then starts the installer and deletes itself", () => {
+    const script = lines(winInstallerScript({ pid: 4242, installer: `${UPDATES}\\0.3.0\\Sauri-0.3.0-win-x64.exe`, env: ENV }));
+    const wait = script.findIndex((line) => line.includes('/FI "PID eq 4242"'));
+    const start = script.indexOf('start "" "%INSTALLER%"');
+    expect(script[0]).toBe("@echo off");
+    expect(wait).toBeGreaterThan(0);
+    expect(start).toBeGreaterThan(wait);
+    expect(script).toContain(`set "INSTALLER=${UPDATES}\\0.3.0\\Sauri-0.3.0-win-x64.exe"`);
+    expect(script.at(-2)).toBe('(goto) 2>nul & del /f /q "%~f0"');
+  });
+
+  it("refuses a path a batch file cannot carry and an invalid PID", () => {
+    expect(() => winInstallerScript({ pid: 1, installer: 'C:\\x"\\a.exe', env: ENV })).toThrow(PlatformError);
+    expect(() => winInstallerScript({ pid: 0, installer: "C:\\a.exe", env: ENV })).toThrow(PlatformError);
+  });
+});
+
 describe("uninstall sweep script", () => {
   it("waits for Sauri, removes each target unless it is a link, then runs the app's uninstaller silently", () => {
     const script = lines(
@@ -200,6 +219,23 @@ describe.runIf(process.platform === "win32")("helper scripts on Windows", () => 
     fs.copyFileSync(fakeExe(), path.join(dir, "Sauri.exe"));
     fs.writeFileSync(path.join(dir, "resources", "build.json"), JSON.stringify({ version }));
   }
+
+  it("starts the installer once Sauri has exited", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-installer-"));
+    try {
+      const marker = path.join(root, "installed.txt");
+      // A stand-in for the NSIS installer: it only leaves a marker.
+      const installer = path.join(root, "Sauri-0.3.0-win-x64.cmd");
+      fs.writeFileSync(installer, `@echo off\r\necho installed>"${marker}"\r\n`);
+      const file = path.join(root, "install.cmd");
+      fs.writeFileSync(file, winInstallerScript({ pid: await endedPid(), installer, env: process.env }));
+      expect(runScript(file, root)).toBe(0);
+      await vi.waitFor(() => expect(fs.readFileSync(marker, "utf8").trim()).toBe("installed"), { timeout: 30_000, interval: 250 });
+      expect(fs.existsSync(file)).toBe(false);
+    } finally {
+      removeTestFolder(root);
+    }
+  }, REAL_SCRIPT_TIMEOUT_MS);
 
   it("sweeps the targets but never follows or removes a junction", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-sweep-"));

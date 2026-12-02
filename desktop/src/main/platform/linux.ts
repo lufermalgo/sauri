@@ -1,9 +1,10 @@
 // Linux (unit L3): XDG folders, process groups and a private PostgreSQL socket as on macOS, an XDG autostart entry
-// for open-at-login. Updates come as a .deb that apt installs (Requirement 12.2), so the zip swap is not used here.
+// for open-at-login. Updates come as a .deb that the system installer installs (Requirement 12.2), never a swap.
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { run } from "./run.ts";
 import { type AppPaths, type Platform, PlatformError, type UpdateStrategy } from "./types.ts";
 
 const p = path.posix;
@@ -55,14 +56,22 @@ function notOnLinux(): never {
   throw new PlatformError("not_implemented_on_linux");
 }
 
-/** A new version arrives as a .deb that the user installs with apt and the system password (L4), never a swap. */
+/**
+ * A new version arrives as a .deb (Requirement 12.2): downloaded and checked against its .sha256 like on macOS, then
+ * kept as it is. /opt/Sauri belongs to root, so the updater never swaps it: Sauri stops, opens the verified file with
+ * the system installer (which asks for the password) and quits; the next start migrates the data (migrateOnStart).
+ */
 const update: UpdateStrategy = {
+  install: "installer",
   assetName: (version) => `Sauri-${version}-linux-amd64.deb`,
-  unpack: notOnLinux,
-  async stagedVersion() {
-    return null;
+  // Nothing to unpack: the verified .deb is what the person installs.
+  unpack: async (file) => (fs.existsSync(file) ? file : null),
+  async stagedVersion(debFile) {
+    const result = await run("dpkg-deb", ["--field", debFile, "Version"]);
+    return result.code === 0 ? result.stdout.trim() || null : null;
   },
-  bundleMarker: (appPath) => p.join(appPath, "sauri"),
+  // The staged "app" is the verified .deb itself.
+  bundleMarker: (debFile) => debFile,
   resourcesDir: (appPath) => p.join(appPath, "resources"),
   swap: notOnLinux,
 };

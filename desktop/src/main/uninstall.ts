@@ -124,16 +124,6 @@ export function checkUserFolder(kind: FolderKind, dir: string, installId: string
   return "ok";
 }
 
-/** The app an update swaps in place: none where the person runs the installer (Windows, for now). */
-export function updateTarget(
-  execPath: string,
-  packaged: boolean,
-  platform: Platform = currentPlatform(),
-  env: NodeJS.ProcessEnv = process.env,
-): AppBundleTarget | null {
-  return platform.update.manualInstall ? null : appBundleOf(execPath, packaged, platform, env);
-}
-
 /**
  * The app the process runs from (installed app only), and whether this user may move it: the `.app` on macOS, the
  * per-user install folder on Windows.

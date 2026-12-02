@@ -32,6 +32,7 @@ async function moveBundle(from: string, to: string): Promise<void> {
 }
 
 const update: UpdateStrategy = {
+  install: "swap",
   assetName: (version) => `Sauri-${version}-mac-arm64.zip`,
   async unpack(zip, into) {
     // ditto keeps the bundle's links, modes and signature, as Finder does.

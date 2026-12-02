@@ -50,7 +50,6 @@ import { SauriTray, trayStatus } from "./tray.ts";
 import {
   afterExitSweep,
   appBundleOf,
-  updateTarget,
   type FolderTarget,
   internalPaths,
   planUninstall,
@@ -325,7 +324,7 @@ function createUpdater(): UpdateController {
     source: app.isPackaged ? releaseSource() : null,
     updatesDir: paths.updatesDir,
     databaseDir: () => config.paths?.database ?? null,
-    bundle: () => updateTarget(process.execPath, app.isPackaged),
+    bundle: () => appBundleOf(process.execPath, app.isPackaged),
     autoCheck: () => config.autoUpdate,
     saveAutoCheck: (on) => update({ autoUpdate: on }),
     locale,
@@ -336,6 +335,10 @@ function createUpdater(): UpdateController {
       tray?.refresh();
       if (updater) sendToPortal(PORTAL_CHANNELS.updateChanged, updater.status());
     },
+    platform: currentPlatform,
+    openPath: (file) => platform.update.openInstaller?.(file) ?? shell.openPath(file),
+    // Services are already stopped; this closes the tray and the log and exits without asking.
+    quit: () => void quitFlow(false),
   });
 }
 

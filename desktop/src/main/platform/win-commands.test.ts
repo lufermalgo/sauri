@@ -149,6 +149,20 @@ describe("reserved ports and the update installer on Windows", () => {
     expect(await win.excludedPortRanges?.()).toEqual([]);
   });
 
+  it("starts the installer after exit through a detached launcher, and says why when it cannot", async () => {
+    const installer = path.join(dir, "Sauri-0.3.0-win-x64.exe");
+    expect(await win.update.openInstaller?.(installer)).toBe("");
+    const script = path.win32.join(process.env.TEMP ?? os.tmpdir(), `sauri-install-${process.pid}.cmd`);
+    try {
+      expect(fs.readFileSync(script, "utf8")).toContain(`set "INSTALLER=${installer}"`);
+      expect(spawnMock.mock.calls[0][0]).toBe(`${S32}\\WindowsPowerShell\\v1.0\\powershell.exe`);
+      expect(spawnMock.mock.calls[0][2]).toMatchObject({ detached: true, windowsHide: true });
+    } finally {
+      fs.rmSync(script, { force: true });
+    }
+    expect(await win.update.openInstaller?.('C:\\bad"name.exe')).toContain("unsafe_path");
+  });
+
   it("stages the verified installer itself, and reads its version from the version resource through PowerShell", async () => {
     const installer = path.join(dir, "Sauri-0.3.0-win-x64.exe");
     fs.writeFileSync(installer, "MZ");
