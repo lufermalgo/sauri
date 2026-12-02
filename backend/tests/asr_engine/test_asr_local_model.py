@@ -301,3 +301,25 @@ async def test_the_default_failing_after_the_fallback_is_engine_failed_without_a
     response = await setup.transcribe(route_header(f"local:{model_id}", process="transcription"))
     assert response.status_code == 500 and response.json() == {"detail": "engine_failed"}
     assert setup.models_used() == [str(final), str(setup.legacy)]
+
+
+async def test_without_the_built_in_model_local_default_runs_the_installed_small_whisper_model(
+    setup: Setup, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A computer without a usable graphics card is offered the small model; large-v3-turbo is never downloaded.
+    small = catalog_entry("asr-small-w", "transcription", "small-w.bin", SMALL, engine="whisper.cpp")
+    monkeypatch.setenv("SAURI_MODEL_CATALOG", str(write_catalog(tmp_path / "cpu-catalog.json", [small])))
+    setup.legacy.unlink()
+    final = install_model(setup.models, small, SMALL)
+    for route in (None, route_header("local:default", process="transcription")):
+        response = await setup.transcribe(route)
+        assert response.status_code == 200, response.text
+        assert response.json()["engine"]["model"] == "asr-small-w"
+    assert setup.models_used() == [str(final)] * 2
+
+
+async def test_without_any_whisper_model_local_default_is_still_refused_clearly(setup: Setup) -> None:
+    setup.legacy.unlink()
+    response = await setup.transcribe(None)
+    assert response.status_code == 409 and response.json() == {"detail": "model_not_installed"}
+    assert setup.models_used() == []
