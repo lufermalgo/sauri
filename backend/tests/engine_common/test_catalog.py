@@ -107,6 +107,23 @@ def test_the_speaker_runtime_component_matches_the_runtime_manifest() -> None:
     assert component.size and component.unpacked_size and component.size < component.unpacked_size
 
 
+def test_each_system_gets_its_own_speaker_component() -> None:
+    """Linux downloads Senko's pipeline on ONNX Runtime (no Core ML, no torch); the Mac keeps its Core ML component."""
+    from sauri_engine_common.recommend import runs_on
+
+    catalog = load_catalog()
+    linux = catalog.get("diar-runtime-linux-x64")
+    assert linux is not None and linux.kind == "component" and linux.downloadable
+    assert linux.component == "diar" and linux.replaces is None and linux.requires == ()
+    assert linux.file == f"diar-{linux.version}-linux-x64.tar.gz"
+    assert linux.release_tag == f"diar-{linux.version}"
+    assert linux.revision == HASHES["senko"]["commit"]
+    assert linux.size and linux.unpacked_size and linux.size < linux.unpacked_size
+    diar = [model for model in catalog.models if model.kind == "component" and model.component == "diar"]
+    assert [m.id for m in diar if runs_on(m, "linux-x64")] == ["diar-runtime-linux-x64"]
+    assert [m.id for m in diar if runs_on(m, "macos-arm64")] == ["diar-runtime"]
+
+
 def mutated(change: Any) -> dict[str, Any]:
     raw = copy.deepcopy(RAW)
     change(raw)
