@@ -152,6 +152,19 @@ describe("setup window", () => {
     );
   });
 
+  it("warns, without blocking, on a Linux distribution Sauri is not tested on", async () => {
+    await open(
+      { os: "linux" },
+      { ...HARDWARE, arch: "x64", macosVersion: "Linux Mint 22", warnings: [{ code: "os_untested", name: "Linux Mint 22" }] },
+    );
+    const marks = [...document.querySelectorAll("ul.group > li.row .mark")].map((mark) => mark.getAttribute("aria-label"));
+    expect(marks[1]).toBe("Aviso");
+    expect(document.querySelector(".notice.warn")?.textContent).toBe(
+      "Sauri está probada en Ubuntu 22.04 y 24.04. En Linux Mint 22 puede funcionar, pero todavía no la hemos probado ahí.",
+    );
+    expect(byId("hardware-continue")).not.toBeNull();
+  });
+
   it("says the computer cannot run Sauri, without naming a Mac, on Linux", async () => {
     await open({ os: "linux", locale: "en" }, { ...HARDWARE, arch: "arm64", problems: [{ code: "arch", arch: "arm64" }] });
     expect(heading()).toBe("Let's check your computer");

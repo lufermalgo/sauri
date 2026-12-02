@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { type CatalogModel, checkHardware, type HardwareInput } from "./hardware.ts";
+import os from "node:os";
+import { type CatalogModel, checkHardware, type HardwareInput, linuxDistro, windowsLabel } from "./hardware.ts";
 
 const repo = path.resolve(import.meta.dirname, "..", "..", "..");
 const catalog = JSON.parse(fs.readFileSync(path.join(repo, "scripts/engines/model-catalog.json"), "utf8")) as {
@@ -10,11 +11,13 @@ const catalog = JSON.parse(fs.readFileSync(path.join(repo, "scripts/engines/mode
 const GIB = 1024 ** 3;
 
 const input = (change: Partial<HardwareInput> = {}): HardwareInput => ({
+  os: "mac",
   arch: "arm64",
-  macosVersion: "15.3",
+  osVersion: "15.3",
+  osLabel: "15.3",
   memoryBytes: 32 * GIB,
   diskFreeBytes: 500e9,
-  minimumMacos: "14.0",
+  minimumOs: "14.0",
   models: catalog.models,
   componentsBytes: 716.6e6,
   ...change,
@@ -38,13 +41,13 @@ describe("hardware check", () => {
   });
 
   it("adds the voice detector when Whisper is the transcription model (a macOS without Parakeet)", () => {
-    const report = checkHardware(input({ macosVersion: "13.6" }));
+    const report = checkHardware(input({ osVersion: "13.6", osLabel: "13.6" }));
     expect(report.neededBytes).toBe(Math.ceil((574041195 + 885098 + 5680522464 + 716.6e6) * 1.2));
   });
 
   it("blocks an Intel Mac and a macOS older than the minimum", () => {
     expect(checkHardware(input({ arch: "x64" })).problems).toEqual([{ code: "arch", arch: "x64" }]);
-    expect(checkHardware(input({ macosVersion: "13.6" })).problems).toEqual([
+    expect(checkHardware(input({ osVersion: "13.6", osLabel: "13.6" })).problems).toEqual([
       { code: "macos", version: "13.6", minimum: "14.0" },
     ]);
   });
@@ -65,5 +68,69 @@ describe("hardware check", () => {
     expect(report.warnings).toEqual([
       { code: "disk_low", neededBytes: report.neededBytes, missingBytes: report.neededBytes - 1e9 },
     ]);
+  });
+});
+
+const windows = (change: Partial<HardwareInput> = {}): HardwareInput =>
+  input({ os: "win", arch: "x64", osVersion: "10.0.26100", osLabel: "11 (26100)", minimumOs: "10.0.19045", minimumLabel: "10 (19045)", componentsBytes: 0, ...change });
+const linux = (change: Partial<HardwareInput> = {}): HardwareInput =>
+  input({
+    os: "linux",
+    arch: "x64",
+    osVersion: "2.39",
+    osLabel: "Ubuntu 24.04.1 LTS",
+    minimumOs: "2.35",
+    minimumLabel: "glibc 2.35",
+    componentsBytes: 0,
+    distro: { id: "ubuntu", versionId: "24.04", name: "Ubuntu 24.04.1 LTS" },
+    ...change,
+  });
+
+describe("hardware check on Windows and Linux", () => {
+  it("passes an x64 Windows 11 and plans the models that run there, never Parakeet's Metal one", () => {
+    const report = checkHardware(windows());
+    expect(report).toMatchObject({ problems: [], warnings: [], macosVersion: "11 (26100)" });
+    // Whisper turbo (a graphics card is assumed possible), its voice detector and Qwen 9B, with the 20 % margin.
+    expect(report.neededBytes).toBe(Math.ceil((574041195 + 885098 + 5680522464) * 1.2));
+  });
+
+  it("blocks an Arm Windows and a Windows 10 older than 22H2, part by part", () => {
+    expect(checkHardware(windows({ arch: "arm64" })).problems).toEqual([{ code: "arch", arch: "arm64" }]);
+    expect(checkHardware(windows({ osVersion: "10.0.19044", osLabel: "10 (19044)" })).problems).toEqual([
+      { code: "macos", version: "10 (19044)", minimum: "10 (19045)" },
+    ]);
+    expect(checkHardware(windows({ osVersion: "10.0.19045" })).problems).toEqual([]);
+  });
+
+  it("blocks a glibc older than the runtime's on Linux", () => {
+    expect(checkHardware(linux({ osVersion: "2.31", osLabel: "Ubuntu 20.04 LTS" })).problems).toEqual([
+      { code: "macos", version: "Ubuntu 20.04 LTS", minimum: "glibc 2.35" },
+    ]);
+    expect(checkHardware(linux()).problems).toEqual([]);
+  });
+
+  it("only warns on a Linux other than Ubuntu 22.04 or 24.04", () => {
+    expect(checkHardware(linux()).warnings).toEqual([]);
+    expect(checkHardware(linux({ distro: { id: "ubuntu", versionId: "22.04", name: "Ubuntu 22.04.5 LTS" } })).warnings).toEqual([]);
+    const mint = checkHardware(linux({ distro: { id: "linuxmint", versionId: "22", name: "Linux Mint 22" } }));
+    expect(mint.problems).toEqual([]);
+    expect(mint.warnings).toEqual([{ code: "os_untested", name: "Linux Mint 22" }]);
+  });
+
+  it("never blocks when the manifest names no minimum", () => {
+    expect(checkHardware(windows({ minimumOs: "", osVersion: "6.1.7601" })).problems).toEqual([]);
+  });
+
+  it("reads Windows versions as people know them", () => {
+    expect(windowsLabel("10.0.26100")).toBe("11 (26100)");
+    expect(windowsLabel("10.0.19045")).toBe("10 (19045)");
+  });
+
+  it("reads /etc/os-release, quoted or not", () => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sauri-os-release-")), "os-release");
+    fs.writeFileSync(file, 'NAME="Ubuntu"\nVERSION_ID="24.04"\nID=ubuntu\nPRETTY_NAME="Ubuntu 24.04.1 LTS"\n');
+    expect(linuxDistro(file)).toEqual({ id: "ubuntu", versionId: "24.04", name: "Ubuntu 24.04.1 LTS" });
+    expect(linuxDistro(path.join(path.dirname(file), "missing"))).toBeNull();
+    fs.rmSync(path.dirname(file), { recursive: true, force: true });
   });
 });

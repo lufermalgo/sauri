@@ -1,14 +1,25 @@
 // Setup phase A (Requirement 6): hardware, name and folders, then initdb + bootstrap of the local user. Each answer
 // is saved at once, so a setup interrupted at any point resumes at the pending step.
 import fs from "node:fs";
-import os from "node:os";
+import osModule from "node:os";
 import path from "node:path";
 import { type BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain } from "electron";
 import { currentTextOs, type Locale, type MessageKey, t } from "../i18n.ts";
 import { CHANNELS, type FinishResult, type SetupState, validateName, type View } from "../shared/setup-api.ts";
 import { type AppConfig, setupFolders } from "./config.ts";
 import { inspectFolders, prepareFolders } from "./folders.ts";
-import { type CatalogModel, checkHardware, freeBytes, type HardwareReport, macosVersion } from "./hardware.ts";
+import {
+  type CatalogModel,
+  checkHardware,
+  freeBytes,
+  glibcVersion,
+  type HardwareInput,
+  type HardwareOs,
+  type HardwareReport,
+  linuxDistro,
+  macosVersion,
+  windowsLabel,
+} from "./hardware.ts";
 import { type AppPaths, FOLDER_KINDS, type FolderKind, type UserFolders } from "./paths.ts";
 import {
   bootstrapLocalUser,
@@ -39,8 +50,25 @@ export interface SetupDeps {
 }
 
 interface RuntimeManifest {
-  minimum_macos: string;
-  downloadable_size_mb: number;
+  minimum_macos?: string;
+  minimum_windows?: string;
+  minimum_glibc?: string;
+  downloadable_size_mb?: number;
+}
+
+/** The system's version, its readable form and the manifest's minimum, per system. */
+function systemFacts(manifest: RuntimeManifest, os: HardwareOs): Pick<HardwareInput, "osVersion" | "osLabel" | "minimumOs" | "minimumLabel" | "distro"> {
+  if (os === "win") {
+    const minimum = manifest.minimum_windows ?? "";
+    return { osVersion: osModule.release(), osLabel: windowsLabel(osModule.release()), minimumOs: minimum, minimumLabel: minimum && windowsLabel(minimum) };
+  }
+  if (os === "linux") {
+    const distro = linuxDistro();
+    const glibc = glibcVersion();
+    return { osVersion: glibc, osLabel: distro?.name || `glibc ${glibc}`, minimumOs: manifest.minimum_glibc ?? "", minimumLabel: manifest.minimum_glibc && `glibc ${manifest.minimum_glibc}`, distro: distro ?? undefined };
+  }
+  const version = macosVersion();
+  return { osVersion: version, osLabel: version, minimumOs: manifest.minimum_macos ?? "" };
 }
 
 function readJson<T>(file: string): T {
@@ -52,14 +80,15 @@ export function hardwareReport(layout: Layout, home: string): HardwareReport {
   const catalog = readJson<{ models: CatalogModel[] }>(
     path.join(layout.sourceRoot, "scripts", "engines", "model-catalog.json"),
   );
+  const system: HardwareOs = process.platform === "win32" ? "win" : process.platform === "linux" ? "linux" : "mac";
   return checkHardware({
+    os: system,
     arch: process.arch,
-    macosVersion: macosVersion(),
-    memoryBytes: os.totalmem(),
+    ...systemFacts(manifest, system),
+    memoryBytes: osModule.totalmem(),
     diskFreeBytes: freeBytes(home),
-    minimumMacos: manifest.minimum_macos,
     models: catalog.models,
-    componentsBytes: Math.round(manifest.downloadable_size_mb * 1e6),
+    componentsBytes: Math.round((manifest.downloadable_size_mb ?? 0) * 1e6),
   });
 }
 
