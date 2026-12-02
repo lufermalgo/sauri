@@ -60,7 +60,7 @@ Chrome extension ──(recording over localhost)──▶ Sauri.app (Electron, 
                                                    ├─ PostgreSQL     meetings, transcripts, speakers
                                                    └─ native engines on 127.0.0.1
                                                         ├─ asr-engine    Parakeet (FluidAudio) / whisper.cpp
-                                                        ├─ diar-engine   Senko (CoreML)
+                                                        ├─ diar-engine   Senko (Core ML; ONNX on CPU elsewhere)
                                                         ├─ llm-engine    llama.cpp
                                                         └─ host-engine   models and provider keys
 ```

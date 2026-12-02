@@ -55,3 +55,14 @@ downloads repository (the setup until version 0.2.3).
 **Spanish first on screen, English in code.** Text a person reads is written in Spanish first and kept in step in
 English, in locale files only. Identifiers, comments and commits are English. *Why:* the first users speak Spanish;
 contributors and tools work best with English code.
+
+## D-009
+
+**Speakers outside macOS: Senko's pipeline on ONNX Runtime, CPU only, no torch.** `backend/diar-engine/onnx_diarizer/`
+reproduces Senko's Core ML path step by step (VAD, subsegments, features, CAM++ input, clustering with `mer_cos 0.78`)
+and runs pyannote segmentation 3.0 and CAM++ exported to ONNX from Senko's own pinned weights. *Why:* Senko's CPU and
+CUDA paths need torch (about 3.4 GB) and give different input to CAM++ than the Mac does. *Consequence:* the
+clustering code is a copy of Senko's (its package cannot be imported without torch outside macOS) and must follow
+Senko's pinned commit; CAM++ on Core ML runs in FP16, so per-subsegment cosine against the Mac dips to about 0.998
+while the ONNX model equals the FP32 original. *Rejected:* torch on CPU (size), sherpa-onnx's exports (a different
+CAM++ statistics pooling than the Mac model).
