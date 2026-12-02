@@ -293,7 +293,8 @@ describe.runIf(process.platform === "win32")("helper scripts on Windows", () => 
       expect(fs.existsSync(path.join(updates, SWAP_FAILED_FILE))).toBe(false);
       expect(fs.existsSync(file)).toBe(false);
     } finally {
-      fs.rmSync(root, { recursive: true, force: true });
+      // The Sauri.exe the script started may still hold its folder for a moment.
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
     }
   });
 
@@ -312,7 +313,8 @@ describe.runIf(process.platform === "win32")("helper scripts on Windows", () => 
       expect(JSON.parse(fs.readFileSync(path.join(current, "resources", "build.json"), "utf8")).version).toBe("0.2.5");
       expect(JSON.parse(fs.readFileSync(path.join(updates, SWAP_FAILED_FILE), "utf8"))).toEqual({ version: "0.3.0", backup: "x" });
     } finally {
-      fs.rmSync(root, { recursive: true, force: true });
+      // The Sauri.exe the script started may still hold its folder for a moment.
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
     }
   });
 
@@ -336,7 +338,8 @@ describe.runIf(process.platform === "win32")("helper scripts on Windows", () => 
       expect(fs.lstatSync(linked).isSymbolicLink()).toBe(true);
       expect(fs.readFileSync(path.join(outside, "keep.txt"), "utf8")).toBe("keep");
     } finally {
-      fs.rmSync(root, { recursive: true, force: true });
+      // The Sauri.exe the script started may still hold its folder for a moment.
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
     }
   });
 
