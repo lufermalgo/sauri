@@ -222,7 +222,9 @@ build_cuda() {
     local src="$WORK/$name-cuda-src" build="$WORK/$name-cuda-build"
     git_checkout "$repo" "$commit" "$src"; rm -rf "$build"
     log "cuda: building ggml-cuda for $name ($commit), architectures $CUDA_ARCHITECTURES"
-    cmake -S "$src" -B "$build" "${CMAKE_GENERATOR_ARGS[@]}" "${GGML_COMMON[@]}" -DGGML_CUDA=ON -DGGML_CPU=OFF \
+    # Only the CUDA backend: the CPU variants come with the runtime (and cannot be built with GGML_CPU=OFF).
+    cmake -S "$src" -B "$build" "${CMAKE_GENERATOR_ARGS[@]}" -DGGML_BACKEND_DL=ON -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF \
+      -DBUILD_SHARED_LIBS=ON -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=ON -DGGML_CPU=OFF \
       "-DCMAKE_CUDA_ARCHITECTURES=$CUDA_ARCHITECTURES" "-DCMAKE_CUDA_COMPILER=$(win "$cuda/bin/nvcc.exe")" \
       "-DCUDAToolkit_ROOT=$(win "$cuda")" "-DGGML_CUDA_CCCL_VERSION=$CCCL_VERSION" -DLLAMA_CURL=OFF -DWHISPER_CURL=OFF \
       >"$WORK/$name-cuda-configure.log" 2>&1 \
