@@ -98,7 +98,8 @@
     "provider_unavailable": "We could not reach OpenAI. Try again.",
     "secret_unavailable": "We could not use this computer's keychain.",
     "secret_unavailable_windows": "We could not use this computer's secure key store.",
-    "secret_unavailable_linux": "We could not use this computer's secure key store."
+    "secret_unavailable_linux": "We could not use this computer's secure key store.",
+    "keyring_unavailable": "This computer has no keyring to keep keys in, so Sauri did not save it. On Ubuntu, sign in to the desktop session (the GNOME keyring opens when you sign in) and try again, or use a provider without a key."
   },
   "genericError": "We couldn't complete the action. Try again.",
   "account": {
