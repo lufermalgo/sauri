@@ -8,8 +8,8 @@
   "countdownHint": "Everyone sees the notice that it is being recorded.",
   "tabCountdownHint": "The content of this tab will be recorded.",
   "cancel": "Cancel",
-  "cancelRecording": "Cancel recording",
-  "confirm": "Cancel the recording?",
+  "cancelRecording": "Discard recording…",
+  "confirm": "Discard the recording?",
   "discardHint": "What has been recorded will be discarded and nothing will be saved.",
   "keep": "Keep recording",
   "discard": "Yes, discard",
@@ -18,10 +18,12 @@
   "paused": "Paused",
   "stop": "Stop and save",
   "controls": "Recording controls",
+  "more": "More options",
   "drag": "Drag controls",
   "microphone": "Active microphone",
   "noMicrophone": "No microphone",
   "defaultMicrophone": "Selected microphone",
   "microphoneHint": "A microphone change applies to the next session.",
+  "microphoneMenu": "Microphone for this recording",
   "controlError": "Could not apply the control. Try again."
 }

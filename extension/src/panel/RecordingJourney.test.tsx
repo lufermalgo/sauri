@@ -232,8 +232,11 @@ describe("Terra recording journey", () => {
     await act(async () => project({ status: "recording", sessionId: "s-test", paused: true }));
     fireEvent.click(screen.getByRole("button", { name: copy.resume }));
     await waitFor(() => expect(chrome.runtime.sendMessage).toHaveBeenLastCalledWith({ type: "resume-capture" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: copy.discard })).toBeEnabled());
-    fireEvent.click(screen.getByRole("button", { name: copy.discard }));
+    await waitFor(() => expect(screen.getByRole("button", { name: copy.more })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: copy.more }));
+    fireEvent.click(screen.getByRole("menuitem", { name: copy.discard }));
+    expect(chrome.runtime.sendMessage).not.toHaveBeenLastCalledWith({ type: "cancel-capture" });
+    fireEvent.click(screen.getByRole("button", { name: copy.confirmDiscard }));
     await waitFor(() => expect(chrome.runtime.sendMessage).toHaveBeenLastCalledWith({ type: "cancel-capture" }));
     expect(chrome.runtime.sendMessage).not.toHaveBeenCalledWith({ type: "stop-capture" });
   });

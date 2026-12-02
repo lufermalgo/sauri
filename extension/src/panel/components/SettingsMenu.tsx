@@ -52,13 +52,13 @@ export function SettingsMenu({ settings, onChange, disabled, recording, error }:
 
   return <span className="panel-settings-root" ref={rootRef}
     onBlur={event => { const next = event.relatedTarget as Node | null; if (open && next && !rootRef.current?.contains(next)) setOpen(false); }}>
-    <button ref={triggerRef} type="button" className="panel-control-group panel-settings-button" aria-label={t("panel:settings")} title={t("panel:settings")}
+    <button ref={triggerRef} type="button" className="panel-icon-button panel-settings-button" aria-label={t("panel:settings")} title={t("panel:settings")}
       aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? popoverId : undefined} disabled={disabled}
       onClick={() => { setOpen(value => !value); }}
       onKeyDown={event => { if (event.key === "ArrowDown" && !open) { event.preventDefault(); setOpen(true); } }}>
       <Icon icon={SlidersHorizontal} size={16} />
     </button>
-    {open && <div id={popoverId} role="dialog" aria-label={t("panel:settings")} className="panel-settings-popover" tabIndex={-1}
+    {open && <div id={popoverId} role="dialog" aria-label={t("panel:settings")} className="panel-settings-popover ds-glass ds-glass--thick ds-glass--float ds-glass-enter" tabIndex={-1}
       onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeAndReturn(); } }}>
       <Row icon={Timer}>
         <label className="panel-settings-label" htmlFor={countdownId}>{t("panel:countdown")}</label>
