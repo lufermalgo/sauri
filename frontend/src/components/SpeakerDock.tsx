@@ -13,13 +13,15 @@ interface SpeakerDockProps extends SpeakerReviewPanelProps {
   onClose: () => void;
   /** Takes focus on mount: set when the user just opened the panel, not when it was restored. */
   focusOnMount: boolean;
+  /** Closed and animating out: hidden from assistive tech and inert until it unmounts. */
+  leaving?: boolean;
 }
 
 /**
  * The speaker naming panel, docked beside the video (or under it on narrow screens). It is not a
  * dialog: no backdrop, no focus trap, and the page and the player keep working while it is open.
  */
-export function SpeakerDock({ onClose, focusOnMount, ...panel }: SpeakerDockProps) {
+export function SpeakerDock({ onClose, focusOnMount, leaving = false, ...panel }: SpeakerDockProps) {
   const { t } = useT();
   const headingId = useId();
   const dockRef = useRef<HTMLElement>(null);
@@ -31,6 +33,9 @@ export function SpeakerDock({ onClose, focusOnMount, ...panel }: SpeakerDockProp
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // React 18 has no `inert` prop: set the attribute directly.
+  useEffect(() => { dockRef.current?.toggleAttribute("inert", leaving); }, [leaving]);
+
   function onKeyDown(event: KeyboardEvent<HTMLElement>) {
     // An edit that handled Escape (cancelling itself) has already prevented the default.
     if (event.key === "Escape" && !event.defaultPrevented) {
@@ -39,7 +44,9 @@ export function SpeakerDock({ onClose, focusOnMount, ...panel }: SpeakerDockProp
     }
   }
 
-  return <aside ref={dockRef} id={SPEAKER_DOCK_ID} className="meeting-dock" aria-labelledby={headingId} onKeyDown={onKeyDown}>
+  return <aside ref={dockRef} id={leaving ? undefined : SPEAKER_DOCK_ID}
+    className={`meeting-dock${leaving ? " meeting-dock--leaving" : ""}`} aria-labelledby={headingId}
+    aria-hidden={leaving || undefined} onKeyDown={onKeyDown}>
     <div className="meeting-dock-inner">
       <div className="meeting-dock-header">
         <h2 id={headingId} className="meeting-dock-title">{t("speakerReview:heading")}</h2>

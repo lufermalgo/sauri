@@ -355,7 +355,7 @@ describe("inline title edit", () => {
 });
 
 function actionButtons() {
-  const actions = document.querySelector(".meeting-title-row > .meeting-actions")!;
+  const actions = document.querySelector(".meeting-header > .meeting-actions")!;
   return within(actions as HTMLElement).getAllByRole("button");
 }
 
@@ -379,16 +379,18 @@ it("shows Speakers, Download and Delete as icon-only buttons of one style, with 
   expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
 });
 
-it("places the actions in the title row right after the title and the always-visible pencil, with a divider between", () => {
+it("is the window toolbar: the title with its pencil, then the actions as one capsule at the right end, no divider", () => {
   render(<MeetingHeader title="Synthetic meeting" createdAt={null} meetingId="m1" manifest={null} turns={[]}
     speakerReview={{ pendingCount: 0, open: false, onToggle: vi.fn() }} />);
+  const header = screen.getByRole("banner");
+  expect(header).toHaveClass("meeting-header", "ui-toolbar");
   const row = screen.getByRole("heading", { level: 1 }).parentElement!;
   const children = Array.from(row.children);
-  expect(children.map(child => child.tagName.toLowerCase())).toEqual(["h1", "span", "span", "div"]);
+  expect(children.map(child => child.tagName.toLowerCase())).toEqual(["h1", "span"]);
   expect(children[1]).toContainElement(screen.getByRole("button", { name: t("meeting:renameTitle") }));
-  expect(children[2]).toHaveClass("meeting-actions-divider");
-  expect(children[2]).toHaveAttribute("aria-hidden", "true");
-  expect(children[3]).toHaveClass("meeting-actions");
+  const actions = Array.from(header.children).filter(child => child.tagName !== "P").at(-1)!;
+  expect(actions).toHaveClass("meeting-actions", "ui-segmented");
+  expect(document.querySelector(".meeting-actions-divider")).toBeNull();
   expect(screen.getByRole("button", { name: t("meeting:renameTitle") })).toBeEnabled();
 });
 
@@ -443,14 +445,16 @@ describe("header tooltips", () => {
   });
 });
 
-it.each([[65, "01:05"], [3605, "1:00:05"], [0, "00:00"]])("formats real duration %s and speaker count", (duration, label) => {
+it.each([[65, "1:05"], [3605, "1:00:05"], [0, "0:00"]])("formats real duration %s and speaker count", (duration, label) => {
   render(<MeetingHeader title="Synthetic meeting" createdAt={null} meetingId="m1"
     stage="done" speakerCount={2} turns={[]} manifest={{ meeting_id: "m1", duration_seconds: Number(duration),
       video_presence: "absent", audio_source: { source_id: "a", url: "/audio", mime_type: "audio/wav" },
       muxed_video_source: null, video_sources: [] }} />);
   expect(screen.getByText(label)).toHaveClass("meeting-duration");
   expect(screen.getByText(t("meeting:speakerCount", { count: 2 }))).toBeVisible();
-  expect(screen.getByText(t("meeting:ready"))).toHaveClass("ui-status-badge--success");
+  // A ready meeting shows no status at all: «Lista» is the normal state.
+  expect(screen.queryByText(t("meeting:ready"))).not.toBeInTheDocument();
+  expect(document.querySelector(".meeting-status")).not.toBeInTheDocument();
 });
 
 it("omits duration and speaker count without their source data", () => {
@@ -462,26 +466,40 @@ it("omits duration and speaker count without their source data", () => {
 it.each([['transcribing', 'transcription', 'progress'], ['failed', 'failed', 'error']])("shows the %s badge with its real tone", (processState, stage, tone) => {
   render(<MeetingHeader title="Synthetic meeting" createdAt={null} meetingId="m1"
     stage={stage as DetectedStage} processState={processState} turns={[]} manifest={null} />);
-  expect(document.querySelector(".ui-status-badge")).toHaveClass(`ui-status-badge--${tone}`);
+  expect(document.querySelector(".meeting-details .meeting-status")).toHaveClass(`meeting-status--${tone}`);
+});
+
+it("marks a meeting being recorded with a recording dot and a failed one with an alert symbol", () => {
+  const { unmount } = render(<MeetingHeader title="Synthetic meeting" createdAt={null} meetingId="m1"
+    stage="live" processState="recording" turns={[]} manifest={null} />);
+  const live = document.querySelector(".meeting-status") as HTMLElement;
+  expect(live).toHaveClass("meeting-status--live");
+  expect(live).toHaveTextContent(t("processing:recording"));
+  expect(live.querySelector(".meeting-status-dot")).toHaveAttribute("aria-hidden", "true");
+  unmount();
+  render(<MeetingHeader title="Synthetic meeting" createdAt={null} meetingId="m1"
+    stage="failed" processState="failed" turns={[]} manifest={null} />);
+  const failed = document.querySelector(".meeting-status") as HTMLElement;
+  expect(failed.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  expect(failed).toHaveTextContent(t("processing:failed"));
 });
 
 it.each([
   ["transcription", "queued", "En cola", "progress"],
   ["speakers", "completed", t("processing:identifying"), "progress"],
   ["summary", "completed", t("processing:summarizing"), "progress"],
-  ["done", "completed", t("meeting:ready"), "success"],
 ] as const)("shows the %s stage as %s without calling it ready early", (stage, processState, label, tone) => {
   render(<MeetingHeader title="Synthetic meeting" createdAt={null} meetingId="m1"
     stage={stage} processState={processState} turns={[]} manifest={null} />);
-  const badge = document.querySelector(".ui-status-badge");
-  expect(badge).toHaveTextContent(label);
-  expect(badge).toHaveClass(`ui-status-badge--${tone}`);
-  if (stage !== "done") expect(screen.queryByText(t("meeting:ready"))).not.toBeInTheDocument();
+  const status = document.querySelector(".meeting-status");
+  expect(status).toHaveTextContent(label);
+  expect(status).toHaveClass(`meeting-status--${tone}`);
+  expect(screen.queryByText(t("meeting:ready"))).not.toBeInTheDocument();
 });
 
-it("shows no status badge while the stage is unknown to the page", () => {
+it("shows no status while the stage is unknown to the page", () => {
   open();
-  expect(document.querySelector(".ui-status-badge")).not.toBeInTheDocument();
+  expect(document.querySelector(".meeting-status")).not.toBeInTheDocument();
 });
 
 describe("MeetingHeader speakers entry", () => {

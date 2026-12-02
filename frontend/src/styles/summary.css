@@ -56,28 +56,27 @@
 .summary-sources {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ds-space-2);
-  margin: var(--ds-space-2) 0 0;
+  align-items: center;
+  gap: 0;
+  margin: var(--ds-space-1) 0 0;
   padding: 0;
   list-style: none;
 }
 
-.summary-source {
-  display: inline-block;
-  padding: 1px var(--ds-space-2);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-pill);
-  background: var(--ds-surface);
-  color: var(--ds-accent-text);
-  font-family: var(--ds-font-mono);
-  font-size: var(--ds-text-xs);
-  text-decoration: none;
-  transition: background-color var(--ds-duration), border-color var(--ds-duration);
+.summary-sources > li {
+  display: inline-flex;
+  align-items: center;
 }
 
-.summary-source:hover {
-  background: var(--ds-accent-soft);
-  border-color: var(--ds-accent-line);
+/* The look comes from .ui-time-chip (12px accent text, tabular numerals, no border). */
+.summary-source {
+  text-decoration: none;
+}
+
+.summary-source-separator {
+  padding-inline: var(--ds-space-1);
+  color: var(--ds-fg-subtle);
+  font-size: var(--ds-text-xs);
 }
 
 .summary-source:focus-visible,

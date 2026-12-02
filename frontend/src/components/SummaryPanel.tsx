@@ -6,6 +6,7 @@ import { summaryFailureText } from "../summary-failure";
 import { isBlock } from "../summary-export";
 import { StageProgress } from "./StageProgress";
 import { Button, Skeleton, SkeletonLines, StatusBadge } from "./ui";
+import { formatClock } from "./ui/TimeChip";
 import "../styles/summary.css";
 import { useT } from "../i18n";
 
@@ -61,24 +62,21 @@ function GeneratingSkeleton({ progress }: { progress: NonNullable<SummaryPanelPr
   );
 }
 
-function timestamp(ms: number): string {
-  const seconds = Math.floor(ms / 1000);
-  return `${Math.floor(seconds / 60).toString().padStart(2, "0")}:${(seconds % 60).toString().padStart(2, "0")}`;
-}
-
+/** Key-point times as quiet text links: «0:18 · 0:36 · 2:00». The dots between them are decorative. */
 function SourceChips({ sources, onSeek }: { sources: SummarySource[]; onSeek: (startMs: number) => void }) {
   const { t } = useT();
   if (sources.length === 0) return null;
   return (
     <ul aria-label={t("summary:sources")} className="summary-sources">
-      {sources.map((source) => (
+      {sources.map((source, index) => (
         <li key={source.passageId}>
+          {index > 0 && <span aria-hidden="true" className="summary-source-separator">·</span>}
           <a
             href="#meeting-playback"
-            className="summary-source"
-            aria-label={t("summary:sourceAt", { time: timestamp(source.startMs) })}
+            className="ui-time-chip summary-source"
+            aria-label={t("summary:sourceAt", { time: formatClock(source.startMs) })}
             onClick={(event) => { event.preventDefault(); onSeek(source.startMs); }}
-          >{timestamp(source.startMs)}</a>
+          >{formatClock(source.startMs)}</a>
         </li>
       ))}
     </ul>
