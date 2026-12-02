@@ -119,6 +119,7 @@ jobs:
         env:
           SAURI_E2E_FIXTURE: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.opus
           SAURI_E2E_DIAR_COMPONENT: ${{ runner.temp }}/diar/diar
+          SAURI_E2E_SCRIPT: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.txt
           SAURI_E2E_LABEL: ${{ matrix.os }}
         run: |
           export SAURI_E2E_HOME="$RUNNER_TEMP/e2e-home"
@@ -130,12 +131,13 @@ jobs:
           test ! -e /opt/Sauri/sauri
           test ! -e /etc/sysctl.d/60-sauri-ports.conf
           ! sysctl -n net.ipv4.ip_local_reserved_ports | grep -q '41750-41759'
-      - name: "Keep the app's logs (synthetic audio only, no meeting content)"
-        if: failure()
+      - name: "Keep the report and the app's logs (synthetic audio only, no meeting content)"
+        if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
-          name: e2e-logs-${{ matrix.os }}
+          name: e2e-report-${{ matrix.os }}
           path: |
+            ${{ runner.temp }}/e2e-home/e2e-report.json
             ${{ runner.temp }}/e2e-home/app.log
             ${{ runner.temp }}/e2e-home/.local/state/sauri/logs
           retention-days: 7

@@ -8,14 +8,21 @@
 //   SAURI_E2E_FIXTURE          the synthetic recording (backend/tests/diar_engine/fixtures/two-voices-es.opus)
 //   SAURI_E2E_DIAR_COMPONENT   the speaker component folder to place as if it had been downloaded
 //   SAURI_E2E_HOME             an empty folder used as the app's home (SAURI_DESKTOP_HOME)
-import { execFileSync, spawn } from "node:child_process";
+//   SAURI_E2E_SCRIPT           the dialogue's script, one turn per line: the transcript must cover it
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { coverage } from "./e2e-coverage.mjs";
 
 const APP = process.env.SAURI_E2E_APP ?? "/opt/Sauri/sauri";
 const FIXTURE = must("SAURI_E2E_FIXTURE");
 const DIAR = must("SAURI_E2E_DIAR_COMPONENT");
 const HOME = must("SAURI_E2E_HOME");
+const SCRIPT = must("SAURI_E2E_SCRIPT");
+const RUNTIME = path.join(path.dirname(APP), "resources", "runtime");
+// whisper-small reaches 0.96 on this dialogue (numbers come out as digits); a lost turn, start or end falls far below.
+const MIN_COVERAGE = 0.85;
+const MIN_TURN_COVERAGE = 0.6;
 const API = "http://127.0.0.1:41750";
 const DEVTOOLS_PORT = 9333;
 // The small summary model (Requirement 17.4); transcription uses what the app recommends for this CPU-only machine.
@@ -24,6 +31,7 @@ const VAD_MODEL = "silero-vad-v6.2.0";
 const EXPECTED_SPEAKERS = 2;
 
 const report = { stages: {}, started: new Date().toISOString() };
+let scriptTurns = [];
 const started = Date.now();
 let app;
 
@@ -121,6 +129,7 @@ async function installModel(id) {
 
 async function main() {
   const log = fs.openSync(path.join(HOME, "app.log"), "a");
+  scriptTurns = fs.readFileSync(SCRIPT, "utf8").split("\n").map((line) => line.trim()).filter(Boolean);
 
   await stage("start the installed app", async () => {
     // No --no-sandbox: Ubuntu 24.04 must run Chrome's sandbox through the package's AppArmor profile (Req. 11.6).
@@ -196,8 +205,6 @@ async function main() {
       if (value.process_state === "failed") throw Object.assign(new Error(`processing failed: ${value.failure_cause}`), { fatal: true });
       return value.process_state === "completed" ? value : undefined;
     }, 5000);
-    const transcript = await api("GET", `/api/v1/meetings/${meetingId}/transcript`);
-    const words = JSON.stringify(transcript).split(/\s+/).length;
     // Speakers may finish after the transcript: wait for a final diarization state (404 until it exists).
     const diarization = await waitFor("the speakers", 15 * 60_000, async () => {
       const value = await api("GET", `/api/v1/meetings/${meetingId}/diarization`);
@@ -209,7 +216,21 @@ async function main() {
     if (diarization.speaker_count !== EXPECTED_SPEAKERS) {
       throw new Error(`expected ${EXPECTED_SPEAKERS} speakers, got ${diarization.speaker_count}`);
     }
-    return { process_state: meeting.process_state, speakers: diarization.speaker_count, transcript_tokens: words };
+    // Read after the speakers: the response gains its word-level turns only then.
+    const transcript = await api("GET", `/api/v1/meetings/${meetingId}/transcript`);
+    const text = transcript.segments.map((segment) => segment.text).join(" ");
+    const covered = coverage(scriptTurns, text);
+    report.transcript = {
+      presentation: transcript.presentation,
+      segments: transcript.segments.map(({ start_ms, end_ms, text: words }) => ({ start_ms, end_ms, text: words })),
+    };
+    report.coverage = covered;
+    const weakTurns = covered.perTurn.map((value, index) => [index + 1, value]).filter(([, value]) => value < MIN_TURN_COVERAGE);
+    if (covered.overall < MIN_COVERAGE || weakTurns.length) {
+      throw new Error(`the transcript covers ${covered.overall} of the script (minimum ${MIN_COVERAGE}); weak turns: ${JSON.stringify(weakTurns)}`);
+    }
+    return { process_state: meeting.process_state, speakers: diarization.speaker_count, coverage: covered.overall,
+             per_turn: covered.perTurn, presentation: transcript.presentation, segments: transcript.segments.length };
   });
 
   await stage("summary with the small local model", async () => {
@@ -236,6 +257,26 @@ async function main() {
     if (fs.existsSync(pidFile)) throw new Error("PostgreSQL did not shut down cleanly (postmaster.pid is still there)");
     return { exit: app.exitCode ?? app.signalCode };
   });
+
+  await stage("engine evidence (the runtime's own tools on the same audio)", async () => {
+    // What the app's transcription used underneath: the CPU backend ggml picked and the VAD segments it cut on.
+    const wav = path.join(HOME, "dialogue.wav");
+    execFileSync(path.join(RUNTIME, "bin", "ffmpeg"), ["-v", "error", "-y", "-i", FIXTURE, "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav]);
+    const models = path.join(HOME, "Sauri", "Models");
+    const vad = spawnText(path.join(RUNTIME, "bin", "whisper-vad-speech-segments"),
+      ["-f", wav, "-vm", path.join(models, "ggml-silero-v6.2.0.bin"), "-vt", "0.5"]);
+    const whisper = spawnText(path.join(RUNTIME, "bin", "whisper-cli"),
+      ["-m", path.join(models, "ggml-small-q5_1.bin"), "-f", wav, "-l", "es", "-t", "4", "-bs", "5", "-bo", "5", "-fa", "-nt"]);
+    const backend = whisper.stderr.split("\n").filter((line) => /load_backend|system_info|CPU :|AVX/.test(line));
+    const segments = vad.stdout.split("\n").filter((line) => /segment/i.test(line));
+    report.engine = { cpu: backend, vad_segments: segments, raw_whisper_coverage: coverage(scriptTurns, whisper.stdout) };
+    return { cpu: backend.slice(0, 3), vad_segments: segments.length, raw_whisper_coverage: report.engine.raw_whisper_coverage.overall };
+  });
+}
+
+function spawnText(command, args) {
+  const result = spawnSync(command, args, { encoding: "utf8", timeout: 600_000, maxBuffer: 16 * 1024 * 1024 });
+  return { stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
 }
 
 let failed = false;
@@ -249,7 +290,8 @@ try {
 }
 report.total_seconds = Math.round((Date.now() - started) / 1000);
 report.passed = !failed;
-const text = JSON.stringify(report, null, 2);
+fs.writeFileSync(path.join(HOME, "e2e-report.json"), JSON.stringify(report, null, 2));
+const text = JSON.stringify({ ...report, transcript: undefined, engine: report.engine && { ...report.engine, vad_segments: report.engine.vad_segments.length } }, null, 2);
 console.log(text);
 if (process.env.GITHUB_STEP_SUMMARY) {
   fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Linux end-to-end (${process.env.SAURI_E2E_LABEL ?? "Ubuntu"})\n\n\`\`\`json\n${text}\n\`\`\`\n`);
