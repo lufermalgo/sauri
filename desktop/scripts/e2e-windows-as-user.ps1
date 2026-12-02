@@ -34,6 +34,13 @@ $credential = New-Object System.Management.Automation.PSCredential(".\$name", $s
 if (([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   throw "the test account is an administrator"
 }
+# Start-Process -Credential passes on the administrator's environment: take this account's own folders.
+`$env:USERPROFILE = [Environment]::GetFolderPath("UserProfile")
+`$env:LOCALAPPDATA = [Environment]::GetFolderPath("LocalApplicationData")
+`$env:APPDATA = [Environment]::GetFolderPath("ApplicationData")
+`$env:TEMP = "`$env:LOCALAPPDATA\Temp"
+`$env:TMP = `$env:TEMP
+`$env:USERNAME = "$name"
 Start-Process -FilePath "$work\Sauri-setup.exe" -ArgumentList '/S' -Wait
 `$app = "`$env:LOCALAPPDATA\Programs\Sauri\Sauri.exe"
 if (-not (Test-Path `$app)) { throw "Sauri.exe is not at `$app" }

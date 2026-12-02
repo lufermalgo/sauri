@@ -376,14 +376,22 @@ jobs:
           & desktop/scripts/e2e-windows-as-user.ps1 -Installer $installer -DiarComponent "$env:RUNNER_TEMP\diar\diar" `
             -Fixture backend/tests/diar_engine/fixtures/two-voices-es.opus -E2EScript desktop/scripts/e2e-windows.mjs
           exit $LASTEXITCODE
+      # One artifact per drive: upload-artifact needs one folder above every path it keeps.
       - name: "Keep the app's logs (synthetic audio only, no meeting content)"
-        if: failure()
+        if: failure() && matrix.account == 'administrator'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-logs-windows-${{ matrix.account }}
+          name: e2e-logs-windows-administrator
           path: |
             ${{ runner.temp }}\e2e-home\app.log
             ${{ runner.temp }}\e2e-home\AppData\Local\Sauri\logs
+          retention-days: 7
+      - name: "Keep the app's logs of the standard account (synthetic audio only, no meeting content)"
+        if: failure() && matrix.account == 'standard'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-logs-windows-standard
+          path: |
             C:\sauri-e2e-user\*.log
             C:\sauri-e2e-user\home\app.log
             C:\sauri-e2e-user\home\AppData\Local\Sauri\logs
