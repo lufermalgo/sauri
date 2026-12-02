@@ -141,7 +141,14 @@ async function main() {
   });
 
   await stage("first screen: the computer check", async () => {
-    // The setup window's first screen asks main for the hardware report; it must answer on Linux with no blocker.
+    // The setup window's first screen asks main for the hardware report; it must render on Linux with no blocker:
+    // the Continue button, and no failure notice.
+    const screen = await waitFor("the computer check screen", 60_000, () => evaluateInSetup(`(() => {
+      const app = document.getElementById("app");
+      const fail = [...app.querySelectorAll(".notice.fail")].map((node) => node.textContent);
+      return document.getElementById("hardware-continue") || fail.length ? { continue: !!document.getElementById("hardware-continue"), fail } : null;
+    })()`));
+    if (!screen.continue || screen.fail.length) throw new Error(`the computer check screen is blocked: ${JSON.stringify(screen.fail)}`);
     const result = await evaluateInSetup(`sauriSetup.hardware().then(
       (report) => ({ ok: true, report }), (error) => ({ ok: false, error: String(error) }))`);
     if (!result?.ok) throw new Error(`the computer check failed: ${result?.error ?? "no answer"}`);
