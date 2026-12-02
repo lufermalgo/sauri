@@ -180,7 +180,9 @@ async function main() {
     if (installed.longest_path_length > PATH_BUDGET) {
       throw new Error(`the longest installed path has ${installed.longest_path_length} characters: ${installed.longest_path}`);
     }
-    const torch = fs.readdirSync(INSTALL_DIR, { recursive: true }).find((rel) => /(^|[\\/])torch([\\/]|$)/i.test(rel));
+    const torch = fs.readdirSync(INSTALL_DIR, { recursive: true }).find((rel) =>
+      /(^|[\\/])(components[\\/][^\\/]+|site-packages)[\\/]torch(-[^\\/]*)?([\\/]|$)/i.test(rel),
+    );
     if (torch) throw new Error(`the installation contains torch: ${torch}`);
     return { installed };
   });

@@ -56,7 +56,8 @@ function walk(base, prefix, dir = base) {
     else {
       const rel = prefix + path.relative(base, full);
       if (rel.length > longest.length) longest = rel;
-      if (/(^|\\)torch(\\|$)/i.test(rel)) problems.push(`torch found: ${rel}`);
+      // torch itself at a package root; scipy and scikit-learn carry harmless array_api_compat\torch shims.
+      if (/(^|\\)(components\\[^\\]+|site-packages)\\torch(-[^\\]*)?(\\|$)/i.test(rel)) problems.push(`torch found: ${rel}`);
     }
   }
 }
