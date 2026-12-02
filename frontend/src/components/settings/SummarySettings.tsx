@@ -188,14 +188,14 @@ function TemplateGroups({ templates, categories, pendingDefault, onMakeDefault, 
   return (
     <div className="settings-stack">
       {groups.map((group) => (
-        <section key={group.id} className="settings-group" aria-labelledby={`settings-group-${group.id}`}>
-          <h3 id={`settings-group-${group.id}`} className="settings-group-title">{group.title}</h3>
+        <section key={group.id} className="settings-section" aria-labelledby={`settings-group-${group.id}`}>
+          <h3 id={`settings-group-${group.id}`} className="ui-group-title">{group.title}</h3>
           {group.items.length === 0 ? (
-            <p className="settings-help">{t("settings:summaries.emptyCategory")}</p>
+            <p className="settings-footnote">{t("settings:summaries.emptyCategory")}</p>
           ) : (
-            <ul className="settings-template-list">
+            <ul className="ui-group settings-template-list">
               {group.items.map((template) => (
-                <li key={template.id} className="settings-template">
+                <li key={template.id} className="ui-group-row settings-template">
                   <div className="settings-template-main">
                     <div className="settings-template-head">
                       <span className="settings-template-name">{template.name}</span>

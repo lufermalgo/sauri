@@ -300,7 +300,11 @@ describe("only what this computer has", () => {
     await renderCard([TURBO, SMALL_INSTALLED], {}, { onUse });
     expect(tagsOf("whisper-small")).toEqual([t("engines:local.tags.installed")]);
     expect(within(row("whisper-small")).getByText(t("engines:local.short.whisperLight"))).toBeInTheDocument();
-    expect(rowMenuItems("whisper-small")).toEqual([t("engines:local.verify"), t("engines:local.remove"), t("engines:local.details.open")]);
+    expect(rowMenuItems("whisper-small")).toEqual([t("engines:local.verify"), t("engines:local.details.open"), t("engines:local.remove")]);
+    // The destructive item comes last, in danger, after a separator.
+    const remove = menuItem(t("engines:local.remove"));
+    expect(remove).toHaveClass("ui-menu-item--danger");
+    expect(remove.previousElementSibling).toHaveAttribute("role", "separator");
     closeMenu();
     fireEvent.click(within(row("whisper-small")).getByRole("button", { name: t("engines:local.useLabel", { name: "whisper-small" }) }));
     expect(onUse).toHaveBeenCalledWith("local:whisper-small");
@@ -333,7 +337,7 @@ describe("only what this computer has", () => {
     expect(tagsOf("whisper-small")).toEqual([t("engines:local.tags.unverified")]);
     expect(within(row("whisper-small")).getByText(t("engines:local.unverifiedReason.size_mismatch"))).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: t("engines:local.useLabel", { name: "whisper-small" }) })).toBeNull();
-    expect(rowMenuItems("whisper-small")).toEqual([t("engines:local.verify"), t("engines:local.remove"), t("engines:local.details.open")]);
+    expect(rowMenuItems("whisper-small")).toEqual([t("engines:local.verify"), t("engines:local.details.open"), t("engines:local.remove")]);
   });
 
   it("says «Verificando…» while a file is being checked", async () => {

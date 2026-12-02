@@ -228,6 +228,7 @@
 .settings-detail-title {
   margin: 0;
   font-size: var(--ds-text-xl);
+  letter-spacing: -0.01em;
 }
 
 .settings-detail-title:focus-visible {
@@ -241,19 +242,58 @@
 
 .settings-stack {
   display: grid;
-  gap: var(--ds-space-3);
+  gap: var(--ds-space-4);
   min-width: 0;
 }
 
-.settings-card {
+/*
+ * A category's content is grouped inset lists (`.ui-group`, macOS System Settings): a section is an optional
+ * `.ui-group-title`, its group and a footnote under it. Sections sit 24px apart.
+ */
+.settings-section {
   display: grid;
-  gap: var(--ds-space-2);
   min-width: 0;
 }
 
-.settings-card-title {
+.settings-section + .settings-section {
+  margin-top: var(--ds-space-2);
+}
+
+.settings-section > .settings-notice,
+.settings-section > .ui-field-error {
+  margin-top: var(--ds-space-2);
+}
+
+.settings-footnote {
+  margin: 6px var(--ds-space-3) 0;
+  color: var(--ds-fg-muted);
+  font-size: var(--ds-text-xs);
+}
+
+/* The leading cell of a row: its label (or title) and a line of help under it. */
+.settings-row-text {
+  display: grid;
+  flex: 1 1 12rem;
+  gap: 2px;
+  min-width: 0;
+}
+
+.settings-row-text > p {
+  margin: 0;
+}
+
+.settings-row-title {
   margin: 0;
   font-size: var(--ds-text-md);
+  font-weight: var(--ds-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+/* A row whose control (segmented, button) moves under its label when the column is narrow. */
+.ui-group-row.settings-control-row {
+  flex-wrap: wrap;
+  gap: var(--ds-space-2) var(--ds-space-3);
+  padding-block: var(--ds-space-2);
 }
 
 .settings-help {
@@ -263,11 +303,10 @@
 }
 
 /* Account */
-.settings-account {
-  display: flex;
-  align-items: center;
+.ui-group-row.settings-account {
   gap: var(--ds-space-3);
   min-width: 0;
+  padding-block: 10px;
 }
 
 .settings-account-text {
@@ -288,34 +327,33 @@
   overflow-wrap: anywhere;
 }
 
-/* Theme: segmented radio group built on native radios (arrow keys and form semantics for free) */
+/* Theme and language: a 28px capsule segmented control built on native radios (arrow keys and form semantics for free) */
 .settings-segmented {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: var(--ds-space-1);
-  align-self: start;
   justify-self: start;
+  gap: 2px;
   max-width: 100%;
   min-width: 0;
   margin: 0;
   padding: 2px;
   background: var(--ds-fill);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-sm);
+  border: 0;
+  border-radius: var(--ds-radius-pill);
 }
 
 .settings-segment {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: var(--ds-space-2);
+  gap: 6px;
   box-sizing: border-box;
-  min-height: var(--ds-control-h-sm);
+  min-height: calc(var(--ds-control-h-sm) - 4px);
   padding: 0 var(--ds-space-3);
   color: var(--ds-fg-muted);
   font-size: var(--ds-text-sm);
   font-weight: var(--ds-weight-medium);
-  border-radius: 6px;
+  border-radius: var(--ds-radius-pill);
   cursor: pointer;
   transition: background-color var(--ds-duration) var(--ds-ease), color var(--ds-duration) var(--ds-ease);
 }
@@ -345,7 +383,7 @@
   outline-offset: var(--ds-focus-offset);
 }
 
-/* Switch */
+/* Label and switch on one line, in dialogs; the switch itself is `.ui-switch`. */
 .settings-switch-row {
   display: flex;
   align-items: center;
@@ -356,42 +394,6 @@
 .settings-switch-label {
   font-size: var(--ds-text-md);
   font-weight: var(--ds-weight-medium);
-}
-
-.settings-switch {
-  position: relative;
-  flex: none;
-  box-sizing: border-box;
-  width: 36px;
-  height: 22px;
-  padding: 0;
-  background: var(--ds-fill-strong);
-  border: 1px solid var(--ds-border-strong);
-  border-radius: var(--ds-radius-pill);
-  cursor: pointer;
-  transition: background-color var(--ds-duration) var(--ds-ease), border-color var(--ds-duration) var(--ds-ease);
-}
-
-.settings-switch[aria-checked="true"] {
-  background: var(--ds-accent-line);
-  border-color: var(--ds-accent-line);
-}
-
-.settings-switch-thumb {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  background: var(--ds-surface);
-  border: 1px solid var(--ds-border-strong);
-  border-radius: var(--ds-radius-pill);
-  box-sizing: border-box;
-  transition: transform var(--ds-duration) var(--ds-ease);
-}
-
-.settings-switch[aria-checked="true"] .settings-switch-thumb {
-  transform: translateX(14px);
 }
 
 /* Summaries */
@@ -422,38 +424,19 @@
   justify-items: stretch;
 }
 
-.settings-group {
-  display: grid;
-  gap: var(--ds-space-2);
-}
-
+/* Section title inside dialogs: the same 13/600 muted recipe as `.ui-group-title`, without the row inset. */
 .settings-group-title {
   margin: 0;
   color: var(--ds-fg-muted);
-  font-size: var(--ds-text-2xs);
+  font-size: var(--ds-text-sm);
   font-weight: var(--ds-weight-semibold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
-.settings-template-list {
-  display: grid;
-  gap: var(--ds-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.settings-template {
-  display: flex;
+.ui-group-row.settings-template {
   flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
   gap: var(--ds-space-2) var(--ds-space-3);
-  padding: var(--ds-space-2) var(--ds-space-3);
-  background: var(--ds-surface);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-card);
+  padding-block: var(--ds-space-2);
 }
 
 .settings-template-main {
@@ -531,20 +514,9 @@
   }
 }
 
-/* Touch: the 22px switch keeps its look and grows its hit area to the 44px target. */
-@media (pointer: coarse) {
-  .settings-switch::before {
-    content: "";
-    position: absolute;
-    inset: calc((var(--ds-target) - 22px) / -2) 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .settings-nav-link,
-  .settings-segment,
-  .settings-switch,
-  .settings-switch-thumb {
+  .settings-segment {
     transition: none;
   }
 }
@@ -560,15 +532,13 @@
   white-space: nowrap;
 }
 
-/* Storage */
-.settings-storage-row {
-  display: flex;
+/* Storage: one row per folder, its facts on the left and «Cambiar» on the right. */
+.ui-group-row.settings-storage {
   align-items: flex-start;
-  gap: var(--ds-space-3);
-  min-width: 0;
+  padding-block: 10px;
 }
 
-.settings-storage-row > .ui-button {
+.settings-storage > .ui-button {
   flex: none;
 }
 
@@ -577,6 +547,10 @@
   flex: 1;
   gap: var(--ds-space-1);
   min-width: 0;
+}
+
+.settings-storage-usage {
+  font-variant-numeric: tabular-nums;
 }
 
 .settings-storage-path {

@@ -166,10 +166,11 @@ async function renderReady(initial: EngineProvider[], prepare?: (fake: ReturnTyp
 }
 
 const writes = () => backend.calls.filter((call) => call.method !== "GET").map(({ search: _search, ...call }) => call);
-const card = (name: string) => screen.getByRole("heading", { level: 4, name }).closest("section")!;
+/** A provider's row of the grouped list (the list item its name heads). */
+const card = (name: string) => screen.getByRole("heading", { level: 4, name }).closest("li")!;
 const cardNames = () => screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent);
 const dialog = () => screen.getByRole("dialog");
-/** The state badge of a card. */
+/** The state badge of a row. */
 const badge = (name: string) => card(name).querySelector(".ui-status-badge")!;
 const openAdd = () => fireEvent.click(screen.getByRole("button", { name: t("engines:add") }));
 const addList = () => screen.getByRole("dialog", { name: t("engines:addDialog.title") });
@@ -223,8 +224,8 @@ describe("what a provider serves", () => {
   });
 });
 
-describe("linked provider cards", () => {
-  it("lists only the linked providers, by state, then one «Agregar» tile", async () => {
+describe("linked provider rows", () => {
+  it("lists only the linked providers, by state, then one «Agregar» row", async () => {
     await renderReady([
       provider({ id: "p1", label: "Paused", kind: "anthropic", status: "disabled", enabled: false }),
       provider({ id: "p2", label: "Work OpenAI" }),
@@ -233,18 +234,18 @@ describe("linked provider cards", () => {
     expect(screen.queryByText(t("engines:statuses.unconfigured"))).toBeNull();
     expect(document.querySelector(".ui-card--dashed")).toBeNull();
     expect(screen.queryByText(t("engines:empty"))).toBeNull();
-    const items = screen.getAllByRole("listitem").filter((item) => item.classList.contains("engines-grid-item"));
+    const items = screen.getAllByRole("listitem").filter((item) => item.classList.contains("engines-list-item"));
     expect(items).toHaveLength(3);
     const add = within(items[2]).getByRole("button", { name: t("engines:add") });
     expect(add).toHaveAccessibleDescription(t("engines:addHint"));
     expect(screen.getAllByRole("button", { name: t("engines:add") })).toHaveLength(1);
   });
 
-  it("with nothing linked, says everything stays on the Mac and shows only the «Agregar» tile", async () => {
+  it("with nothing linked, says everything stays on the Mac and shows only the «Agregar» row", async () => {
     await renderReady([]);
     expect(screen.queryAllByRole("heading", { level: 4 })).toHaveLength(0);
     expect(screen.getByText(t("engines:empty"))).toBeInTheDocument();
-    const items = screen.getAllByRole("listitem").filter((item) => item.classList.contains("engines-grid-item"));
+    const items = screen.getAllByRole("listitem").filter((item) => item.classList.contains("engines-list-item"));
     expect(items).toHaveLength(1);
     expect(within(items[0]).getByRole("button", { name: t("engines:add") })).toBeInTheDocument();
   });
@@ -276,19 +277,28 @@ describe("linked provider cards", () => {
     expect(backend.calls.some((call) => call.path.startsWith("/providers/p2/models"))).toBe(false);
 
     expect(badge("Paused")).toHaveTextContent(t("engines:statuses.disabled"));
-    expect(card("Paused")).toHaveClass("ui-card--dimmed");
-    expect(card("Paused")).not.toHaveClass("ui-card--dashed");
+    expect(card("Paused")).toHaveClass("engines-provider--off");
     expect(within(card("Local Ollama")).getByText(t("engines:card.keyNotNeeded"))).toBeInTheDocument();
   });
 
-  it("gives every card an on/off switch, edit and delete named after the provider", async () => {
+  it("gives every row an on/off switch and a «›» named after the provider, whose sheet offers delete", async () => {
     await renderReady([provider({ id: "p1", label: "Work OpenAI" })]);
     const scope = within(card("Work OpenAI"));
     expect(scope.getByRole("switch", { name: "Work OpenAI" })).toBeChecked();
     expect(scope.getByText(t("engines:card.on"))).toBeInTheDocument();
-    expect(scope.getByRole("button", { name: t("engines:card.edit", { name: "Work OpenAI" }) })).toBeInTheDocument();
-    expect(scope.getByRole("button", { name: t("engines:card.remove", { name: "Work OpenAI" }) })).toBeInTheDocument();
+    expect(scope.queryByRole("button", { name: t("engines:card.remove", { name: "Work OpenAI" }) })).toBeNull();
     expect(scope.queryByText("Administrar")).toBeNull();
+    fireEvent.click(scope.getByRole("button", { name: t("engines:card.edit", { name: "Work OpenAI" }) }));
+    expect(within(dialog()).getByRole("button", { name: t("engines:card.remove", { name: "Work OpenAI" }) })).toBeInTheDocument();
+  });
+
+  it("keeps the switch and «›» in the row's own control cell, apart from the text that can wrap", async () => {
+    await renderReady([provider({ id: "p1", label: "Work OpenAI" })]);
+    const row = card("Work OpenAI");
+    const controls = row.querySelector(":scope > .engines-provider-controls")!;
+    expect(controls).not.toBeNull();
+    expect(controls).toContainElement(within(row).getByRole("switch", { name: "Work OpenAI" }));
+    expect(controls).toContainElement(within(row).getByRole("button", { name: t("engines:card.edit", { name: "Work OpenAI" }) }));
   });
 
   it("shows a loading state", async () => {
@@ -320,10 +330,10 @@ describe("linked provider cards", () => {
 });
 
 describe("turning a provider on and off", () => {
-  it("turns off a provider no process uses at once, dimming its card", async () => {
+  it("turns off a provider no process uses at once, dimming its row", async () => {
     await renderReady([provider({ id: "p1", label: "Work OpenAI" })]);
     fireEvent.click(within(card("Work OpenAI")).getByRole("switch"));
-    await waitFor(() => expect(card("Work OpenAI")).toHaveClass("ui-card--dimmed"));
+    await waitFor(() => expect(card("Work OpenAI")).toHaveClass("engines-provider--off"));
     expect(writes()).toEqual([{ method: "PATCH", path: "/providers/p1", body: { enabled: false } }]);
     expect(badge("Work OpenAI")).toHaveTextContent(t("engines:statuses.disabled"));
     expect(screen.getByText(t("engines:turnOff.done", { name: "Work OpenAI" }))).toBeInTheDocument();
@@ -776,9 +786,15 @@ describe("editing a provider", () => {
 });
 
 describe("deleting a provider", () => {
+  /** «›» of the provider's row, then «Eliminar» in its sheet: the sheet closes and the confirmation asks. */
+  const askDelete = (name: string) => {
+    fireEvent.click(screen.getByRole("button", { name: t("engines:card.edit", { name }) }));
+    fireEvent.click(within(dialog()).getByRole("button", { name: t("engines:card.remove", { name }) }));
+  };
+
   it("lists the processes that will go back to local and deletes on confirm", async () => {
     await renderReady([provider({ id: "p1", label: "Work OpenAI", used_by: ["summary", "transcription"] })]);
-    fireEvent.click(screen.getByRole("button", { name: t("engines:card.remove", { name: "Work OpenAI" }) }));
+    askDelete("Work OpenAI");
     const confirm = screen.getByRole("dialog", { name: t("engines:remove.title") });
     const list = processList(["summary", "transcription"]);
     expect(within(confirm).getByText(t("engines:remove.reverts", { list }))).toBeInTheDocument();
@@ -788,7 +804,7 @@ describe("deleting a provider", () => {
     await waitFor(() => expect(screen.queryByRole("heading", { level: 4, name: "Work OpenAI" })).toBeNull());
     expect(writes()).toEqual([{ method: "DELETE", path: "/providers/p1", body: null }]);
     expect(screen.getByText(t("engines:remove.doneReverted", { name: "Work OpenAI", list }))).toBeInTheDocument();
-    // No card stands in for it: the screen is back to its empty state, with focus on the «Agregar» tile.
+    // No row stands in for it: the screen is back to its empty state, with focus on the «Agregar» row.
     expect(screen.queryAllByRole("heading", { level: 4 })).toHaveLength(0);
     expect(screen.getByText(t("engines:empty"))).toBeInTheDocument();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: t("engines:add") }));
@@ -796,19 +812,20 @@ describe("deleting a provider", () => {
 
   it("says nothing changes when no process uses the provider, and cancel deletes nothing", async () => {
     await renderReady([provider({ id: "p1", label: "Work OpenAI" })]);
-    fireEvent.click(screen.getByRole("button", { name: t("engines:card.remove", { name: "Work OpenAI" }) }));
+    askDelete("Work OpenAI");
     const confirm = screen.getByRole("dialog", { name: t("engines:remove.title") });
     expect(within(confirm).getByText(t("engines:remove.noReverts"))).toBeInTheDocument();
     fireEvent.click(within(confirm).getByRole("button", { name: t("engines:remove.cancel") }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(writes()).toEqual([]);
     expect(screen.getByRole("heading", { level: 4, name: "Work OpenAI" })).toBeInTheDocument();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: t("engines:card.edit", { name: "Work OpenAI" }) })));
   });
 
-  it("keeps the card and says so when the API refuses", async () => {
+  it("keeps the row and says so when the API refuses", async () => {
     await renderReady([provider({ id: "p1", label: "Work OpenAI" })]);
     backend.failing.add("DELETE /providers/p1");
-    fireEvent.click(screen.getByRole("button", { name: t("engines:card.remove", { name: "Work OpenAI" }) }));
+    askDelete("Work OpenAI");
     fireEvent.click(within(screen.getByRole("dialog", { name: t("engines:remove.title") })).getByRole("button", { name: t("engines:remove.confirm") }));
     expect(await screen.findByRole("alert")).toHaveTextContent(t("engines:remove.failed"));
     expect(screen.getByRole("heading", { level: 4, name: "Work OpenAI" })).toBeInTheDocument();

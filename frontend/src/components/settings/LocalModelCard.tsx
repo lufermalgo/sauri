@@ -15,7 +15,7 @@ import {
   removeLocalModel,
   verifyLocalModel,
 } from "../../api";
-import { Button, Card, ConfirmDialog, Icon, Menu, MenuItem, Skeleton, StatusBadge } from "../ui";
+import { Button, ConfirmDialog, Icon, Menu, MenuItem, Skeleton, StatusBadge } from "../ui";
 import { AddModelDialog } from "./AddModelDialog";
 import type { Outcome } from "./AddModelDialog";
 import { formatBytes, resolvedDefault } from "./engineLabels";
@@ -338,13 +338,13 @@ export function LocalModelCard({
   const titleId = `engines-local-${process}`;
 
   return (
-    <Card className="engines-local" aria-labelledby={titleId}>
+    <section className="settings-section engines-local" aria-labelledby={titleId}>
       <div className="engines-local-head">
-        <h3 id={titleId} className="engines-card-title">{t("engines:local.title")}</h3>
+        <h3 id={titleId} className="ui-group-title engines-local-title">{t("engines:local.title")}</h3>
         {load.status === "ready" && (
           <div className="local-card-actions">
             {rows.length > 0 && (
-              <Button variant="secondary" size="sm" aria-label={t(`engines:local.add.label.${process}`)} onClick={() => setAdding(true)}>
+              <Button variant="secondary" size="sm" className="ui-button--capsule" aria-label={t(`engines:local.add.label.${process}`)} onClick={() => setAdding(true)}>
                 <Icon icon={Plus} />
                 {t("engines:local.add.open")}
               </Button>
@@ -390,7 +390,7 @@ export function LocalModelCard({
           {rows.length > 0 ? (
             <section className="engines-local-section" aria-label={t("engines:local.modelsTitle")}>
               {jobRunning && job.type !== "adopt" && <p className="settings-help">{t("engines:local.busy")}</p>}
-              <ul className="engines-local-models" aria-label={t("engines:local.modelsTitle")}>
+              <ul className="ui-group engines-local-models" aria-label={t("engines:local.modelsTitle")}>
                 {rows.map((model) => <ModelRow key={model.id} {...context} model={model} />)}
               </ul>
             </section>
@@ -406,8 +406,12 @@ export function LocalModelCard({
               </div>
             </section>
           )}
-          {entries.supporting.map((model) => <SupportLine key={model.id} {...context} model={model} />)}
-          {entries.engines.map((model) => <EngineLine key={model.id} process={process} model={model} />)}
+          {entries.supporting.length + entries.engines.length > 0 && (
+            <div className="ui-group engines-local-support-group">
+              {entries.supporting.map((model) => <SupportLine key={model.id} {...context} model={model} />)}
+              {entries.engines.map((model) => <EngineLine key={model.id} process={process} model={model} />)}
+            </div>
+          )}
           {external && <ExternalGroup external={external} />}
         </>
       )}
@@ -443,7 +447,7 @@ export function LocalModelCard({
           onCancel={() => setPendingRemoval(null)}
         />
       )}
-    </Card>
+    </section>
   );
 }
 
@@ -484,22 +488,24 @@ function ExternalGroup({ external }: { external: ExternalChoice }) {
   const { t } = useT();
   const titleId = "engines-external-title";
   return (
-    <section className="engines-local-section engines-local-external" aria-labelledby={titleId}>
-      <h4 id={titleId} className="settings-group-title">{t("engines:local.external.title")}</h4>
-      <div className={`engines-local-row${external.current ? " engines-local-row--active" : ""}`}>
-        <div className="engines-local-row-main">
-          {external.current && (
-            <div className="engines-local-badges">
-              <span className="engines-local-model-name">{external.current}</span>
-              <StatusBadge tone="success" dot>{t("engines:local.states.active")}</StatusBadge>
-            </div>
-          )}
-          <p className="settings-help">{t("engines:local.external.help")}</p>
-        </div>
-        <div className="engines-local-row-actions">
-          <Button variant="secondary" size="sm" onClick={external.hasProviders ? external.onChoose : external.onSetup}>
-            {external.hasProviders ? t("engines:local.external.choose") : t("engines:local.external.setup")}
-          </Button>
+    <section className="settings-section engines-local-external" aria-labelledby={titleId}>
+      <h4 id={titleId} className="ui-group-title">{t("engines:local.external.title")}</h4>
+      <div className="ui-group">
+        <div className="ui-group-row engines-local-row">
+          <div className="engines-local-row-main">
+            {external.current && (
+              <div className="engines-local-badges">
+                <span className="engines-local-model-name">{external.current}</span>
+                <StatusBadge tone="success" dot>{t("engines:local.states.active")}</StatusBadge>
+              </div>
+            )}
+            <p className="settings-help">{t("engines:local.external.help")}</p>
+          </div>
+          <div className="engines-local-row-actions">
+            <Button variant="secondary" size="sm" onClick={external.hasProviders ? external.onChoose : external.onSetup}>
+              {external.hasProviders ? t("engines:local.external.choose") : t("engines:local.external.setup")}
+            </Button>
+          </div>
         </div>
       </div>
     </section>

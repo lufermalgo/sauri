@@ -59,12 +59,14 @@ interface ProviderDialogProps {
   /** Called with the provider as the API holds it after every step that changed it. */
   onChanged: (provider: EngineProvider) => void;
   onClose: () => void;
+  /** Deletes the provider being edited: the screen closes this sheet and asks for confirmation. */
+  onDelete?: () => void;
 }
 
-/** Links or edits one provider of a fixed kind in a single dialog: its logo and type, name, address, key and the
- * on/off switch. A key is typed into a password field that is never preloaded; once saved only its last
+/** Links or edits one provider of a fixed kind in a single dialog: its logo and type, name, address, key, the
+ * on/off switch and, when editing, «Eliminar». A key is typed into a password field that is never preloaded; once saved only its last
  * four characters appear, as the field's placeholder. The primary button saves and tests the connection in one go. */
-export function ProviderDialog({ provider, kind, kinds, linked, onChanged, onClose }: ProviderDialogProps) {
+export function ProviderDialog({ provider, kind, kinds, linked, onChanged, onClose, onDelete }: ProviderDialogProps) {
   const { t } = useT();
   const ids = useId();
   const [current, setCurrent] = useState<EngineProvider | null>(provider);
@@ -289,15 +291,13 @@ export function ProviderDialog({ provider, kind, kinds, linked, onChanged, onClo
             <button
               type="button"
               role="switch"
-              className="settings-switch"
+              className="ui-switch"
               aria-checked={enabled}
               aria-labelledby={`${ids}-enabled`}
               aria-describedby={`${ids}-enabled-help`}
               disabled={busy}
               onClick={() => setEnabled(!enabled)}
-            >
-              <span className="settings-switch-thumb" aria-hidden="true" />
-            </button>
+            />
           </div>
           <span id={`${ids}-enabled-help`} className="settings-help">{t("engines:dialog.enabledHelp")}</span>
         </div>
@@ -309,6 +309,11 @@ export function ProviderDialog({ provider, kind, kinds, linked, onChanged, onClo
         </div>
 
         <div className="ui-dialog-actions">
+          {current && onDelete && (
+            <Button variant="ghost" className="engines-dialog-delete" disabled={busy} onClick={onDelete}>
+              {t("engines:card.remove", { name: current.label })}
+            </Button>
+          )}
           <Button variant="secondary" onClick={onClose} disabled={busy}>
             {outcome || current ? t("engines:dialog.done") : t("engines:dialog.cancel")}
           </Button>
