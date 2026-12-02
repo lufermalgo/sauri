@@ -11,13 +11,14 @@ below. Before opening a pull request, follow [`rules/WORKFLOW.md`](rules/WORKFLO
 
 | Term | Means here | Not to be confused with |
 |---|---|---|
-| **app** | `desktop/`, the Electron app for Mac. It starts, watches and updates every other process. | The portal. |
+| **app** | `desktop/`, the Electron app for Mac, Windows and Linux. It starts, watches and updates every other process. | The portal. |
 | **portal** | `frontend/`, the React UI, served by the API and shown inside the app or a browser. | A website. |
 | **extension** | `extension/`, the Chrome extension that records a browser tab and hands it to the app. | The app. |
 | **API / worker** | `backend/app`: FastAPI for requests, the worker for the processing pipeline. Both own the domain. | The engines. |
 | **engine** | A native service behind a stable HTTP contract: `asr-engine` (transcription), `diar-engine` (speakers), `llm-engine` (summaries), `host-engine` (models and provider keys). | A provider. |
 | **provider** | Who does a task: the local engine, or an external service the user connects (an OpenAI-compatible API, Deepgram, AssemblyAI…). | An engine. |
-| **runtime** | The relocatable bundle the app ships: Python, PostgreSQL, ffmpeg and the engine binaries. | Node/Electron. |
+| **runtime** | The relocatable bundle the app ships, one per platform: Python, PostgreSQL, ffmpeg and the engine binaries. | Node/Electron. |
+| **platform** | One of the three systems Sauri ships for: macOS on Apple silicon, Windows x64, Linux x64 (Ubuntu). What differs between them lives in `desktop/src/main/platform/` and `backend/engine-common/sauri_engine_common/portable.py`. | A provider. |
 | **component** | A large download installed on first run or later (models, the speaker runtime), pinned by SHA-256. | An npm package. |
 | **meeting / recording** | A meeting is what the user sees; its recording is the audio/video file behind it. | A session. |
 | **transcript** | Word-level text with timestamps and a speaker per word. | A summary. |
@@ -58,7 +59,7 @@ rules/       engineering guides (this folder is the "read on demand" part of thi
 
 Each rule says how it is enforced: `[gate]` = a command or CI fails; `[review]` = checked in review.
 
-1. **Local first.** Audio, transcripts, summaries and speaker names stay on the user's Mac. Anything that leaves it
+1. **Local first.** Audio, transcripts, summaries and speaker names stay on the user's computer. Anything that leaves it
    goes to a provider the user connected on purpose, and the app shows what leaves and where before it does.
    `[review]`
 2. **Loopback only.** The app's services listen on `127.0.0.1`; only paired extension IDs may talk to the app; native
@@ -101,6 +102,15 @@ Each rule says how it is enforced: `[gate]` = a command or CI fails; `[review]` 
 18. **Proof, not claims.** A green typecheck is not proof. Behaviour changes are exercised in the running app
     (`npm run desktop:dev`); UI changes come with screenshots. Anything not exercised is reported `UNVERIFIED`.
     `[review]`
+19. **One change, three platforms.** Every feature and fix works on macOS, Windows and Linux, or the pull request says
+    which platform it is for and why. Shared code never branches on the operating system: anything that differs goes in
+    the platform layer (`desktop/src/main/platform/{mac,win,linux}.ts`, `sauri_engine_common/portable.py`) behind one
+    interface, with a test per platform. A change to the macOS path keeps its characterization tests green.
+    `[gate]` CI runs the tests on macOS behaviour, `windows-latest` and `ubuntu-22.04` (portable checks); `[review]`
+20. **One version, every platform.** A release carries the same version for every platform that is ready, built from
+    the same commit, and follows the order in [`rules/RELEASE.md`](rules/RELEASE.md#release-order): downloadable
+    components first, then the catalog, then the app, then the landing. A platform is published only after its
+    clean-machine end-to-end test passed on that commit. `[review]` release checklist
 
 ### Code comments
 
@@ -121,6 +131,6 @@ self-review → checks and runtime proof → pull request with verification and 
 | Which checks to run; fixing a bug or a failing test | [`rules/TESTING.md`](rules/TESTING.md) |
 | Privacy, fixtures and the public-safe gate | [`rules/PRIVACY.md`](rules/PRIVACY.md) |
 | Why something is the way it is | [`rules/DECISIONS.md`](rules/DECISIONS.md) |
-| Cutting a release (maintainers) | [`rules/RELEASE.md`](rules/RELEASE.md) |
+| Cutting a release, for every platform (maintainers) | [`rules/RELEASE.md`](rules/RELEASE.md) |
 | Colours, type, components | [`DESIGN.md`](DESIGN.md) |
 | Security reports | [`SECURITY.md`](SECURITY.md) |
