@@ -100,9 +100,14 @@ export interface WindowState {
   fullScreen: boolean;
 }
 
+/** Which system the texts name: the Mac's Finder and menu bar, or Windows' and Linux's own names. */
+export type OsFamily = "mac" | "windows" | "linux";
+
 export interface SauriDesktop {
   /** Missing in app versions that kept the system's title bar. */
   titleBar?: TitleBar;
+  /** Missing in app versions that ran only on a Mac. */
+  os?: OsFamily;
   /**
    * `sidebar`: the window draws macOS's sidebar material under a transparent page, so the portal leaves its side
    * panel see-through. Missing when the app keeps an opaque window (the default).

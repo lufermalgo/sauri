@@ -7,15 +7,25 @@ import {
   type Language,
 } from "./languages";
 
+import { currentOs, type OsFamily, withOsForms } from "./os";
+
 export * from "./languages";
+
+let textOs: OsFamily = currentOs();
+
+function resources(os: OsFamily) {
+  const forOs = (namespaces: Resources) =>
+    Object.fromEntries(Object.entries(namespaces).map(([namespace, tree]) => [namespace, withOsForms(tree, os)])) as Resources;
+  return { es: forOs(es), en: forOs(en) };
+}
 
 /**
  * Both languages are bundled (the extension pages and the page overlay cannot load files on demand),
  * and registered synchronously on import, so tests and early code can call `t` right away. Spanish is
- * the default and the fallback.
+ * the default and the fallback. The texts name the system Chrome runs on (`./os`).
  */
 void i18n.use(initReactI18next).init({
-  resources: { es, en },
+  resources: resources(textOs),
   lng: DEFAULT_LANGUAGE,
   fallbackLng: DEFAULT_LANGUAGE,
   supportedLngs: [...SUPPORTED_LANGUAGES],
@@ -35,6 +45,18 @@ export const t = i18n.t.bind(i18n) as TranslateFn;
 /** `useTranslation` for the whole extension: `const { t } = useT()` re-renders on a language change. */
 export function useT() {
   return useTranslation<Namespace[]>();
+}
+
+/** The system the texts name; set at start-up from Chrome. Tests switch it before rendering. */
+export function setTextOs(os: OsFamily): void {
+  textOs = os;
+  for (const [language, namespaces] of Object.entries(resources(os))) {
+    for (const [namespace, tree] of Object.entries(namespaces)) i18n.addResourceBundle(language, namespace, tree, true, true);
+  }
+}
+
+export function currentTextOs(): OsFamily {
+  return textOs;
 }
 
 /** Keeps `<html lang>` in step with the active language (extension pages only). */

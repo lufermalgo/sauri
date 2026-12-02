@@ -40,7 +40,9 @@
     "starting": "Preparando motores…",
     "startingHint": "Las reuniones nuevas empiezan a procesarse en cuanto terminen de arrancar.",
     "problem": "Una parte de Sauri no arrancó",
-    "problemHint": "Las reuniones esperan hasta que se recupere; Sauri lo sigue intentando. Los detalles están en «Abrir registros», en el icono de Sauri de la barra de menús."
+    "problemHint": "Las reuniones esperan hasta que se recupere; Sauri lo sigue intentando. Los detalles están en «Abrir registros», en el icono de Sauri de la barra de menús.",
+    "problemHint_windows": "Las reuniones esperan hasta que se recupere; Sauri lo sigue intentando. Los detalles están en «Abrir registros», en el icono de Sauri de la bandeja del sistema.",
+    "problemHint_linux": "Las reuniones esperan hasta que se recupere; Sauri lo sigue intentando. Los detalles están en «Abrir registros», en el icono de Sauri de la bandeja del sistema."
   },
   "sources": {
     "label": "Fuentes de la biblioteca",

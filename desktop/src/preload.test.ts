@@ -35,6 +35,7 @@ describe("portal preload", () => {
       "onRelocateProgress",
       "onServicesStatus",
       "onWindowState",
+      "os",
       "relocate",
       "titleBar",
       "updates",

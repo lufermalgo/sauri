@@ -12,6 +12,7 @@ import {
   updateStatusOf,
   windowStateOf,
 } from "./shared/portal-api.ts";
+import { osFamily } from "./shared/os.ts";
 
 /** Listens on one main-process channel; the portal never sees the IPC event, only a checked copy of the payload. */
 function listen<T>(channel: string, check: (value: unknown) => T | null, listener: (value: T) => void): () => void {
@@ -27,6 +28,7 @@ function listen<T>(channel: string, check: (value: unknown) => T | null, listene
 
 const api: PortalDesktopApi = {
   titleBar: portalTitleBar(process.platform),
+  os: osFamily(process.platform),
   ...(process.argv.includes(VIBRANCY_ARG) ? { vibrancy: "sidebar" as const } : {}),
   getWindowState: () => ipcRenderer.invoke(PORTAL_CHANNELS.windowState),
   onWindowState: (listener) => listen(PORTAL_CHANNELS.windowChanged, windowStateOf, listener),

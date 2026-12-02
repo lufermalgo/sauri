@@ -73,6 +73,8 @@
     "intro": "These are the folders where Sauri keeps your data. You can move them to another disk: Sauri copies everything, checks the copy and only then starts using the new folder.",
     "browserOnly": "Open the Sauri app to change folders.",
     "browserOnlyHelp": "This browser cannot reach your Mac's folders. In the Sauri app you can see how much space each one takes and move it.",
+    "browserOnlyHelp_windows": "This browser cannot reach your computer's folders. In the Sauri app you can see how much space each one takes and move it.",
+    "browserOnlyHelp_linux": "This browser cannot reach your computer's folders. In the Sauri app you can see how much space each one takes and move it.",
     "loading": "Measuring the folders…",
     "loadError": "I couldn't read the folders.",
     "retry": "Try again",
@@ -87,7 +89,9 @@
       },
       "models": {
         "label": "Models",
-        "hint": "AI models installed on this Mac."
+        "hint": "AI models installed on this Mac.",
+        "hint_windows": "AI models installed on this computer.",
+        "hint_linux": "AI models installed on this computer."
       }
     },
     "used": "Uses {{size}}",
@@ -105,7 +109,9 @@
       "restarting": "Starting Sauri again…",
       "restartingDatabase": "Restarting the database…",
       "confirm_trash": "Answer in the window that opened: do you want to move the previous folder to the Trash?",
+      "confirm_trash_windows": "Answer in the window that opened: do you want to move the previous folder to the Recycle Bin?",
       "trashing": "Moving the previous folder to the Trash…",
+      "trashing_windows": "Moving the previous folder to the Recycle Bin…",
       "bytes": "{{done}} of {{total}}",
       "label": "Progress of moving the {{kind}} folder",
       "lessThanMinute": "Less than a minute left to finish the copy.",
@@ -115,6 +121,7 @@
     },
     "moved": "Done: {{kind}} is now in {{path}}. The previous folder is still intact.",
     "movedTrashed": "Done: {{kind}} is now in {{path}}. The previous folder was moved to the Trash.",
+    "movedTrashed_windows": "Done: {{kind}} is now in {{path}}. The previous folder was moved to the Recycle Bin.",
     "errors": {
       "processing_one": "{{count}} meeting is being processed. Wait for it to finish before changing folders.",
       "processing_other": "{{count}} meetings are being processed. Wait for them to finish before changing folders.",

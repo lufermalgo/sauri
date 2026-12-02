@@ -7,7 +7,8 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain, Menu, nativeTheme, shell } from "electron";
-import { formatGigabytes, type Locale, type MessageKey, plural, t } from "../i18n.ts";
+import { formatGigabytes, type Locale, type MessageKey, plural, setTextOs, t } from "../i18n.ts";
+import { osFamily } from "../shared/os.ts";
 import { PORTAL_CHANNELS, type RelocateResult, type ServicesStatus, type WindowState } from "../shared/portal-api.ts";
 import { nativeVibrancy, portalPreloadArguments, portalWindowFrame, setupWindowFrame } from "./window-frame.ts";
 import { ABOUT_WINDOW_SIZE, aboutView, isRepositoryUrl } from "./about.ts";
@@ -48,6 +49,7 @@ import {
 } from "./uninstall.ts";
 
 const DIST = import.meta.dirname;
+setTextOs(osFamily(process.platform));
 const dev = process.env.SAURI_DEV === "1" || !app.isPackaged;
 // SAURI_DESKTOP_HOME and SAURI_API_PORT isolate a test run (a temporary home, another port block) in development
 // and in the installed app alike; a normal launch from Finder sets neither.
