@@ -1,6 +1,7 @@
 // Internal paths (what the user never chooses) and user folders (recordings, database, models) with their
 // `.sauri-folder` markers, so the core never starts on an empty or foreign folder.
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import { FOLDER_KINDS, type FolderKind, type UserFolders } from "../shared/folders.ts";
@@ -53,6 +54,22 @@ export function socketPath(runDir: string, port: number): string {
     throw new PathError("socket_path_too_long", socket);
   }
   return socket;
+}
+
+/**
+ * The runtime of a development run: SAURI_RUNTIME_DIR, else the platform's build cache (Windows
+ * %LOCALAPPDATA%\sauri-runtime-build\runtime-current; macOS ~/Library/Caches/sauri-runtime-build/runtime-current).
+ */
+export function devRuntimeDir(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: Platform = currentPlatform(),
+  home: string = os.homedir(),
+): string {
+  return (
+    env.SAURI_RUNTIME_DIR ??
+    platform.devRuntimeDir?.(env) ??
+    path.join(home, "Library", "Caches", "sauri-runtime-build", "runtime-current")
+  );
 }
 
 export function ensurePrivateDir(dir: string, platform: Platform = currentPlatform()): void {

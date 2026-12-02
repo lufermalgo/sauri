@@ -7,6 +7,7 @@
 //   error      the isotype plus a solid badge with a knocked-out "!" at the bottom-right corner
 // The canvas is 18 pt (36 px at 2x), the usual menu-bar icon height; the isotype is 15 pt (30 px) and the
 // badge uses the spare corner, so the isotype stays the same size and place in every state.
+// Windows has no template images: the same shapes are drawn at 16 and 32 px in white or black for the taskbar.
 export type IconState = "starting" | "ready" | "processing" | "error";
 
 export const ICON_SIZE = 36; // 18 pt at 2x
@@ -72,23 +73,41 @@ function badgeCovers(state: IconState, px: number, py: number): boolean {
   return false;
 }
 
-/** Black-on-transparent BGRA pixels for the state at 36 x 36 px (alpha carries the shape). */
-export function iconPixels(state: IconState): Buffer {
-  const pixels = Buffer.alloc(ICON_SIZE * ICON_SIZE * 4);
+/** An RGB colour; the macOS template image is black, the Windows tray picks white or black for its taskbar. */
+export type Rgb = readonly [number, number, number];
+export const BLACK: Rgb = [0, 0, 0];
+export const WHITE: Rgb = [255, 255, 255];
+
+/**
+ * BGRA pixels for the state at `size` x `size` px, `color` on transparent (alpha carries the shape). The drawing is
+ * laid out on the 36 px canvas and sampled at the requested size, so 36 px black is the macOS template image.
+ */
+export function iconPixels(state: IconState, size: number = ICON_SIZE, color: Rgb = BLACK): Buffer {
+  const pixels = Buffer.alloc(size * size * 4);
   const hasBadge = state === "processing" || state === "error";
-  for (let y = 0; y < ICON_SIZE; y += 1) {
-    for (let x = 0; x < ICON_SIZE; x += 1) {
+  const scale = ICON_SIZE / size;
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
       let covered = 0;
       for (let sy = 0; sy < SAMPLES; sy += 1) {
         for (let sx = 0; sx < SAMPLES; sx += 1) {
-          const px = x + (sx + 0.5) / SAMPLES;
-          const py = y + (sy + 0.5) / SAMPLES;
+          const px = (x + (sx + 0.5) / SAMPLES) * scale;
+          const py = (y + (sy + 0.5) / SAMPLES) * scale;
           const nearBadge = hasBadge && Math.hypot(px - BADGE.x, py - BADGE.y) <= KNOCKOUT;
           if (nearBadge ? badgeCovers(state, px, py) : isotypeCovers(state, px / SCALE, py / SCALE)) covered += 1;
         }
       }
-      pixels[(y * ICON_SIZE + x) * 4 + 3] = Math.round((covered * 255) / (SAMPLES * SAMPLES));
+      const at = (y * size + x) * 4;
+      const alpha = Math.round((covered * 255) / (SAMPLES * SAMPLES));
+      // Premultiplied, as Electron reads raw bitmaps: a transparent pixel stays all zero.
+      pixels[at] = Math.round((color[2] * alpha) / 255);
+      pixels[at + 1] = Math.round((color[1] * alpha) / 255);
+      pixels[at + 2] = Math.round((color[0] * alpha) / 255);
+      pixels[at + 3] = alpha;
     }
   }
   return pixels;
 }
+
+/** The Windows tray's sizes: 16 px at 100 % and 32 px at 200 % scaling. */
+export const WINDOWS_TRAY_SIZES = [16, 32] as const;

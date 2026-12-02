@@ -10,7 +10,9 @@ export type PlatformErrorCode =
   | "not_implemented_on_linux"
   | "unsupported_platform"
   /** A bundle could not be copied into place during an update swap. */
-  | "copy_failed";
+  | "copy_failed"
+  /** A path that a Windows helper script cannot carry safely (a quote or a line break). */
+  | "unsafe_path";
 
 export class PlatformError extends Error {
   constructor(
@@ -53,6 +55,32 @@ export interface StopCommand {
   env: Record<string, string>;
 }
 
+/** What a swap that finishes after this process exits needs to report a failure (Windows, design D10). */
+export interface SwapInfo {
+  /** The version being installed. */
+  version: string;
+  /** The pgdata copy made before the migration; restored on the next start when the swap fails. */
+  backup: string;
+}
+
+/** A detached command that runs after this process exits (the uninstall's second pass). */
+export interface AfterExitCommand {
+  command: string;
+  args: string[];
+  /** Windows: started hidden and not detached, so the console programs it runs never open a window. */
+  hidden?: boolean;
+  /** Windows: `args` are already quoted for cmd.exe and pass as they are. */
+  verbatimArguments?: boolean;
+  /** Where it runs: never inside a folder it deletes. */
+  cwd?: string;
+}
+
+/** A range of TCP ports the system keeps for itself (Windows `excludedportrange`), both ends included. */
+export interface PortRange {
+  start: number;
+  end: number;
+}
+
 export interface UpdateStrategy {
   /** The release asset this platform installs: "Sauri-<v>-mac-arm64.zip", "Sauri-<v>-win-x64.zip"… */
   assetName(version: string): string;
@@ -64,8 +92,13 @@ export interface UpdateStrategy {
   bundleMarker(appPath: string): string;
   /** Where an app carries its runtime, sources and portal (`Contents/Resources` on macOS). */
   resourcesDir(appPath: string): string;
-  /** Puts the staged app in place of the current one; the old one comes back when that fails. */
-  swap(current: string, staged: string): Promise<void>;
+  /**
+   * Puts the staged app in place of the current one; the old one comes back when that fails. Where the running app
+   * cannot be replaced (`relaunchesItself`), it only starts a helper that does it once this process has exited.
+   */
+  swap(current: string, staged: string, info?: SwapInfo): Promise<void>;
+  /** True when the swap's helper opens the new version itself, so the app only quits (absent: false). */
+  readonly relaunchesItself?: boolean;
 }
 
 export interface Platform {
@@ -122,7 +155,22 @@ export interface Platform {
    * A detached command that waits for `pid` to end, then removes `targets` again without following links; null when
    * this platform has no such second pass yet (the uninstall itself already removed them once).
    */
-  afterExitSweep(pid: number, targets: string[]): { command: string; args: string[] } | null;
+  afterExitSweep(pid: number, targets: string[], opts?: { appDir?: string }): AfterExitCommand | null;
+  /**
+   * Files in use cannot be deleted while Sauri runs (Windows): what the uninstall cannot remove now, and the app
+   * itself (`appDir` of the sweep), go with the after-exit sweep. Absent: false.
+   */
+  readonly deletesAfterExit?: boolean;
+  /** The installed app's folder for this executable, or null; absent where the app is a macOS-style bundle. */
+  installedApp?(execPath: string, env: NodeJS.ProcessEnv): string | null;
+  /** Ports the system reserves, where no service can listen (absent: none). */
+  excludedPortRanges?(): Promise<PortRange[]>;
+  /** Extra environment of the host and LLM engines: where provider keys are kept (absent: none). */
+  providerSecretsEnv?(paths: AppPaths): Record<string, string>;
+  /** The runtime of a development run without SAURI_RUNTIME_DIR (absent: the macOS build cache). */
+  devRuntimeDir?(env: NodeJS.ProcessEnv): string;
+  /** Where the platform reports a problem it does not fail on (an ACL it could not set). */
+  useLog?(line: (text: string) => void): void;
   /** Registers the installed app to open at login (the caller skips development runs). */
   setLaunchAtLogin(on: boolean, app: LoginItems): void;
   readonly update: UpdateStrategy;

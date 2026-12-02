@@ -4,7 +4,7 @@ import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
-import { currentPlatform, type Platform, type StopCommand } from "./platform/index.ts";
+import { currentPlatform, hideWindow, type Platform, type StopCommand } from "./platform/index.ts";
 
 export const ROTATE_BYTES = 20 * 1024 * 1024;
 
@@ -188,7 +188,7 @@ export class Supervisor extends EventEmitter {
       env: this.spec.env,
       stdio: [launch.stdin, "pipe", "pipe"],
       detached: launch.detached,
-      ...(launch.windowsHide ? { windowsHide: true } : {}),
+      ...hideWindow(this.platform),
     });
     this.child = child;
     child.stdout?.on("data", (chunk: Buffer) => log.write(chunk));
@@ -312,8 +312,13 @@ export async function httpHealth(url: string, headers: Record<string, string> = 
   }
 }
 
-export function commandHealth(command: string, args: string[], env: Record<string, string>): Promise<boolean> {
+export function commandHealth(
+  command: string,
+  args: string[],
+  env: Record<string, string>,
+  platform: Platform = currentPlatform(),
+): Promise<boolean> {
   return new Promise((resolve) => {
-    execFile(command, args, { env, timeout: 3000 }, (error) => resolve(!error));
+    execFile(command, args, { env, timeout: 3000, ...hideWindow(platform) }, (error) => resolve(!error));
   });
 }

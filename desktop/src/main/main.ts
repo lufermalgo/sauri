@@ -2,9 +2,7 @@
 // the menu-bar icon; the engines and then the worker start behind the open window. Closing the window keeps the
 // services running; quitting asks first when meetings are being processed.
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain, Menu, nativeTheme, shell } from "electron";
 import { formatGigabytes, type Locale, type MessageKey, plural, setTextOs, t } from "../i18n.ts";
@@ -15,9 +13,19 @@ import { ABOUT_WINDOW_SIZE, aboutView, isRepositoryUrl } from "./about.ts";
 import { ABOUT_CHANNELS } from "../shared/about-api.ts";
 import { setLaunchAtLogin } from "./autostart.ts";
 import { type AppConfig, ConfigError, loadConfig, phaseADone, saveConfig } from "./config.ts";
-import { appPaths, FOLDER_KINDS, type FolderKind, folderProblems, PathError, type UserFolders } from "./paths.ts";
+import {
+  appPaths,
+  devRuntimeDir,
+  FOLDER_KINDS,
+  type FolderKind,
+  folderProblems,
+  PathError,
+  type UserFolders,
+} from "./paths.ts";
+import { currentPlatform } from "./platform/index.ts";
+import { startAfterExit } from "./platform/run.ts";
 import { folderUsage, relocate } from "./relocate.ts";
-import { busyPorts, DEFAULT_API_PORT, portPlan } from "./ports.ts";
+import { DEFAULT_API_PORT, portPlan, unavailablePorts } from "./ports.ts";
 import {
   bundleLayout,
   checkDatabaseAddress,
@@ -33,7 +41,7 @@ import {
 } from "./services.ts";
 import { releaseSource } from "./releases.ts";
 import { UpdateController } from "./update-menu.ts";
-import { type ApplyDeps, migrateOnStart, swapBundle } from "./updater.ts";
+import { type ApplyDeps, migrateOnStart, recoverFailedSwap, swapBundle } from "./updater.ts";
 import { SetupController } from "./setup.ts";
 import { fetchLocalStatus } from "./status.ts";
 import { RotatingLog } from "./supervisor.ts";
@@ -50,6 +58,7 @@ import {
 } from "./uninstall.ts";
 
 const DIST = import.meta.dirname;
+const platform = currentPlatform();
 setTextOs(osFamily(process.platform));
 const dev = process.env.SAURI_DEV === "1" || !app.isPackaged;
 // SAURI_DESKTOP_HOME and SAURI_API_PORT isolate a test run (a temporary home, another port block) in development
@@ -63,8 +72,7 @@ function resolveLayout(): Layout {
   if (!dev) return resourcesLayout(process.resourcesPath);
   const repo = path.resolve(DIST, "..", "..");
   return {
-    runtimeDir:
-      process.env.SAURI_RUNTIME_DIR ?? path.join(os.homedir(), "Library", "Caches", "sauri-runtime-build", "runtime-current"),
+    runtimeDir: devRuntimeDir(process.env, platform),
     sourceRoot: repo,
     portalDir: process.env.SAURI_PORTAL_DIR ?? path.join(repo, "desktop", ".dev-portal"),
   };
@@ -79,6 +87,7 @@ if (!single) app.quit();
 
 const layout = resolveLayout();
 const log = new RotatingLog(path.join(paths.logsDir, "desktop.log"));
+platform.useLog?.((line) => log.line(line));
 let config: AppConfig;
 let core: Core | undefined;
 let tray: SauriTray | undefined;
@@ -292,14 +301,15 @@ function updateDeps(): Omit<ApplyDeps, "log"> {
     swap: swapBundle,
     applied: (version) => {
       update({ appVersionOfData: version });
-      fs.rmSync(paths.updatesDir, { recursive: true, force: true });
+      // On Windows the swap helper still needs the staged app there; it cleans up after itself.
+      if (!platform.update.relaunchesItself) fs.rmSync(paths.updatesDir, { recursive: true, force: true });
     },
-    relaunch: () => {
+    relaunch: (restart) => {
       quitting = true;
       updater?.stop();
       tray?.destroy();
       log.close();
-      app.relaunch({ execPath: process.execPath, args: process.argv.slice(1) });
+      if (restart) app.relaunch({ execPath: process.execPath, args: process.argv.slice(1) });
       app.exit(0);
     },
   };
@@ -443,8 +453,22 @@ async function startServices(): Promise<void> {
     const kind = t(locale(), `folder.${problem.kind}`).toLowerCase();
     return showError(t(locale(), `error.folder.${problem.reason}`, { kind, path: problem.path }));
   }
-  const busy = await busyPorts(startupPortsToCheck(ports));
+  const busy = await unavailablePorts(startupPortsToCheck(ports), platform);
   if (busy.length > 0) return showError(t(locale(), "error.ports", { ports: busy.join(", ") }));
+  if (!core?.databaseRunning) {
+    // Windows: an update swapped after the last exit did not go in; its data migration is undone before anything starts.
+    const failedSwap = recoverFailedSwap({ updatesDir: paths.updatesDir, databaseDir: folders.database, log: (line) => log.line(line) });
+    // Without a copy to restore, the startup migration below reports the problem instead.
+    if (failedSwap?.restored) {
+      update({ appVersionOfData: app.getVersion() });
+      void dialog.showMessageBox({
+        type: "warning",
+        message: t(locale(), "update.failed.title"),
+        detail: t(locale(), "update.failed.generic"),
+        buttons: [t(locale(), "update.ok")],
+      });
+    }
+  }
   try {
     checkDatabaseAddress(paths);
   } catch (error) {
@@ -626,6 +650,7 @@ async function uninstallFlow(): Promise<void> {
       log.close();
     },
     trash: (target) => shell.trashItem(target),
+    afterExit: platform.deletesAfterExit === true,
   });
   if (!report) return;
   const bundle = appBundleOf(process.execPath, app.isPackaged);
@@ -637,8 +662,14 @@ async function uninstallFlow(): Promise<void> {
     buttons: [t(locale(), "uninstall.done.close")],
   });
   // Electron may write its profile and logs again while it exits: remove them once more after the exit.
-  const sweep = afterExitSweep(process.pid, internalPaths(paths, dev ? undefined : APP_ID));
-  if (sweep) spawn(sweep.command, sweep.args, { detached: true, stdio: "ignore" }).unref();
+  // Windows: the app's own uninstaller removes it once Sauri has exited.
+  const appDir = platform.deletesAfterExit && report.appRemoved && bundle ? bundle.path : undefined;
+  try {
+    const sweep = afterExitSweep(process.pid, internalPaths(paths, dev ? undefined : APP_ID), platform, { appDir });
+    if (sweep) startAfterExit(sweep);
+  } catch (error) {
+    log.line(`uninstall: after-exit sweep not started (${error instanceof Error ? error.message : String(error)})`);
+  }
   app.exit(0);
 }
 

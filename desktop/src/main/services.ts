@@ -7,7 +7,7 @@ import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import { type AppPaths, ensurePrivateDir, pgDataDir, socketPath, type UserFolders } from "./paths.ts";
-import { currentPlatform, type Platform } from "./platform/index.ts";
+import { currentPlatform, hideWindow, type Platform } from "./platform/index.ts";
 import type { ServicesStatus } from "../shared/portal-api.ts";
 import { type PortPlan, portsToCheck } from "./ports.ts";
 import { loopbackDownloadEnv, releasesRepo } from "./releases.ts";
@@ -263,6 +263,8 @@ export function engineEnv(ctx: ServiceContext, name: EngineName): Record<string,
   } else {
     env.SAURI_ENGINE_TOKEN_FILE = secretFile(paths, "engine_token");
   }
+  // The two engines that read provider keys learn where the platform keeps them (Windows: DPAPI files).
+  if (name === "host" || name === "llm") Object.assign(env, platformOf(ctx).providerSecretsEnv?.(paths) ?? {});
   if (name === "asr") {
     env.WHISPER_CLI = exe(ctx, ["bin"], "whisper-cli");
     env.SAURI_ASR_VAD_CLI = exe(ctx, ["bin"], "whisper-vad-speech-segments");
@@ -305,7 +307,12 @@ export function postgresSpec(ctx: ServiceContext): ServiceSpec {
     pidFile: path.join(ctx.paths.runDir, "postgres.pid"),
     processMarker: pgdata,
     health: () =>
-      commandHealth(exe(ctx, ["pg", "bin"], "pg_isready"), ["-q", ...postgresAddressArgs(ctx), "-U", DB_USER, "-d", "postgres"], env),
+      commandHealth(
+        exe(ctx, ["pg", "bin"], "pg_isready"),
+        ["-q", ...postgresAddressArgs(ctx), "-U", DB_USER, "-d", "postgres"],
+        env,
+        platformOf(ctx),
+      ),
     // SIGINT is PostgreSQL's fast shutdown; only the postmaster is signalled.
     stopSignal: "SIGINT",
     stopTimeoutMs: 30_000,
@@ -542,11 +549,16 @@ export function enginePlans(ctx: ServiceContext, names: readonly EngineName[] = 
 export function runOnce(
   command: string,
   args: string[],
-  opts: { env: Record<string, string>; cwd?: string; log: RotatingLog; timeoutMs?: number },
+  opts: { env: Record<string, string>; cwd?: string; log: RotatingLog; timeoutMs?: number; platform?: Platform },
 ): Promise<{ code: number | null; stdout: string }> {
   return new Promise((resolve) => {
     opts.log.line(`running ${path.basename(command)} ${args[0] ?? ""}`);
-    const child = spawn(command, args, { env: opts.env, cwd: opts.cwd, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(command, args, {
+      env: opts.env,
+      cwd: opts.cwd,
+      stdio: ["ignore", "pipe", "pipe"],
+      ...hideWindow(opts.platform ?? currentPlatform()),
+    });
     const out: Buffer[] = [];
     child.stdout.on("data", (chunk: Buffer) => {
       out.push(chunk);
@@ -565,6 +577,16 @@ export function runOnce(
     });
   });
 }
+
+/**
+ * Over TCP only the `sauri` role may connect, only from 127.0.0.1 and only with its password (design D6): initdb's
+ * own file also allows every role, IPv6 and replication.
+ */
+export const TCP_PG_HBA = [
+  "# Written by Sauri: only the sauri role, only from this computer, only with its password.",
+  `host all ${DB_USER} ${PG_TCP_HOST}/32 scram-sha-256`,
+  "",
+].join("\n");
 
 /** `initdb` into a temporary folder renamed at the end: an interrupted run never leaves a half cluster. */
 export async function initDatabase(ctx: ServiceContext, log: RotatingLog): Promise<void> {
@@ -586,9 +608,10 @@ export async function initDatabase(ctx: ServiceContext, log: RotatingLog): Promi
       "UTF8",
       "--no-locale",
     ],
-    { env: baseEnv(ctx), log },
+    { env: baseEnv(ctx), log, platform: platformOf(ctx) },
   );
   if (result.code !== 0) throw new CoreError("initdb_failed");
+  if (platformOf(ctx).database.transport === "tcp") fs.writeFileSync(path.join(staging, "pg_hba.conf"), TCP_PG_HBA);
   fs.rmSync(pgdata, { recursive: true, force: true });
   fs.renameSync(staging, pgdata);
 }
@@ -600,14 +623,19 @@ function pgClientEnv(ctx: ServiceContext): Record<string, string> {
 /** Creates the `sauri` database on first use, then applies the Alembic chain. */
 export async function prepareDatabase(ctx: ServiceContext, log: RotatingLog): Promise<void> {
   const server = [...postgresAddressArgs(ctx), "-U", DB_USER];
+  const platform = platformOf(ctx);
   const exists = await runOnce(
     exe(ctx, ["pg", "bin"], "psql"),
     [...server, "-d", "postgres", "-tAc", `SELECT 1 FROM pg_database WHERE datname = '${DB_NAME}'`],
-    { env: pgClientEnv(ctx), log },
+    { env: pgClientEnv(ctx), log, platform },
   );
   if (exists.code !== 0) throw new CoreError("database_unreachable");
   if (exists.stdout.trim() !== "1") {
-    const created = await runOnce(exe(ctx, ["pg", "bin"], "createdb"), [...server, DB_NAME], { env: pgClientEnv(ctx), log });
+    const created = await runOnce(exe(ctx, ["pg", "bin"], "createdb"), [...server, DB_NAME], {
+      env: pgClientEnv(ctx),
+      log,
+      platform,
+    });
     if (created.code !== 0) throw new CoreError("createdb_failed");
   }
   const migrated = await runOnce(python(ctx), ["-m", "alembic", "upgrade", "head"], {
@@ -615,6 +643,7 @@ export async function prepareDatabase(ctx: ServiceContext, log: RotatingLog): Pr
     cwd: backendDir(ctx),
     log,
     timeoutMs: 600_000,
+    platform,
   });
   if (migrated.code !== 0) throw new CoreError("migration_failed");
 }
@@ -627,6 +656,7 @@ export async function bootstrapLocalUser(ctx: ServiceContext, name: string, log:
     env: coreEnv(ctx, { api: false }),
     cwd: backendDir(ctx),
     log,
+    platform: platformOf(ctx),
   });
   const id = result.stdout.trim().split("\n").pop() ?? "";
   if (result.code !== 0 || !UUID.test(id)) throw new CoreError("bootstrap_failed");
