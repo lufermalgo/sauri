@@ -1,35 +1,18 @@
 // Internal paths (what the user never chooses) and user folders (recordings, database, models) with their
 // `.sauri-folder` markers, so the core never starts on an empty or foreign folder.
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 import { FOLDER_KINDS, type FolderKind, type UserFolders } from "../shared/folders.ts";
+import { type AppPaths, currentPlatform, type Platform } from "./platform/index.ts";
 
-export { FOLDER_KINDS, type FolderKind, type UserFolders };
+export { FOLDER_KINDS, type AppPaths, type FolderKind, type UserFolders };
 
 export const MARKER_FILE = ".sauri-folder";
 /** macOS `sun_path` holds 104 bytes including the final NUL. */
 export const MAX_SOCKET_PATH_BYTES = 103;
 /** The socket and the lock file PostgreSQL creates next to it. */
 const SOCKET_LOCK_SUFFIX = ".lock";
-
-export interface AppPaths {
-  dev: boolean;
-  home: string;
-  dataDir: string;
-  configFile: string;
-  secretsDir: string;
-  runDir: string;
-  enginesDir: string;
-  /** Downloadable components (the speaker runtime) once installed (design D9, D11). */
-  componentsDir: string;
-  /** Downloaded and verified app versions waiting to be applied (design D12). */
-  updatesDir: string;
-  cacheDir: string;
-  electronDir: string;
-  logsDir: string;
-}
 
 export class PathError extends Error {
   constructor(
@@ -44,24 +27,8 @@ export class PathError extends Error {
  * Where Sauri keeps its internal state. Development uses `Sauri-dev` so it never touches the real installation.
  * `home` replaces the user's home folder for an isolated test run (SAURI_DESKTOP_HOME).
  */
-export function appPaths(opts: { dev: boolean; home?: string }): AppPaths {
-  const home = path.resolve(opts.home ?? os.homedir());
-  const name = opts.dev ? "Sauri-dev" : "Sauri";
-  const dataDir = path.join(home, "Library", "Application Support", name);
-  return {
-    dev: opts.dev,
-    home,
-    dataDir,
-    configFile: path.join(dataDir, "config.json"),
-    secretsDir: path.join(dataDir, "secrets"),
-    runDir: path.join(dataDir, "run"),
-    enginesDir: path.join(dataDir, "engines"),
-    componentsDir: path.join(dataDir, "components"),
-    updatesDir: path.join(dataDir, "updates"),
-    cacheDir: path.join(dataDir, "cache"),
-    electronDir: path.join(dataDir, "electron"),
-    logsDir: path.join(home, "Library", "Logs", name),
-  };
+export function appPaths(opts: { dev: boolean; home?: string }, platform: Platform = currentPlatform()): AppPaths {
+  return platform.appPaths({ dev: opts.dev, home: opts.home, env: process.env });
 }
 
 /** Default user folders: `~/Sauri/{Recordings,Database,Models}` (`~/Sauri-dev/...` in development), in English
@@ -88,9 +55,8 @@ export function socketPath(runDir: string, port: number): string {
   return socket;
 }
 
-export function ensurePrivateDir(dir: string): void {
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  fs.chmodSync(dir, 0o700);
+export function ensurePrivateDir(dir: string, platform: Platform = currentPlatform()): void {
+  platform.makePrivateDir(dir);
 }
 
 export interface Marker {

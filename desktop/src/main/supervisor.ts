@@ -4,6 +4,7 @@ import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
+import { currentPlatform, type Platform, type StopCommand } from "./platform/index.ts";
 
 export const ROTATE_BYTES = 20 * 1024 * 1024;
 
@@ -70,6 +71,8 @@ export interface ServiceSpec {
   stopTimeoutMs?: number;
   /** Signal the whole process group (helpers included). PostgreSQL wants only its postmaster signalled. */
   killGroup?: boolean;
+  /** Where the platform cannot signal (Windows), the program that stops this service in order. */
+  stopCommand?: StopCommand;
 }
 
 export interface SupervisorOptions {
@@ -106,35 +109,24 @@ export function isAlive(pid: number): boolean {
   }
 }
 
-function commandLine(pid: number): Promise<string> {
-  return new Promise((resolve) => {
-    execFile("/bin/ps", ["-p", String(pid), "-o", "command="], (error, stdout) => resolve(error ? "" : stdout));
-  });
-}
-
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function signal(pid: number, sig: NodeJS.Signals, group: boolean): void {
-  try {
-    process.kill(group ? -pid : pid, sig);
-  } catch {
-    // already gone
-  }
-}
-
 /** Ends a copy of this service left running by an app that died without stopping it. */
-export async function reapStale(spec: ServiceSpec, log: RotatingLog): Promise<void> {
+export async function reapStale(spec: ServiceSpec, log: RotatingLog, platform: Platform = currentPlatform()): Promise<void> {
   if (!spec.pidFile || !fs.existsSync(spec.pidFile)) return;
   const pid = Number(fs.readFileSync(spec.pidFile, "utf8").trim());
   if (Number.isInteger(pid) && pid > 1 && isAlive(pid)) {
-    const command = await commandLine(pid);
+    const command = await platform.commandLine(pid);
     if (spec.processMarker && command.includes(spec.processMarker)) {
       log.line(`ending ${spec.name} left running by a previous session (PID ${pid})`);
       const group = spec.killGroup !== false;
-      signal(pid, spec.stopSignal ?? "SIGTERM", group);
-      const until = Date.now() + (spec.stopTimeoutMs ?? 10_000);
+      const asked = platform.requestStop(
+        { pid },
+        { signal: spec.stopSignal ?? "SIGTERM", group, stopCommand: spec.stopCommand },
+      );
+      const until = Date.now() + (asked ? (spec.stopTimeoutMs ?? 10_000) : 0);
       while (isAlive(pid) && Date.now() < until) await sleep(100);
-      if (isAlive(pid)) signal(pid, "SIGKILL", group);
+      if (isAlive(pid)) platform.forceStop(pid, group);
     }
   }
   fs.rmSync(spec.pidFile, { force: true });
@@ -156,6 +148,7 @@ export class Supervisor extends EventEmitter {
   constructor(
     readonly spec: ServiceSpec,
     options: Partial<SupervisorOptions> = {},
+    private readonly platform: Platform = currentPlatform(),
   ) {
     super();
     this.options = { ...DEFAULT_OPTIONS, ...options };
@@ -179,7 +172,7 @@ export class Supervisor extends EventEmitter {
   async start(): Promise<void> {
     if (this.current !== "idle") return;
     this.log = new RotatingLog(this.spec.logFile, this.options.rotateBytes);
-    await reapStale(this.spec, this.log);
+    await reapStale(this.spec, this.log, this.platform);
     this.spawnChild();
   }
 
@@ -189,11 +182,13 @@ export class Supervisor extends EventEmitter {
     const startedAt = Date.now();
     this.setState("starting");
     log.line(`starting ${this.spec.name}`);
+    const launch = this.platform.serviceSpawn;
     const child = spawn(this.spec.command, this.spec.args, {
       cwd: this.spec.cwd,
       env: this.spec.env,
-      stdio: ["ignore", "pipe", "pipe"],
-      detached: true,
+      stdio: [launch.stdin, "pipe", "pipe"],
+      detached: launch.detached,
+      ...(launch.windowsHide ? { windowsHide: true } : {}),
     });
     this.child = child;
     child.stdout?.on("data", (chunk: Buffer) => log.write(chunk));
@@ -290,14 +285,19 @@ export class Supervisor extends EventEmitter {
       if (!child?.pid || child.exitCode !== null || child.signalCode !== null) return close();
       const pid = child.pid;
       const group = this.spec.killGroup !== false;
-      const force = setTimeout(() => signal(pid, "SIGKILL", group), this.spec.stopTimeoutMs ?? 10_000);
+      const platform = this.platform;
+      const force = setTimeout(() => platform.forceStop(pid, group), this.spec.stopTimeoutMs ?? 10_000);
       child.once("exit", () => {
         clearTimeout(force);
         // Helpers in the service's group must not outlive it.
-        if (group) signal(pid, "SIGKILL", true);
+        if (group && platform.killGroupAfterExit) platform.forceStop(pid, true);
         close();
       });
-      signal(pid, this.spec.stopSignal ?? "SIGTERM", group);
+      const stopCommand = this.spec.stopCommand;
+      if (!platform.requestStop({ pid, child }, { signal: this.spec.stopSignal ?? "SIGTERM", group, stopCommand })) {
+        clearTimeout(force);
+        platform.forceStop(pid, group);
+      }
     });
     return this.stopping;
   }

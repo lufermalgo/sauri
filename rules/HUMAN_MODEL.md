@@ -46,7 +46,7 @@ Other processes:
 | Logs | `~/Library/Logs/Sauri/` | `~/Library/Logs/Sauri-dev/` |
 | Runtime (Python, PostgreSQL, ffmpeg, whisper.cpp, llama.cpp) | inside `Sauri.app/Contents/Resources/runtime` | `~/Library/Caches/sauri-runtime-build/runtime-current` (`SAURI_RUNTIME_DIR`) |
 
-Inside app support (`desktop/src/main/paths.ts`, `appPaths`):
+Inside app support (`desktop/src/main/paths.ts`, `appPaths`; the per-OS values live in `desktop/src/main/platform/`):
 
 | Path | Holds |
 |---|---|
@@ -170,7 +170,7 @@ local apps such as Ollama or LM Studio, Deepgram, AssemblyAI, a ChatGPT plan sig
 
 | Path | What |
 |---|---|
-| `desktop/src/main/` | Electron main: `services.ts` (what runs), `ports.ts`, `paths.ts`, `config.ts`, `setup.ts`, `updater.ts`, `releases.ts`, `tray.ts`, `relocate.ts` (move folders), `uninstall.ts`. |
+| `desktop/src/main/` | Electron main: `services.ts` (what runs), `ports.ts`, `paths.ts`, `config.ts`, `setup.ts`, `updater.ts`, `releases.ts`, `tray.ts`, `relocate.ts` (move folders), `uninstall.ts`, `platform/` (what differs per OS: paths, service environment, process control, database transport, updater; `mac.ts`, `win.ts`). |
 | `desktop/scripts/` | `build-runtime.sh`, `stage.mjs`, `verify-package.mjs`, `package-diar-component.sh`, `dev.mjs`. |
 | `desktop/electron-builder.json`, `runtime-manifest.json` | Packaging config; pinned runtime artifacts. |
 | `backend/app/` | API and worker: `ingestion`, `meetings`, `transcription`, `diarization`, `summaries`, `engines`, `media`, `local`, `auth`, `infra`, `retention`, `thumbnails`, `portal`. |

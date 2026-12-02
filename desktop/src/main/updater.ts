@@ -4,17 +4,19 @@
 //
 //   check  → the release feed (GitHub Releases of the download place) names a newer x.y.z with its zip and .sha256
 //   stage  → the zip is downloaded (resumable .part, size-capped, only allowed hosts), checked against its .sha256,
-//            unpacked with ditto into updates/<version>/ and its Info.plist version confirmed
+//            unpacked into updates/<version>/ (ditto on macOS) and its declared version confirmed
 //   apply  → only with nothing processing: stop the services, copy pgdata to <database>/backups/pgdata-<from>
 //            (only the last copy is kept), run `alembic upgrade head` with the staged core, then swap Sauri.app and
 //            relaunch; on any failure restore pgdata from the copy, keep the old app and say why
 //
 // Only HTTP requests leave the Mac (the feed and the files); they carry no user data, cookie or token.
-import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { currentPlatform, type Platform, PlatformError } from "./platform/index.ts";
 import { allowedUrl, type ReleaseSource } from "./releases.ts";
+
+export { run } from "./platform/run.ts";
 
 export const CHECK_EVERY_MS = 6 * 3600_000;
 /** The first automatic check waits for the services to settle. */
@@ -24,7 +26,7 @@ const FEED_MAX_BYTES = 2 << 20;
 const USER_AGENT = "Sauri-Desktop";
 const STAGED_FILE = "staged.json";
 
-export const zipName = (version: string) => `Sauri-${version}-mac-arm64.zip`;
+export const zipName = (version: string, platform: Platform = currentPlatform()) => platform.update.assetName(version);
 
 export class UpdateError extends Error {
   constructor(
@@ -78,7 +80,7 @@ function assetOf(raw: FeedAsset[], name: string): ReleaseAsset | null {
  * The newest published release above `current` that carries this Mac's zip and its .sha256, or null. Drafts,
  * pre-releases, tags that are not x.y.z (the components' `diar-…` tags) and releases without the files are skipped.
  */
-export function pickRelease(feed: unknown, current: string): Release | null {
+export function pickRelease(feed: unknown, current: string, platform: Platform = currentPlatform()): Release | null {
   const list = Array.isArray(feed) ? feed : feed && typeof feed === "object" ? [feed] : [];
   let best: Release | null = null;
   for (const item of list as Record<string, unknown>[]) {
@@ -87,8 +89,8 @@ export function pickRelease(feed: unknown, current: string): Release | null {
     const newer = compareVersions(version, current);
     if (newer === null || newer <= 0) continue;
     const assets = Array.isArray(item.assets) ? (item.assets as FeedAsset[]) : [];
-    const zip = assetOf(assets, zipName(version));
-    const sha256 = assetOf(assets, `${zipName(version)}.sha256`);
+    const zip = assetOf(assets, zipName(version, platform));
+    const sha256 = assetOf(assets, `${zipName(version, platform)}.sha256`);
     if (!zip || !sha256) continue;
     if (!best || (compareVersions(version, best.version) ?? 0) > 0) best = { version, zip, sha256 };
   }
@@ -211,16 +213,6 @@ export function sha256File(file: string): Promise<string> {
   });
 }
 
-export function run(command: string, args: string[]): Promise<{ code: number | null; stdout: string }> {
-  return new Promise((resolve) => {
-    const child = spawn(command, args, { stdio: ["ignore", "pipe", "ignore"] });
-    const out: Buffer[] = [];
-    child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
-    child.once("error", () => resolve({ code: null, stdout: "" }));
-    child.once("close", (code) => resolve({ code, stdout: Buffer.concat(out).toString("utf8") }));
-  });
-}
-
 export interface Staged {
   version: string;
   /** The unpacked Sauri.app, ready to be moved into place. */
@@ -235,22 +227,20 @@ export function stagedFile(updatesDir: string): string {
 }
 
 /** The staged version still on disk, or null. */
-export function readStaged(updatesDir: string): Staged | null {
+export function readStaged(updatesDir: string, platform: Platform = currentPlatform()): Staged | null {
   try {
     const value = JSON.parse(fs.readFileSync(stagedFile(updatesDir), "utf8")) as Staged;
     if (typeof value.version !== "string" || typeof value.appPath !== "string") return null;
-    if (!fs.existsSync(path.join(value.appPath, "Contents", "Info.plist"))) return null;
+    if (!fs.existsSync(platform.update.bundleMarker(value.appPath))) return null;
     return value;
   } catch {
     return null;
   }
 }
 
-/** The version an app bundle declares (CFBundleShortVersionString). */
-export async function bundleVersion(appPath: string): Promise<string | null> {
-  const plist = path.join(appPath, "Contents", "Info.plist");
-  const result = await run("/usr/bin/plutil", ["-extract", "CFBundleShortVersionString", "raw", "-o", "-", plist]);
-  return result.code === 0 ? result.stdout.trim() : null;
+/** The version an app declares (CFBundleShortVersionString on macOS). */
+export async function bundleVersion(appPath: string, platform: Platform = currentPlatform()): Promise<string | null> {
+  return platform.update.stagedVersion(appPath);
 }
 
 /** Downloads, checks and unpacks `release` under `updatesDir`; any failure leaves nothing behind. */
@@ -260,8 +250,9 @@ export async function stageRelease(
   updatesDir: string,
   fetchImpl: Fetch = fetch,
   onProgress?: (done: number, total: number) => void,
+  platform: Platform = currentPlatform(),
 ): Promise<Staged> {
-  const existing = readStaged(updatesDir);
+  const existing = readStaged(updatesDir, platform);
   if (existing?.version === release.version) return existing;
   const dir = path.join(updatesDir, release.version);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -282,10 +273,9 @@ export async function stageRelease(
     }
     fs.rmSync(unpacked, { recursive: true, force: true });
     fs.mkdirSync(unpacked, { mode: 0o700 });
-    // ditto keeps the bundle's links, modes and signature, as Finder does.
-    if ((await run("/usr/bin/ditto", ["-x", "-k", zipPath, unpacked])).code !== 0) throw new UpdateError("unzip_failed");
-    const appPath = path.join(unpacked, "Sauri.app");
-    if ((await bundleVersion(appPath)) !== release.version) throw new UpdateError("staged_version_mismatch");
+    const appPath = await platform.update.unpack(zipPath, unpacked);
+    if (!appPath) throw new UpdateError("unzip_failed");
+    if ((await bundleVersion(appPath, platform)) !== release.version) throw new UpdateError("staged_version_mismatch");
     const staged: Staged = { version: release.version, appPath, zipPath, sha256: actual };
     // An older staged version goes away: only one waits at a time.
     for (const entry of fs.readdirSync(updatesDir)) {
@@ -351,33 +341,14 @@ export function restorePgdata(databaseDir: string, backup: string): void {
   fs.renameSync(incoming, pgdata);
 }
 
-/** Moves a bundle; across disks (EXDEV) it is copied with ditto and the source removed. */
-async function moveBundle(from: string, to: string): Promise<void> {
+/** Swaps the running app for the staged one; the old one comes back if the new one cannot go in. */
+export async function swapBundle(current: string, staged: string, platform: Platform = currentPlatform()): Promise<void> {
   try {
-    fs.renameSync(from, to);
+    await platform.update.swap(current, staged);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
-    if ((await run("/usr/bin/ditto", [from, to])).code !== 0) {
-      fs.rmSync(to, { recursive: true, force: true });
-      throw new UpdateError("copy_failed");
-    }
-    fs.rmSync(from, { recursive: true, force: true });
-  }
-}
-
-/** Swaps the running bundle for the staged one; the old one comes back if the new one cannot go in. */
-export async function swapBundle(current: string, staged: string): Promise<void> {
-  const previous = path.join(path.dirname(current), `.${path.basename(current, ".app")}-previous.app`);
-  fs.rmSync(previous, { recursive: true, force: true });
-  fs.renameSync(current, previous);
-  try {
-    await moveBundle(staged, current);
-  } catch (error) {
-    fs.rmSync(current, { recursive: true, force: true });
-    fs.renameSync(previous, current);
+    if (error instanceof PlatformError && error.code === "copy_failed") throw new UpdateError("copy_failed");
     throw error;
   }
-  fs.rmSync(previous, { recursive: true, force: true });
 }
 
 export interface AppBundleInfo {

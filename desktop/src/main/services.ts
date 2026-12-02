@@ -1,18 +1,22 @@
 // What runs, in which order, and with which environment (design component 1 table and startup diagram):
-// PostgreSQL on a private socket, migrations, the API (with the portal), the worker, then the engines.
+// PostgreSQL (a private socket, or loopback TCP where the platform needs it), migrations, the API (with the portal),
+// the worker, then the engines.
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import { type AppPaths, ensurePrivateDir, pgDataDir, socketPath, type UserFolders } from "./paths.ts";
+import { currentPlatform, type Platform } from "./platform/index.ts";
 import type { ServicesStatus } from "../shared/portal-api.ts";
-import type { PortPlan } from "./ports.ts";
+import { type PortPlan, portsToCheck } from "./ports.ts";
 import { loopbackDownloadEnv, releasesRepo } from "./releases.ts";
 import { commandHealth, httpHealth, RotatingLog, type ServiceSpec, Supervisor } from "./supervisor.ts";
 
-/** PostgreSQL listens on no TCP port; the number only names its socket file. */
+/** Over a socket PostgreSQL listens on no TCP port; the number only names its socket file. */
 export const PG_SOCKET_PORT = 5432;
+/** PostgreSQL's address when the platform reaches it over TCP (design D6). */
+const PG_TCP_HOST = "127.0.0.1";
 export const DB_USER = "sauri";
 export const DB_NAME = "sauri";
 /**
@@ -53,9 +57,9 @@ export function resourcesLayout(resources: string): Layout {
   };
 }
 
-/** The layout of a Sauri.app bundle, such as a staged update whose core runs the migration (design D12). */
-export function bundleLayout(appPath: string): Layout {
-  return resourcesLayout(path.join(appPath, "Contents", "Resources"));
+/** The layout of an installed app, such as a staged update whose core runs the migration (design D12). */
+export function bundleLayout(appPath: string, platform: Platform = currentPlatform()): Layout {
+  return resourcesLayout(platform.update.resourcesDir(appPath));
 }
 
 export interface ServiceContext {
@@ -66,6 +70,28 @@ export interface ServiceContext {
   localUserId?: string;
   /** The app's version, reported by the API's /health so the extension can tell which Sauri it reached. */
   appVersion?: string;
+  /** The operating system's specifics; the running one unless a test picks another. */
+  platform?: Platform;
+}
+
+const platformOf = (ctx: ServiceContext): Platform => ctx.platform ?? currentPlatform();
+
+/** The TCP port PostgreSQL listens on, or the number that names its socket file. */
+export function postgresPort(ports: PortPlan, platform: Platform = currentPlatform()): number {
+  const db = platform.database;
+  return db.transport === "tcp" ? ports.api + db.portOffset : PG_SOCKET_PORT;
+}
+
+/** Ports that must be free before anything starts: the block, plus PostgreSQL's when it listens on TCP. */
+export function startupPortsToCheck(ports: PortPlan, platform: Platform = currentPlatform()): number[] {
+  const list = portsToCheck(ports);
+  if (platform.database.transport !== "tcp") return list;
+  return [...list, postgresPort(ports, platform)].sort((a, b) => a - b);
+}
+
+/** Fails with `socket_path_too_long` when the platform's PostgreSQL socket would not fit; TCP has no such limit. */
+export function checkDatabaseAddress(paths: AppPaths, platform: Platform = currentPlatform()): void {
+  if (platform.database.transport === "socket") socketPath(paths.runDir, PG_SOCKET_PORT);
 }
 
 export class CoreError extends Error {
@@ -103,28 +129,36 @@ export function readSecret(paths: AppPaths, name: SecretName): string {
 }
 
 const bin = (ctx: ServiceContext, ...parts: string[]) => path.join(ctx.layout.runtimeDir, ...parts);
-const python = (ctx: ServiceContext) => bin(ctx, "python", "bin", "python3");
+/** A runtime binary under `<runtime>/<dir…>` by its bare name (the platform adds ".exe" where needed). */
+const exe = (ctx: ServiceContext, dir: string[], name: string) => platformOf(ctx).executable(bin(ctx, ...dir), name);
+const python = (ctx: ServiceContext) => platformOf(ctx).pythonExecutable(ctx.layout.runtimeDir);
 const backendDir = (ctx: ServiceContext) => path.join(ctx.layout.sourceRoot, "backend");
 const enginesConfig = (ctx: ServiceContext, file: string) => path.join(ctx.layout.sourceRoot, "scripts", "engines", file);
+const pathList = (ctx: ServiceContext, items: string[]) => items.join(platformOf(ctx).pathListSeparator);
 
 /** A minimal environment: nothing from the developer's shell (a stray DATABASE_URL, say) reaches a service. */
 export function baseEnv(ctx: ServiceContext): Record<string, string> {
-  const env: Record<string, string> = {
-    PATH: [bin(ctx, "bin"), bin(ctx, "pg", "bin"), "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(":"),
-    HOME: process.env.HOME ?? ctx.paths.home,
-    LANG: process.env.LANG || "en_US.UTF-8",
-    TMPDIR: process.env.TMPDIR || "/tmp",
-    PYTHONNOUSERSITE: "1",
-    PYTHONSAFEPATH: "1",
-    PYTHONUNBUFFERED: "1",
-    PYTHONPYCACHEPREFIX: path.join(ctx.paths.cacheDir, "pycache"),
-  };
-  for (const key of ["USER", "LOGNAME"]) if (process.env[key]) env[key] = process.env[key] as string;
-  return env;
+  return platformOf(ctx).baseEnv({
+    runtimeDir: ctx.layout.runtimeDir,
+    home: ctx.paths.home,
+    cacheDir: ctx.paths.cacheDir,
+    env: process.env,
+  });
 }
 
 export function databaseUrl(ctx: ServiceContext): string {
+  const platform = platformOf(ctx);
+  if (platform.database.transport === "tcp") {
+    return `postgresql+asyncpg://${DB_USER}@${PG_TCP_HOST}:${postgresPort(ctx.ports, platform)}/${DB_NAME}`;
+  }
   return `postgresql+asyncpg://${DB_USER}@/${DB_NAME}?host=${encodeURIComponent(ctx.paths.runDir)}`;
+}
+
+/** How the PostgreSQL clients (pg_isready, psql, createdb) reach the server. */
+export function postgresAddressArgs(ctx: ServiceContext): string[] {
+  const platform = platformOf(ctx);
+  const port = String(postgresPort(ctx.ports, platform));
+  return platform.database.transport === "tcp" ? ["-h", PG_TCP_HOST, "-p", port] : ["-h", ctx.paths.runDir, "-p", port];
 }
 
 /** Environment of the API (`api: true`) and the worker, which never holds the management token. */
@@ -132,7 +166,7 @@ export function coreEnv(ctx: ServiceContext, opts: { api: boolean }): Record<str
   const { ports } = ctx;
   const env: Record<string, string> = {
     ...baseEnv(ctx),
-    PYTHONPATH: [backendDir(ctx), bin(ctx, "components", "core")].join(":"),
+    PYTHONPATH: pathList(ctx, [backendDir(ctx), bin(ctx, "components", "core")]),
     APP_ENV: "production",
     SAURI_AUTH_MODE: "local",
     SAURI_LOCAL_TOKEN_FILE: secretFile(ctx.paths, "local_token"),
@@ -202,7 +236,7 @@ export function engineEnv(ctx: ServiceContext, name: EngineName): Record<string,
   const { paths, folders } = ctx;
   const env: Record<string, string> = {
     ...baseEnv(ctx),
-    PYTHONPATH: [path.join(backendDir(ctx), "engine-common"), componentDir(ctx, name)].join(":"),
+    PYTHONPATH: pathList(ctx, [path.join(backendDir(ctx), "engine-common"), componentDir(ctx, name)]),
     SAURI_RECORDING_CAPABILITY_KEY_FILE: secretFile(paths, "recording_capability_key"),
     SAURI_MODELS_DIR: folders.models,
     SAURI_RECORDINGS_DIR: folders.recordings,
@@ -212,7 +246,7 @@ export function engineEnv(ctx: ServiceContext, name: EngineName): Record<string,
     // Managed engines install inside Sauri's own folder, never the developer's ~/.local/share/sauri.
     SAURI_PARAKEET_HOME: parakeetHome(paths),
     // The runtime's own fluidaudiocli, next to its resource bundle; ensureParakeetProvenance vouches for it.
-    SAURI_PARAKEET_CLI: bin(ctx, "bin", "fluidaudiocli"),
+    SAURI_PARAKEET_CLI: exe(ctx, ["bin"], "fluidaudiocli"),
     SAURI_DIAR_VENV: path.join(paths.enginesDir, "diar-venv"),
     SAURI_HF_TOKEN_FILE: path.join(paths.secretsDir, "hf_token"),
   };
@@ -230,54 +264,52 @@ export function engineEnv(ctx: ServiceContext, name: EngineName): Record<string,
     env.SAURI_ENGINE_TOKEN_FILE = secretFile(paths, "engine_token");
   }
   if (name === "asr") {
-    env.WHISPER_CLI = bin(ctx, "bin", "whisper-cli");
-    env.SAURI_ASR_VAD_CLI = bin(ctx, "bin", "whisper-vad-speech-segments");
+    env.WHISPER_CLI = exe(ctx, ["bin"], "whisper-cli");
+    env.SAURI_ASR_VAD_CLI = exe(ctx, ["bin"], "whisper-vad-speech-segments");
     env.ASR_MODEL_PATH = path.join(folders.models, ASR_MODEL_FILE);
     env.SAURI_ASR_VAD_MODEL_PATH = path.join(folders.models, VAD_MODEL_FILE);
     // asr_assets.provenance_path() is <SAURI_ASR_VENV>/../asr-provenance/provenance.json.
     env.SAURI_ASR_VENV = path.join(paths.enginesDir, "asr-venv");
   }
   if (name === "llm") {
-    env.SAURI_LLAMA_SERVER = bin(ctx, "bin", "llama-server");
+    env.SAURI_LLAMA_SERVER = exe(ctx, ["bin"], "llama-server");
     env.SAURI_LLM_MODEL_FILE = path.join(folders.models, LLM_MODEL_FILE);
     env.SAURI_LLAMA_PORT = String(ctx.ports.llama);
   }
   return env;
 }
 
+/** Arguments that put PostgreSQL on its private socket (no TCP), or on 127.0.0.1 only (design D6). */
+function postgresListenArgs(ctx: ServiceContext): string[] {
+  const platform = platformOf(ctx);
+  const port = String(postgresPort(ctx.ports, platform));
+  if (platform.database.transport === "tcp") return ["-p", port, "-c", `listen_addresses=${PG_TCP_HOST}`];
+  socketPath(ctx.paths.runDir, PG_SOCKET_PORT);
+  return ["-k", ctx.paths.runDir, "-p", port, "-c", "listen_addresses=", "-c", "unix_socket_permissions=0700"];
+}
+
 export function postgresSpec(ctx: ServiceContext): ServiceSpec {
   const pgdata = pgDataDir(ctx.folders);
-  socketPath(ctx.paths.runDir, PG_SOCKET_PORT);
+  const listen = postgresListenArgs(ctx);
   const env = baseEnv(ctx);
   return {
     name: "postgres",
-    command: bin(ctx, "pg", "bin", "postgres"),
-    args: [
-      "-D",
-      pgdata,
-      "-k",
-      ctx.paths.runDir,
-      "-p",
-      String(PG_SOCKET_PORT),
-      "-c",
-      "listen_addresses=",
-      "-c",
-      "unix_socket_permissions=0700",
-    ],
+    command: exe(ctx, ["pg", "bin"], "postgres"),
+    args: ["-D", pgdata, ...listen],
     env,
     logFile: path.join(ctx.paths.logsDir, "postgres.log"),
     pidFile: path.join(ctx.paths.runDir, "postgres.pid"),
     processMarker: pgdata,
     health: () =>
-      commandHealth(
-        bin(ctx, "pg", "bin", "pg_isready"),
-        ["-q", "-h", ctx.paths.runDir, "-p", String(PG_SOCKET_PORT), "-U", DB_USER, "-d", "postgres"],
-        env,
-      ),
+      commandHealth(exe(ctx, ["pg", "bin"], "pg_isready"), ["-q", ...postgresAddressArgs(ctx), "-U", DB_USER, "-d", "postgres"], env),
     // SIGINT is PostgreSQL's fast shutdown; only the postmaster is signalled.
     stopSignal: "SIGINT",
     stopTimeoutMs: 30_000,
     killGroup: false,
+    // Windows has no signals: the same fast shutdown through pg_ctl.
+    ...(platformOf(ctx).database.transport === "tcp"
+      ? { stopCommand: { command: exe(ctx, ["pg", "bin"], "pg_ctl"), args: ["stop", "-D", pgdata, "-m", "fast", "-w"], env } }
+      : {}),
   };
 }
 
@@ -374,8 +406,8 @@ export function ensureAsrProvenance(ctx: ServiceContext): boolean {
   const hashes = JSON.parse(fs.readFileSync(enginesConfig(ctx, "engine-hashes.json"), "utf8")) as {
     asr: { model_sha256: string; runtime_binary?: BinaryPin; vad: { model_sha256: string; runtime_binary?: BinaryPin } };
   };
-  const cli = bin(ctx, "bin", "whisper-cli");
-  const vad = bin(ctx, "bin", "whisper-vad-speech-segments");
+  const cli = exe(ctx, ["bin"], "whisper-cli");
+  const vad = exe(ctx, ["bin"], "whisper-vad-speech-segments");
   if (!matchesPin(cli, hashes.asr.runtime_binary) || !matchesPin(vad, hashes.asr.vad.runtime_binary)) return false;
   const record = {
     engine: "whisper.cpp",
@@ -385,7 +417,7 @@ export function ensureAsrProvenance(ctx: ServiceContext): boolean {
     vad_model_sha256: hashes.asr.vad.model_sha256,
   };
   const file = asrProvenanceFile(ctx.paths);
-  ensurePrivateDir(path.dirname(file));
+  ensurePrivateDir(path.dirname(file), platformOf(ctx));
   fs.writeFileSync(`${file}.tmp`, `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600 });
   fs.renameSync(`${file}.tmp`, file);
   return true;
@@ -408,11 +440,11 @@ export function ensureParakeetProvenance(ctx: ServiceContext): boolean {
     const fluid = manifest.artifacts.find((artifact) => artifact.name === "fluidaudio");
     const pin = fluid?.binaries?.fluidaudiocli?.sha256;
     const commit = hashes.parakeet?.source_commit;
-    const cli = bin(ctx, "bin", "fluidaudiocli");
+    const cli = exe(ctx, ["bin"], "fluidaudiocli");
     const present = fs.statSync(cli, { throwIfNoEntry: false })?.isFile() === true;
     if (pin && commit && fluid?.commit === commit && present && sha256(cli) === pin) {
       const record = { source_commit: commit, binary_sha256: pin, origin: "bundled" };
-      ensurePrivateDir(path.dirname(file));
+      ensurePrivateDir(path.dirname(file), platformOf(ctx));
       fs.writeFileSync(`${file}.tmp`, `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600 });
       fs.renameSync(`${file}.tmp`, file);
       return true;
@@ -509,7 +541,7 @@ export async function initDatabase(ctx: ServiceContext, log: RotatingLog): Promi
   const staging = `${pgdata}.init`;
   fs.rmSync(staging, { recursive: true, force: true });
   const result = await runOnce(
-    bin(ctx, "pg", "bin", "initdb"),
+    exe(ctx, ["pg", "bin"], "initdb"),
     [
       "-D",
       staging,
@@ -534,15 +566,15 @@ function pgClientEnv(ctx: ServiceContext): Record<string, string> {
 
 /** Creates the `sauri` database on first use, then applies the Alembic chain. */
 export async function prepareDatabase(ctx: ServiceContext, log: RotatingLog): Promise<void> {
-  const socket = ["-h", ctx.paths.runDir, "-p", String(PG_SOCKET_PORT), "-U", DB_USER];
+  const server = [...postgresAddressArgs(ctx), "-U", DB_USER];
   const exists = await runOnce(
-    bin(ctx, "pg", "bin", "psql"),
-    [...socket, "-d", "postgres", "-tAc", `SELECT 1 FROM pg_database WHERE datname = '${DB_NAME}'`],
+    exe(ctx, ["pg", "bin"], "psql"),
+    [...server, "-d", "postgres", "-tAc", `SELECT 1 FROM pg_database WHERE datname = '${DB_NAME}'`],
     { env: pgClientEnv(ctx), log },
   );
   if (exists.code !== 0) throw new CoreError("database_unreachable");
   if (exists.stdout.trim() !== "1") {
-    const created = await runOnce(bin(ctx, "pg", "bin", "createdb"), [...socket, DB_NAME], { env: pgClientEnv(ctx), log });
+    const created = await runOnce(exe(ctx, ["pg", "bin"], "createdb"), [...server, DB_NAME], { env: pgClientEnv(ctx), log });
     if (created.code !== 0) throw new CoreError("createdb_failed");
   }
   const migrated = await runOnce(python(ctx), ["-m", "alembic", "upgrade", "head"], {
@@ -592,7 +624,7 @@ export class Core extends EventEmitter {
 
   private async run(spec: ServiceSpec, readyMs: number): Promise<boolean> {
     const generation = this.generation;
-    const supervisor = new Supervisor(spec);
+    const supervisor = new Supervisor(spec, {}, platformOf(this.ctx));
     this.supervisors.set(spec.name, supervisor);
     this.pending.add(spec.name);
     supervisor.on("state", (state) => {
@@ -629,7 +661,7 @@ export class Core extends EventEmitter {
   /** PostgreSQL first: setup needs it before the API exists. */
   async startDatabase(): Promise<void> {
     if (this.supervisors.has("postgres")) return;
-    ensurePrivateDir(this.ctx.paths.runDir);
+    ensurePrivateDir(this.ctx.paths.runDir, platformOf(this.ctx));
     if (!(await this.run(postgresSpec(this.ctx), 60_000))) throw new CoreError("postgres_not_ready");
   }
 
