@@ -51,12 +51,18 @@ export function reasonText(recommendation: LocalRecommendation, hardware: LocalH
     case "fits":
       return minimum > 0 ? t("engines:local.reasons.fitsMinimum", { memory, minimum }) : t("engines:local.reasons.fits", { memory });
     case "reduced": {
-      const limited = params.limited_by === "metal" ? t("engines:local.limits.metal")
-        : params.limited_by === "macos" ? t("engines:local.limits.macos") : t("engines:local.limits.memory");
+      const limits: Record<string, string> = {
+        metal: t("engines:local.limits.metal"),
+        macos: t("engines:local.limits.macos"),
+        gpu: t("engines:local.limits.gpu"),
+        vram: t("engines:local.limits.vram"),
+      };
+      const limited = limits[String(params.limited_by)] ?? t("engines:local.limits.memory");
       return t("engines:local.reasons.reduced", { memory, better: String(params.better_id ?? ""), limit: limited });
     }
     case "no_local_model":
       if (params.needs === "macos") return t("engines:local.reasons.noModelMacos");
+      if (params.needs === "gpu" || params.needs === "vram") return t("engines:local.reasons.noModelGpu");
       return params.needs === "metal" ? t("engines:local.reasons.noModelMetal") : t("engines:local.reasons.noModelMemory", { memory, minimum });
     default:
       return t("engines:local.reasons.generic");
@@ -130,11 +136,21 @@ export function installedRows(options: readonly LocalModel[], job: LocalJob | nu
   );
 }
 
-/** True when this computer meets what the model asks for: memory, Metal and the macOS version. */
+/** The engines run on a graphics card: Metal on a Mac, CUDA or Vulkan on a PC. */
+function hasGpu(hardware: LocalHardware): boolean {
+  return hardware.metal || hardware.accel === "cuda" || hardware.accel === "vulkan";
+}
+
+/** True when this computer meets what the model asks for: memory, graphics card and the macOS version. */
 export function fitsHardware(model: LocalModel, hardware: LocalHardware): boolean {
   if (model.min_ram_gib > hardware.memory_gib) return false;
   if (model.requires.includes("metal") && !hardware.metal) return false;
+  if (model.requires.includes("gpu") && !hasGpu(hardware)) return false;
   if (model.min_macos && hardware.macos_major && hardware.macos_major < model.min_macos) return false;
+  // A Mac shares one memory (min_ram_gib covers it); a PC card has its own.
+  if (model.min_vram_gib && hardware.system !== "Darwin" && (!hasGpu(hardware) || (hardware.vram_gib ?? 0) < model.min_vram_gib)) {
+    return false;
+  }
   return true;
 }
 

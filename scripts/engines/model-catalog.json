@@ -12,10 +12,11 @@
       "size": 574041195,
       "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
       "min_ram_gib": 8,
-      "requires": ["metal"],
+      "requires": ["gpu"],
       "rank": 2,
       "status": "measured",
-      "default": true
+      "default": true,
+      "min_vram_gib": 2
     },
     {
       "id": "parakeet-tdt-0.6b-v3-ultra-coreml",
@@ -58,7 +59,8 @@
       "default": false,
       "preferred": true,
       "license": "CC-BY-4.0",
-      "attribution": "Parakeet-TDT-0.6B-v3 by NVIDIA (CC-BY-4.0), post-trained as parakeet-ultra by Moondream (CC-BY-4.0) and converted to Core ML by FluidInference (CC-BY-4.0); runs on FluidAudio (Apache-2.0). Changes: post-training, int8 encoder quantization and Core ML export."
+      "attribution": "Parakeet-TDT-0.6B-v3 by NVIDIA (CC-BY-4.0), post-trained as parakeet-ultra by Moondream (CC-BY-4.0) and converted to Core ML by FluidInference (CC-BY-4.0); runs on FluidAudio (Apache-2.0). Changes: post-training, int8 encoder quantization and Core ML export.",
+      "platforms": ["macos-arm64"]
     },
     {
       "id": "fluidaudio-cli",
@@ -73,7 +75,8 @@
       "rank": 0,
       "status": "measured",
       "default": false,
-      "license": "Apache-2.0"
+      "license": "Apache-2.0",
+      "platforms": ["macos-arm64"]
     },
     {
       "id": "whisper-small-q5_1",
@@ -121,7 +124,8 @@
       "requires": [],
       "rank": 2,
       "status": "measured",
-      "default": true
+      "default": true,
+      "min_vram_gib": 8
     },
     {
       "id": "qwen3.5-4b-q4_k_m",
@@ -151,7 +155,8 @@
       "requires": ["metal"],
       "rank": 1,
       "status": "measured",
-      "default": true
+      "default": true,
+      "platforms": ["macos-arm64"]
     },
     {
       "id": "diar-runtime",
@@ -176,7 +181,8 @@
       "status": "measured",
       "default": true,
       "license": "MIT",
-      "attribution": "Senko by narcotic-sh (MIT) with pyannote segmentation-3.0 (MIT) and CAM++ (Apache-2.0) weights, packed with its Python dependencies for Sauri's desktop app."
+      "attribution": "Senko by narcotic-sh (MIT) with pyannote segmentation-3.0 (MIT) and CAM++ (Apache-2.0) weights, packed with its Python dependencies for Sauri's desktop app.",
+      "platforms": ["macos-arm64"]
     }
   ]
 }

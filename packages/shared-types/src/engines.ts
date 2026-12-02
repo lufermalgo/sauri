@@ -248,6 +248,10 @@ export interface LocalHardware {
   /** Major version of macOS; 0 when unknown. */
   macos_major?: number;
   disk_free_bytes: number;
+  /** Windows and Linux: the card the engines use ("cuda", "vulkan") or "cpu"; "" on macOS. */
+  accel?: string;
+  /** Memory of that card in GiB; 0 without one. */
+  vram_gib?: number;
 }
 
 /** Catalog mark: `measured` by the team with real recordings, or an unmeasured `proposal`. */
@@ -318,6 +322,8 @@ export interface LocalModel {
   needs_ready?: boolean;
   /** Oldest macOS (major version) that can run it. */
   min_macos?: number | null;
+  /** Memory a PC graphics card needs for it; a Mac shares one memory and ignores it. */
+  min_vram_gib?: number | null;
   /** SPDX id of the license and the attribution text it requires. */
   license?: string | null;
   attribution?: string | null;
