@@ -39,6 +39,12 @@ CPYTHON_SHA256="a87ee63646c8f8438b7af3954b2135ed2af91d033c631f12a8f20af903046d06
 eval "$(grep -E '^(PG|OPUS|FFMPEG|WHISPER)_(VERSION|URL|SHA256|REPO|COMMIT)=' "$MAC_SCRIPT")"
 LLAMA_REPO="https://github.com/ggml-org/llama.cpp.git"
 
+# Headers, loader stub and glslc for ggml's Vulkan backend (Ubuntu 22.04's are too old and it has no glslc). Build
+# time only: the app uses the system's libvulkan.so.1 loader. Hash published by LunarG for this release.
+VULKAN_SDK_VERSION="1.4.363.1"
+VULKAN_SDK_URL="https://sdk.lunarg.com/sdk/download/1.4.363.1/linux/vulkansdk-linux-x86_64-1.4.363.1.tar.xz"
+VULKAN_SDK_SHA256="b7867d8ca658563813af666f34b93db87f1b1c7d9d69d97e924c210c7ba33eb8"
+
 GGML_FLAGS=(-DGGML_NATIVE=OFF -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON -DGGML_VULKAN=ON -DGGML_OPENMP=OFF
   -DBUILD_SHARED_LIBS=ON)
 if [[ "${SAURI_GGML_CUDA:-0}" == 1 ]]; then
@@ -100,6 +106,18 @@ build_python() {
   log "python: $CPYTHON_VERSION installed"
 }
 
+relocate_pg() {  # $ORIGIN search paths so bin/ and lib/postgresql/ reach lib/ wherever the runtime is unpacked
+  local file
+  while IFS= read -r -d '' file; do
+    [[ "$(head -c 4 "$file")" == $'\x7fELF' ]] || continue
+    case "$file" in
+      "$OUT/pg/bin/"*) patchelf --set-rpath '$ORIGIN/../lib' "$file" ;;
+      "$OUT/pg/lib/postgresql/"*) patchelf --set-rpath '$ORIGIN/..' "$file" ;;
+      *) patchelf --set-rpath '$ORIGIN' "$file" ;;
+    esac
+  done < <(find "$OUT/pg/bin" "$OUT/pg/lib" -type f -print0)
+}
+
 build_pg() {
   local key="$PG_VERSION $PG_SHA256 icu=no readline=no rpath=origin"
   stamp_ok pg "$key" && [[ -x "$OUT/pg/bin/postgres" ]] && { log "pg: up to date"; return; }
@@ -108,8 +126,7 @@ build_pg() {
   tar -xjf "$tarball" -C "$src" --strip-components 1
   rm -rf "$OUT/pg"
   log "pg: configuring $PG_VERSION"
-  # $ORIGIN-relative search paths: bin/ and lib/postgresql/ both reach lib/ wherever the runtime is unpacked.
-  (cd "$src" && LDFLAGS="-Wl,-rpath,\$\$ORIGIN/../lib -Wl,--enable-new-dtags" ./configure --prefix="$OUT/pg" \
+  (cd "$src" && ./configure --prefix="$OUT/pg" \
       --without-icu --without-readline --disable-rpath --without-openssl --without-gssapi --without-ldap \
       >"$WORK/pg-configure.log" 2>&1) \
     || { tail -30 "$WORK/pg-configure.log" >&2; die "PostgreSQL configure failed"; }
@@ -118,6 +135,7 @@ build_pg() {
     || { tail -30 "$WORK/pg-build.log" >&2; die "PostgreSQL build failed"; }
   rm -rf "$OUT/pg/include" "$OUT/pg/lib/pkgconfig" "$OUT/pg/lib/postgresql/pgxs"
   find "$OUT/pg/lib" -name '*.a' -delete
+  relocate_pg
   mkdir -p "$OUT/licenses/postgresql"; cp "$src/COPYRIGHT" "$OUT/licenses/postgresql/"
   rm -rf "$src"
   stamp_set pg "$key"
@@ -170,6 +188,17 @@ build_ffmpeg() {
   log "ffmpeg: $FFMPEG_VERSION installed"
 }
 
+use_vulkan_sdk() {
+  [[ -n "${VULKAN_SDK:-}" && -x "$VULKAN_SDK/bin/glslc" ]] && return
+  local tarball dest="$WORK/vulkan-sdk-$VULKAN_SDK_VERSION"
+  if [[ ! -x "$dest/x86_64/bin/glslc" ]]; then
+    tarball="$(fetch "$VULKAN_SDK_URL" "$VULKAN_SDK_SHA256")"
+    fresh_dir "$dest"; tar -xJf "$tarball" -C "$dest" --strip-components 1
+  fi
+  export VULKAN_SDK="$dest/x86_64" PATH="$dest/x86_64/bin:$PATH"
+  log "vulkan: SDK $VULKAN_SDK_VERSION ($("$VULKAN_SDK/bin/glslc" --version | head -1))"
+}
+
 install_ggml_tool() {  # install_ggml_tool <build dir> <tool dir name> <executables...>
   local build="$1" tool="$2"; shift 2
   local dest="$OUT/bin/$tool"; fresh_dir "$dest"
@@ -179,8 +208,9 @@ install_ggml_tool() {  # install_ggml_tool <build dir> <tool dir name> <executab
     ln -sfn "$tool/$exe" "$OUT/bin/$exe"
   done
   # Shared libraries (libggml*, libwhisper/libllama) and the dynamically loaded backends.
-  while IFS= read -r -d '' lib; do install -m 755 -s "$lib" "$dest/"; done \
-    < <(find "$build/bin" "$build/src" "$build/ggml/src" -maxdepth 3 -name '*.so*' -type f -print0 2>/dev/null)
+  while IFS= read -r -d '' lib; do cp -P "$lib" "$dest/"; done \
+    < <(find "$build/bin" "$build/src" "$build/ggml/src" -maxdepth 3 -name '*.so*' \( -type f -o -type l \) -print0 2>/dev/null)
+  find "$dest" -maxdepth 1 -name '*.so*' -type f -exec strip --strip-unneeded {} +
   ls "$dest"/libggml-cpu*.so >/dev/null 2>&1 || die "$tool: no CPU backend libraries were built"
   ls "$dest"/libggml-vulkan.so >/dev/null 2>&1 || die "$tool: no Vulkan backend was built"
 }
@@ -189,6 +219,7 @@ build_whisper() {
   local key="$WHISPER_COMMIT ${GGML_FLAGS[*]}"
   stamp_ok whisper "$key" && [[ -x "$OUT/bin/whisper/whisper-cli" ]] && { log "whisper: up to date"; return; }
   local src="$WORK/whisper-src" build="$WORK/whisper-build"
+  use_vulkan_sdk
   git_checkout "$WHISPER_REPO" "$WHISPER_COMMIT" "$src"; rm -rf "$build"
   log "whisper: building $WHISPER_VERSION ($WHISPER_COMMIT) with dynamic backends"
   { cmake -S "$src" -B "$build" "${CMAKE_COMMON[@]}" "${GGML_FLAGS[@]}" \
@@ -208,12 +239,12 @@ build_llama() {
   local key="$commit ${GGML_FLAGS[*]}"
   stamp_ok llama "$key" && [[ -x "$OUT/bin/llama/llama-server" ]] && { log "llama: up to date"; return; }
   local src="$WORK/llama-src" build="$WORK/llama-build"
+  use_vulkan_sdk
   git_checkout "$LLAMA_REPO" "$commit" "$src"; rm -rf "$build"
   log "llama: building llama-server ($commit) with dynamic backends"
   { cmake -S "$src" -B "$build" "${CMAKE_COMMON[@]}" "${GGML_FLAGS[@]}" -DLLAMA_OPENSSL=OFF -DLLAMA_CURL=OFF \
-      -DLLAMA_BUILD_TESTS=OFF \
-    && cmake --build "$build" --config Release -j "$JOBS" --target llama-server ggml-cpu ggml-vulkan \
-    && { [[ "${SAURI_GGML_CUDA:-0}" != 1 ]] || cmake --build "$build" --config Release -j "$JOBS" --target ggml-cuda; }
+      -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
+    && cmake --build "$build" --config Release -j "$JOBS"
   } >"$WORK/llama-build.log" 2>&1 || { tail -40 "$WORK/llama-build.log" >&2; die "llama.cpp build failed"; }
   local help; help="$("$build/bin/llama-server" --help 2>/dev/null)" || die "llama-server --help failed"
   grep -q -- '--reasoning-budget' <<<"$help" && grep -q -- '--no-context-shift' <<<"$help" \
