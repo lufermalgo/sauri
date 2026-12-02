@@ -483,6 +483,9 @@
               <div class="notice" data-platform-soon>
                 <p><strong>La versión para Linux llega pronto.</strong> Cuando la publiquemos, aquí aparecerá el botón para descargarla, con su tamaño y su huella.</p>
               </div>
+              <div class="notice" data-platform-ready hidden>
+                <p><strong>Versión de prueba.</strong> La probamos de principio a fin en equipos con Ubuntu 22.04 y 24.04 recién instalados, sin tarjeta gráfica. Todavía no la hemos probado en un escritorio de uso diario ni con tarjeta gráfica. Si algo falla, <a href="https://github.com/lufermalgo/sauri/issues">cuéntanos</a>.</p>
+              </div>
               <p class="download-note" data-download-note role="status" aria-live="polite"></p>
               <details class="product__sha" data-platform-sha hidden>
                 <summary>Comprobar que el archivo es el original<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
@@ -770,10 +773,101 @@
         <!-- Linux: first-use guide. -->
         <div class="os-panel" id="inst-linux" role="tabpanel" aria-labelledby="tab-inst-linux" tabindex="0">
           <h3 class="os-panel__title">En Linux</h3>
-          <div class="notice os-panel__soon">
-            <p><strong>La versión para Linux llega pronto.</strong> Cuando la publiquemos, aquí estarán los pasos para instalarla en Ubuntu.</p>
-            <p>Para comprobar que el archivo es el original bastará con <code>sha256sum &lt;archivo&gt;</code> en una terminal.</p>
-          </div>
+          <p class="os-panel__intro">Sauri se instala como cualquier paquete de Ubuntu. Son cuatro pasos y solo los haces una vez.</p>
+          <ol class="install">
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art-l1">
+                <title id="art-l1">La carpeta Descargas con el paquete de Sauri seleccionado.</title>
+                <rect class="art-window" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-line art-line--soft" x="24" y="22" width="64" height="8" rx="4"/>
+                <text class="art-heading" x="24" y="56">Descargas</text>
+                <rect class="art-pick" x="24" y="72" width="272" height="40" rx="8"/>
+                <use href="#sauri-mark" x="34" y="78" width="28" height="28"/>
+                <text class="art-pick-label" x="74" y="97">Paquete de Sauri</text>
+                <rect class="art-line art-line--soft" x="34" y="126" width="180" height="6" rx="3"/>
+                <rect class="art-line art-line--soft" x="34" y="144" width="140" height="6" rx="3"/>
+                <use class="art-pointer" href="#i-pointer" x="196" y="96" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">1</span>
+                <h4>Abre el paquete</h4>
+                <p>Haz doble clic en el archivo que descargaste. Está en tu carpeta Descargas y termina en <code>.deb</code>. Se abre el Centro de aplicaciones de Ubuntu.</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art-l2">
+                <title id="art-l2">El Centro de aplicaciones de Ubuntu mostrando Sauri, con el botón Instalar.</title>
+                <rect class="art-backdrop" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-window" x="40" y="20" width="240" height="140" rx="12"/>
+                <use href="#sauri-mark" x="60" y="40" width="44" height="44"/>
+                <rect class="art-line" x="116" y="48" width="96" height="8" rx="4"/>
+                <rect class="art-line art-line--soft" x="116" y="66" width="128" height="6" rx="3"/>
+                <rect class="art-line art-line--soft" x="60" y="100" width="200" height="6" rx="3"/>
+                <rect class="art-cta" x="176" y="122" width="84" height="24" rx="6"/>
+                <text class="art-cta-label" x="218" y="138" text-anchor="middle">Instalar</text>
+                <use class="art-pointer" href="#i-pointer" x="236" y="132" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">2</span>
+                <h4>Haz clic en «Instalar»</h4>
+                <p>Si prefieres la terminal, este comando hace lo mismo: <code>sudo apt install ./Sauri-*-linux-amd64.deb</code>.</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art-l3">
+                <title id="art-l3">Ventana que pide la contraseña del equipo, con el botón Autenticar.</title>
+                <rect class="art-backdrop" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-window" x="70" y="20" width="180" height="140" rx="14"/>
+                <rect class="art-lock" x="148" y="44" width="24" height="20" rx="4"/>
+                <path class="art-lock-arc" d="M152 44v-6a8 8 0 0 1 16 0v6"/>
+                <rect class="art-line art-line--soft" x="100" y="76" width="120" height="6" rx="3"/>
+                <rect class="art-field" x="92" y="92" width="136" height="24" rx="6"/>
+                <text class="art-dots" x="104" y="110">••••••••</text>
+                <rect class="art-cta" x="146" y="126" width="82" height="22" rx="6"/>
+                <text class="art-cta-label" x="187" y="141" text-anchor="middle">Autenticar</text>
+                <use class="art-pointer" href="#i-pointer" x="208" y="136" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">3</span>
+                <h4>Escribe tu contraseña</h4>
+                <p>Ubuntu pide la contraseña con la que entras a tu equipo para instalar cualquier paquete. Es la única vez que Sauri la necesita.</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art-l4">
+                <title id="art-l4">Las aplicaciones de Ubuntu con la búsqueda Sauri y su ícono.</title>
+                <rect class="art-backdrop" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-field" x="80" y="24" width="160" height="26" rx="13"/>
+                <text class="art-dots" x="100" y="42">Sauri</text>
+                <rect class="art-pick" x="124" y="68" width="72" height="72" rx="14"/>
+                <use href="#sauri-mark" x="136" y="78" width="48" height="48"/>
+                <rect class="art-line art-line--soft" x="136" y="150" width="48" height="6" rx="3"/>
+                <use class="art-pointer" href="#i-pointer" x="172" y="112" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">4</span>
+                <h4>Abre Sauri</h4>
+                <p>Búscala en tus aplicaciones y ábrela. Mientras está abierta, su ícono aparece en la barra superior. Si tu escritorio no muestra esos íconos, abres y cierras Sauri desde su ventana.</p>
+              </div>
+            </li>
+            <li class="install__safe install__safe--warn reveal">
+              <span class="icon-tile icon-tile--warn"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-hourglass"/></svg></span>
+              <h4>Versión de prueba</h4>
+              <p>La probamos de principio a fin en equipos con Ubuntu 22.04 y 24.04 recién instalados, sin tarjeta gráfica. Todavía no la hemos probado en un escritorio de uso diario ni con tarjeta gráfica. Si algo falla en tu equipo, cuéntanos: es lo que más nos ayuda.</p>
+            </li>
+            <li class="install__safe reveal">
+              <span class="icon-tile icon-tile--spark"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-shield-check"/></svg></span>
+              <h4>Tus claves, en el llavero</h4>
+              <p>Si conectas un servicio externo, Sauri guarda su clave en el llavero de tu escritorio, el mismo donde Ubuntu guarda tus contraseñas. Si tu equipo no tiene llavero, Sauri no guarda la clave y te lo dice.</p>
+            </li>
+            <li class="install__safe reveal">
+              <span class="icon-tile icon-tile--spark"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-check"/></svg></span>
+              <h4>¿Cómo sé que el archivo es el original?</h4>
+              <p>En una terminal, <code>sha256sum &lt;archivo&gt;</code>. El resultado debe coincidir con la huella de <a href="#descargar">Descargar</a>.</p>
+              <p>Para quitar Sauri, usa el Centro de aplicaciones o <code>sudo apt remove sauri</code>. Tus grabaciones no se borran.</p>
+              <p>¿Algo no funcionó? <a href="https://github.com/lufermalgo/sauri/issues">Cuéntanos qué pasó</a>.</p>
+            </li>
+          </ol>
         </div>
       </div>
     </section>
