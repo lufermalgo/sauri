@@ -1,4 +1,4 @@
-// The Windows helper scripts (update swap, uninstall sweep) and the parsers of system tool output. Their text is
+// The Windows helper scripts (the uninstall sweep and how it is launched) and the parsers of system tool output. Their text is
 // checked here on any machine; the end-to-end runs need cmd.exe and only run on Windows (the Windows CI job).
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -11,11 +11,8 @@ import { mac } from "./mac.ts";
 import { PlatformError } from "./types.ts";
 import {
   cmdValue,
-  findUninstallKey,
   parseExcludedPortRanges,
   parseWhoamiSid,
-  SWAP_FAILED_FILE,
-  SWAP_PENDING_FILE,
   UNINSTALLER,
   win,
   winAfterExitLauncher,
@@ -23,29 +20,12 @@ import {
   winPrivateDirCommand,
   winScriptCommand,
   winSweepScript,
-  winSwapScript,
-  winUninstallEntriesQuery,
 } from "./win.ts";
 
 const ENV: NodeJS.ProcessEnv = { SystemRoot: "C:\\Windows" };
 const S32 = "C:\\Windows\\System32";
 const INSTALL = "C:\\Users\\ana\\AppData\\Local\\Programs\\Sauri";
 const UPDATES = "C:\\Users\\ana\\AppData\\Local\\Sauri\\updates";
-const STAGED = `${UPDATES}\\0.3.0\\app`;
-const KEY = "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\5f3e1a2b-0c4d-4e6f-8a9b-1c2d3e4f5a6b";
-
-function swapScript(overrides: Partial<Parameters<typeof winSwapScript>[0]> = {}): string {
-  return winSwapScript({
-    pid: 4242,
-    current: INSTALL,
-    staged: STAGED,
-    updatesDir: UPDATES,
-    version: "0.3.0",
-    uninstallKey: KEY,
-    env: ENV,
-    ...overrides,
-  });
-}
 
 const lines = (script: string) => script.split("\r\n");
 
@@ -124,76 +104,11 @@ describe("reserved ports (Requirement 9.2)", () => {
   });
 });
 
-describe("update swap script (D10)", () => {
-  it("is CRLF batch text that reads UTF-8 and uses System32 programs by absolute path", () => {
-    const script = swapScript();
-    expect(script.endsWith("\r\n")).toBe(true);
-    expect(script.replace(/\r\n/g, "")).not.toContain("\n");
-    expect(lines(script).slice(0, 3)).toEqual([
-      "@echo off",
-      `"${S32}\\chcp.com" 65001 >nul`,
-      "setlocal EnableExtensions DisableDelayedExpansion",
-    ]);
-    expect(script).toContain(`"${S32}\\tasklist.exe" /FI "PID eq 4242" /NH 2>nul | "${S32}\\find.exe" "4242" >nul`);
-  });
-
-  it("waits for Sauri, moves the app aside, moves the new one in, keeps the uninstaller, then opens it", () => {
-    const script = lines(swapScript());
-    expect(script).toContain(`set "CURRENT=${INSTALL}"`);
-    expect(script).toContain(`set "PREVIOUS=C:\\Users\\ana\\AppData\\Local\\Programs\\.Sauri-previous"`);
-    expect(script).toContain(`set "STAGED=${STAGED}"`);
-    const order = [
-      ":closed",
-      'move "%CURRENT%" "%PREVIOUS%" >nul 2>&1',
-      'move "%STAGED%" "%CURRENT%" >nul 2>&1',
-      `if exist "%PREVIOUS%\\${UNINSTALLER}" copy /y "%PREVIOUS%\\${UNINSTALLER}" "%CURRENT%\\${UNINSTALLER}" >nul`,
-      `"${S32}\\reg.exe" add "${KEY}" /v DisplayVersion /t REG_SZ /d "0.3.0" /f >nul 2>&1`,
-      `del /f /q "%UPDATES%\\${SWAP_PENDING_FILE}" >nul 2>&1`,
-      'start "" /D "%CURRENT%" "%CURRENT%\\Sauri.exe"',
-      'rmdir /s /q "%PREVIOUS%"',
-      'rmdir /s /q "%STAGEDROOT%"',
-      ":rollback",
-    ];
-    const at = order.map((line) => script.indexOf(line));
-    expect(at.every((index) => index >= 0)).toBe(true);
-    expect([...at].sort((a, b) => a - b)).toEqual(at);
-  });
-
-  it("puts the previous app back and reports the failure for the next start", () => {
-    const script = lines(swapScript());
-    const rollback = script.slice(script.indexOf(":rollback"));
-    expect(rollback).toEqual([
-      ":rollback",
-      '>>"%LOG%" echo the new version could not be moved in, putting the previous one back',
-      'if exist "%CURRENT%" rmdir /s /q "%CURRENT%"',
-      'move "%PREVIOUS%" "%CURRENT%" >nul 2>&1',
-      ":untouched",
-      `move /y "%UPDATES%\\${SWAP_PENDING_FILE}" "%UPDATES%\\${SWAP_FAILED_FILE}" >nul 2>&1`,
-      '>>"%LOG%" echo update not applied, opening the previous version',
-      'start "" /D "%CURRENT%" "%CURRENT%\\Sauri.exe"',
-      "exit /b 1",
-      "",
-    ]);
-    // A folder left in the previous app's place stops the swap before anything moves.
-    expect(script).toContain('if exist "%PREVIOUS%" goto untouched');
-  });
-
-  it("leaves DisplayVersion alone when no uninstall entry points at the app", () => {
-    expect(swapScript({ uninstallKey: null })).not.toContain("reg.exe");
-  });
-
-  it("doubles % in paths and refuses a path a batch file cannot carry", () => {
-    expect(cmdValue("C:\\Users\\100%\\x")).toBe("C:\\Users\\100%%\\x");
-    expect(swapScript({ current: "C:\\Users\\a%b\\Programs\\Sauri" })).toContain('set "CURRENT=C:\\Users\\a%%b\\Programs\\Sauri"');
-    expect(() => swapScript({ staged: 'C:\\x"\\app' })).toThrow(PlatformError);
-    expect(() => swapScript({ staged: "C:\\x\r\nfoo" })).toThrow("unsafe_path");
-    expect(() => swapScript({ pid: 0 })).toThrow(PlatformError);
-  });
-
+describe("helper script launch", () => {
   it("is started hidden through cmd.exe /d /s /c with the script quoted as Node does for a shell", () => {
-    expect(winScriptCommand(`${UPDATES}\\apply-update.cmd`, UPDATES, ENV)).toEqual({
+    expect(winScriptCommand(`${UPDATES}\\helper.cmd`, UPDATES, ENV)).toEqual({
       command: `${S32}\\cmd.exe`,
-      args: ["/d", "/s", "/c", `""${UPDATES}\\apply-update.cmd""`],
+      args: ["/d", "/s", "/c", `""${UPDATES}\\helper.cmd""`],
       hidden: true,
       verbatimArguments: true,
       cwd: UPDATES,
@@ -201,37 +116,16 @@ describe("update swap script (D10)", () => {
   });
 
   it("is launched by a detached PowerShell that starts it hidden, so it outlives Sauri without a window", () => {
-    const script = `${UPDATES}\\it's\\apply-update.cmd`;
+    const script = `${UPDATES}\\it's\\helper.cmd`;
     const launcher = winAfterExitLauncher(script, UPDATES, ENV);
     expect(launcher.command).toBe(`${S32}\\WindowsPowerShell\\v1.0\\powershell.exe`);
     expect(launcher.args.slice(0, 3)).toEqual(["-NoProfile", "-NonInteractive", "-EncodedCommand"]);
     expect(launcher).toMatchObject({ hidden: true, cwd: UPDATES });
     expect(launcher.verbatimArguments).toBeUndefined();
     expect(Buffer.from(launcher.args[3], "base64").toString("utf16le")).toBe(
-      `Start-Process -FilePath '${S32}\\cmd.exe' -ArgumentList '/d /s /c ""${UPDATES}\\it''s\\apply-update.cmd""' ` +
+      `Start-Process -FilePath '${S32}\\cmd.exe' -ArgumentList '/d /s /c ""${UPDATES}\\it''s\\helper.cmd""' ` +
         `-WorkingDirectory '${UPDATES}' -WindowStyle Hidden`,
     );
-  });
-});
-
-describe("the uninstall entry of this install (D10)", () => {
-  it("asks PowerShell for the per-user entries in UTF-8", () => {
-    const query = winUninstallEntriesQuery(ENV);
-    expect(query.command).toBe(`${S32}\\WindowsPowerShell\\v1.0\\powershell.exe`);
-    expect(query.args.at(-1)).toContain("[Console]::OutputEncoding = [Text.Encoding]::UTF8");
-    expect(query.args.at(-1)).toContain("HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall");
-  });
-
-  it("finds the entry whose InstallLocation is the app folder, ignoring case and a trailing backslash", () => {
-    const output = [
-      "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Northwind|C:\\Program Files\\Northwind",
-      "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Empty|",
-      `${KEY}|c:\\users\\ana\\appdata\\local\\programs\\sauri\\`,
-      "",
-    ].join("\r\n");
-    expect(findUninstallKey(output, INSTALL)).toBe(KEY);
-    expect(findUninstallKey(output, "C:\\Users\\ana\\AppData\\Local\\Programs\\Other")).toBeNull();
-    expect(findUninstallKey(`HKEY_LOCAL_MACHINE\\x|${INSTALL}`, INSTALL)).toBeNull();
   });
 });
 
@@ -306,51 +200,6 @@ describe.runIf(process.platform === "win32")("helper scripts on Windows", () => 
     fs.copyFileSync(fakeExe(), path.join(dir, "Sauri.exe"));
     fs.writeFileSync(path.join(dir, "resources", "build.json"), JSON.stringify({ version }));
   }
-
-  it("swaps the app, keeps its uninstaller and cleans up", async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "sauri swap ñ "));
-    try {
-      const current = path.join(root, "Programs", "Sauri");
-      const updates = path.join(root, "Sauri", "updates");
-      const staged = path.join(updates, "0.3.0", "app");
-      fakeApp(current, "0.2.5");
-      fs.writeFileSync(path.join(current, UNINSTALLER), "uninstaller");
-      fakeApp(staged, "0.3.0");
-      fs.writeFileSync(path.join(updates, SWAP_PENDING_FILE), "{}");
-      fs.writeFileSync(path.join(updates, "staged.json"), "{}");
-      const file = path.join(updates, "apply-update.cmd");
-      fs.writeFileSync(file, winSwapScript({ pid: await endedPid(), current, staged, updatesDir: updates, version: "0.3.0", uninstallKey: null, env: process.env }));
-      runScript(file, updates);
-      expect(JSON.parse(fs.readFileSync(path.join(current, "resources", "build.json"), "utf8")).version).toBe("0.3.0");
-      expect(fs.readFileSync(path.join(current, UNINSTALLER), "utf8")).toBe("uninstaller");
-      expect(fs.existsSync(path.join(root, "Programs", ".Sauri-previous"))).toBe(false);
-      expect(fs.existsSync(path.join(updates, "0.3.0"))).toBe(false);
-      expect(fs.existsSync(path.join(updates, SWAP_PENDING_FILE))).toBe(false);
-      expect(fs.existsSync(path.join(updates, SWAP_FAILED_FILE))).toBe(false);
-      expect(fs.existsSync(file)).toBe(false);
-    } finally {
-      removeTestFolder(root);
-    }
-  }, REAL_SCRIPT_TIMEOUT_MS);
-
-  it("puts the previous app back and leaves swap-failed.json when the new one is not whole", async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-swap-fail-"));
-    try {
-      const current = path.join(root, "Programs", "Sauri");
-      const updates = path.join(root, "Sauri", "updates");
-      const staged = path.join(updates, "0.3.0", "app");
-      fakeApp(current, "0.2.5");
-      fs.mkdirSync(staged, { recursive: true }); // no Sauri.exe
-      fs.writeFileSync(path.join(updates, SWAP_PENDING_FILE), JSON.stringify({ version: "0.3.0", backup: "x" }));
-      const file = path.join(updates, "apply-update.cmd");
-      fs.writeFileSync(file, winSwapScript({ pid: await endedPid(), current, staged, updatesDir: updates, version: "0.3.0", uninstallKey: null, env: process.env }));
-      expect(runScript(file, updates)).toBe(1);
-      expect(JSON.parse(fs.readFileSync(path.join(current, "resources", "build.json"), "utf8")).version).toBe("0.2.5");
-      expect(JSON.parse(fs.readFileSync(path.join(updates, SWAP_FAILED_FILE), "utf8"))).toEqual({ version: "0.3.0", backup: "x" });
-    } finally {
-      removeTestFolder(root);
-    }
-  }, REAL_SCRIPT_TIMEOUT_MS);
 
   it("sweeps the targets but never follows or removes a junction", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-sweep-"));

@@ -58,7 +58,6 @@ const update: UpdateStrategy = {
     }
     fs.rmSync(previous, { recursive: true, force: true });
   },
-  relaunchesItself: false,
 };
 
 export const mac: Platform = {

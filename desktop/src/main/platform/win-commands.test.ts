@@ -133,7 +133,7 @@ describe("private folders on Windows (D11)", () => {
   });
 });
 
-describe("reserved ports and the update zip on Windows", () => {
+describe("reserved ports and the update installer on Windows", () => {
   it("reads netsh hidden, and finds no range when netsh fails", async () => {
     execFileMock.mockImplementationOnce(((_c: string, _a: string[], _o: unknown, cb: (e: Error | null, out: string) => void) => {
       cb(null, "Start Port    End Port\r\n----------    --------\r\n     41750       41750     *\r\n");
@@ -149,12 +149,26 @@ describe("reserved ports and the update zip on Windows", () => {
     expect(await win.excludedPortRanges?.()).toEqual([]);
   });
 
-  it("unpacks the zip with the system tar.exe into the staging folder, which is the staged app", async () => {
-    expect(await win.update.unpack("C:\\u\\0.3.0\\Sauri-0.3.0-win-x64.zip", "C:\\u\\0.3.0\\app")).toBe("C:\\u\\0.3.0\\app");
-    expect(spawnMock.mock.calls[0][0]).toBe(`${S32}\\tar.exe`);
-    expect(spawnMock.mock.calls[0][1]).toEqual(["-xf", "C:\\u\\0.3.0\\Sauri-0.3.0-win-x64.zip", "-C", "C:\\u\\0.3.0\\app"]);
+  it("stages the verified installer itself, and reads its version from the version resource through PowerShell", async () => {
+    const installer = path.join(dir, "Sauri-0.3.0-win-x64.exe");
+    fs.writeFileSync(installer, "MZ");
+    expect(await win.update.unpack(installer, path.join(dir, "app"))).toBe(installer);
+    expect(await win.update.unpack(path.join(dir, "missing.exe"), path.join(dir, "app"))).toBeNull();
+    spawnMock.mockImplementationOnce(() => fakeChild(0, "0.3.0.0\r\n"));
+    expect(await win.update.stagedVersion("C:\\u\\it's.exe")).toBe("0.3.0");
+    expect(spawnMock.mock.calls[0][0]).toBe(`${S32}\\WindowsPowerShell\\v1.0\\powershell.exe`);
+    expect(spawnMock.mock.calls[0][1]).toEqual([
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "(Get-Item -LiteralPath 'C:\\u\\it''s.exe').VersionInfo.ProductVersion",
+    ]);
     expect(spawnMock.mock.calls[0][2]).toMatchObject({ windowsHide: true });
-    spawnMock.mockImplementationOnce(() => fakeChild(1));
-    expect(await win.update.unpack("a.zip", "b")).toBeNull();
+    spawnMock.mockImplementationOnce(() => fakeChild(0, "0.3.0\r\n"));
+    expect(await win.update.stagedVersion("a.exe")).toBe("0.3.0");
+    spawnMock.mockImplementationOnce(() => fakeChild(0, "not a version"));
+    expect(await win.update.stagedVersion("a.exe")).toBeNull();
+    spawnMock.mockImplementationOnce(() => fakeChild(1, ""));
+    expect(await win.update.stagedVersion("a.exe")).toBeNull();
   });
 });

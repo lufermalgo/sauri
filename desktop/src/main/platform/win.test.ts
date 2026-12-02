@@ -268,25 +268,19 @@ describe("win executables, processes and database", () => {
     ]);
   });
 
-  it("names its release asset and its staged app's files, and opens the new version itself (D10)", () => {
-    expect(win.update.assetName("0.3.0")).toBe("Sauri-0.3.0-win-x64.zip");
-    expect(win.update.bundleMarker("C:\\u\\app")).toBe("C:\\u\\app\\Sauri.exe");
-    expect(win.update.resourcesDir("C:\\u\\app")).toBe("C:\\u\\app\\resources");
-    expect(win.update.relaunchesItself).toBe(true);
+  it("downloads the installer, which is the staged update the person runs by hand for now (D10)", async () => {
+    expect(win.update.assetName("0.3.0")).toBe("Sauri-0.3.0-win-x64.exe");
+    expect(win.update.bundleMarker("C:\\u\\Sauri-0.3.0-win-x64.exe")).toBe("C:\\u\\Sauri-0.3.0-win-x64.exe");
+    expect(win.update.manualInstall).toBe(true);
+    await expect(win.update.swap("C:\\a", "C:\\b")).rejects.toThrow(PlatformError);
     expect(win.deletesAfterExit).toBe(true);
   });
 
-  // Windows paths only resolve on Windows, so this one runs on the Windows CI machine.
-  it.runIf(process.platform === "win32")("reads a staged app's version from resources\\build.json", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-win-staged-"));
-    try {
-      expect(await win.update.stagedVersion(dir)).toBeNull();
-      fs.mkdirSync(path.join(dir, "resources"));
-      fs.writeFileSync(path.join(dir, "resources", "build.json"), JSON.stringify({ version: "0.3.0" }));
-      expect(await win.update.stagedVersion(dir)).toBe("0.3.0");
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
+  // PowerShell reads the version resource, so this one runs on the Windows CI machine.
+  it.runIf(process.platform === "win32")("reads an installer's version from its version resource", async () => {
+    // node.exe carries the same ProductVersion field as the NSIS installer.
+    expect(await win.update.stagedVersion(process.execPath)).toBe(process.versions.node);
+    expect(await win.update.stagedVersion(path.join(os.tmpdir(), "no-such-installer.exe"))).toBeNull();
   });
 });
 
