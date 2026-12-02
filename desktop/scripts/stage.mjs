@@ -39,7 +39,10 @@ const manifestFile = path.join(runtime, "runtime-manifest.json");
 if (!fs.existsSync(manifestFile)) fail(`no runtime at ${runtime}; run desktop/scripts/build-runtime.sh or set RUNTIME_DIR`);
 const manifest = readJson(manifestFile);
 const pinned = readJson(path.join(desktop, "runtime-manifest.json"));
-if (JSON.stringify(manifest) !== JSON.stringify(pinned)) {
+// Only the macOS runtime is pinned in the repository; a Windows or Linux runtime is built in CI for each package and
+// carries its own manifest, which verify-package.mjs then holds the packaged app to.
+const builtInCi = manifest.platform !== pinned.platform;
+if (!builtInCi && JSON.stringify(manifest) !== JSON.stringify(pinned)) {
   fail(`${manifestFile} differs from desktop/runtime-manifest.json; rebuild the runtime for this checkout`);
 }
 const downloadable = manifest.artifacts.filter((item) => item.distribution === "downloadable").map((item) => item.path);
@@ -69,9 +72,12 @@ function clone(from, to, skip = () => false) {
 // and `fluidaudiocli transcribe` works without it, so it is not shipped.
 const NOT_SHIPPED = ["bin/FluidAudio_LuxTtsG2pResources.bundle"];
 // Runtime without its build stamps, the downloadable components, stray bytecode and what is not shipped.
-const runtimeSkip = (rel) =>
-  rel === ".stamps" || rel === ".gitignore" || downloadable.includes(rel) || NOT_SHIPPED.includes(rel) ||
-  strayBytecode(rel);
+// Manifest paths use "/", while path.relative separates with a backslash on Windows.
+const runtimeSkip = (native) => {
+  const rel = native.split(path.sep).join("/");
+  return rel === ".stamps" || rel === ".gitignore" || downloadable.includes(rel) || NOT_SHIPPED.includes(rel) ||
+    strayBytecode(rel);
+};
 clone(runtime, path.join(out, "runtime"), runtimeSkip);
 
 // Sauri's own sources: no tests, caches or container files.

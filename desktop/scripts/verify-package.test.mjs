@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { runtimeProblems } from "./verify-package.mjs";
+import { packagedRuntime, runtimeProblems, strayBytecode } from "./verify-package.mjs";
 
 let dir;
 const sha = (text) => createHash("sha256").update(text).digest("hex");
@@ -52,5 +52,48 @@ describe("packaged runtime check", () => {
       "bin/whisper-cli differs from the staged runtime",
       "python/lib/module.so differs from the staged runtime",
     ]);
+  });
+
+  it("finds Windows binaries in their artifact's own folder and reports paths with /", () => {
+    for (const root of ["source", "packaged"]) {
+      write(path.join(dir, root), "bin/whisper/whisper-cli.exe", "whisper build");
+      write(path.join(dir, root), "bin/whisper/ggml-cpu-haswell.dll", "cpu backend");
+      write(
+        path.join(dir, root),
+        "runtime-manifest.json",
+        JSON.stringify({
+          platform: "windows-x64",
+          artifacts: [
+            {
+              name: "whisper.cpp",
+              path: "bin/whisper",
+              binaries: {
+                "whisper-cli.exe": { sha256: sha("whisper build") },
+                "ggml-cpu-haswell.dll": { sha256: sha("cpu backend") },
+              },
+            },
+          ],
+        }),
+      );
+    }
+    expect(runtimeProblems(path.join(dir, "packaged"), path.join(dir, "source"))).toEqual([]);
+    write(path.join(dir, "packaged"), "bin/whisper/ggml-cpu-haswell.dll", "cpu backend, patched");
+    expect(runtimeProblems(path.join(dir, "packaged"), path.join(dir, "source"))).toEqual([
+      "bin/whisper/ggml-cpu-haswell.dll differs from its pin",
+      "bin/whisper/ggml-cpu-haswell.dll differs from the staged runtime",
+    ]);
+  });
+
+  it("treats either separator alike when looking for stray bytecode", () => {
+    expect(strayBytecode("python\\Lib\\re\\__pycache__\\x.pyc")).toBe(true);
+    expect(strayBytecode("components\\core\\pkg\\__pycache__\\x.pyc")).toBe(false);
+    expect(strayBytecode("components/core/pkg/__pycache__/x.pyc")).toBe(false);
+  });
+
+  it("looks for the runtime inside Sauri.app on macOS and under resources elsewhere", () => {
+    expect(packagedRuntime(path.join("out", "mac-arm64", "Sauri.app"))).toBe(
+      path.join("out", "mac-arm64", "Sauri.app", "Contents", "Resources", "runtime"),
+    );
+    expect(packagedRuntime(path.join("out", "win-unpacked"))).toBe(path.join("out", "win-unpacked", "resources", "runtime"));
   });
 });

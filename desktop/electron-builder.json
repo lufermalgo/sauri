@@ -34,5 +34,20 @@
   "dmg": {
     "title": "Sauri ${version}",
     "writeUpdateInfo": false
+  },
+  "win": {
+    "target": [
+      { "target": "nsis", "arch": ["x64"] },
+      { "target": "zip", "arch": ["x64"] }
+    ],
+    "artifactName": "Sauri-${version}-win-x64.${ext}",
+    "icon": "assets/icon.png"
+  },
+  "nsis": {
+    "oneClick": true,
+    "perMachine": false,
+    "allowElevation": false,
+    "deleteAppDataOnUninstall": false,
+    "artifactName": "Sauri-${version}-win-x64.${ext}"
   }
 }
