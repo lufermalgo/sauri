@@ -33,6 +33,8 @@ ACCOUNT_TIMEOUT_S: Final = 30.0  # one call to OpenAI plus the keychain
 # can never climb out of /v1/secrets/ with ".." or "." segments.
 SECRET_REF: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*")
 MAX_REF_CHARS: Final = 200
+# 503 answers about the secret store itself (a locked keychain, no Linux keyring), not an unusable host.
+_STORE_ANSWERS: Final = frozenset({"secret_unavailable", "keyring_unavailable"})
 
 
 class HostError(Exception):
@@ -117,10 +119,10 @@ class HostClient:
     ) -> dict[str, Any] | None:
         response = await self._send(method, path, timeout=timeout, json=json)
         if response.status_code == 401 or (
-            response.status_code == 503 and _error_code(response) != "secret_unavailable"
+            response.status_code == 503 and _error_code(response) not in _STORE_ANSWERS
         ):
             # 401: the token does not match; 503: the host has no token. Both mean "not usable". A 503 that
-            # names secret_unavailable is a classified answer (a locked keychain) and is handled as one.
+            # names the secret store (a locked keychain, no Linux keyring) is a classified answer, handled as one.
             logger.warning("host_engine_unavailable status=%s", response.status_code)
             raise HostUnavailableError
         if response.status_code >= 400:
