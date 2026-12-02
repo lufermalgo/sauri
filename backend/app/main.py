@@ -44,6 +44,10 @@ def app_version() -> str:
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Recover pending summary deliveries while serving requests."""
+    # Imported here: engine-common joins sys.path once the app's engine routing module has loaded.
+    from sauri_engine_common.portable import watch_stdin_for_shutdown
+
+    watch_stdin_for_shutdown()
     log_secret_sources(logger)
     engine = create_engine()
     queue = create_job_queue()

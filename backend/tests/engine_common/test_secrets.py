@@ -19,7 +19,10 @@ from sauri_engine_common.secrets import (
     InvalidSecretError,
     InvalidSecretRefError,
     KeychainSecretStore,
+    KeyringUnavailableError,
+    NoKeyringSecretStore,
     SecretRecord,
+    SecretServiceStore,
     SecretTooLargeError,
     SecretUnavailableError,
     default_secret_store,
@@ -367,8 +370,12 @@ def test_default_store_is_the_file_store_when_forced_or_off_macos(
     store = default_secret_store()
     assert isinstance(store, FileSecretStore) and store.root == tmp_path / ".config" / "sauri" / "secrets"
     monkeypatch.delenv("SAURI_SECRET_STORE")
-    monkeypatch.setattr(sys, "platform", "linux")
-    assert isinstance(default_secret_store(), FileSecretStore)
+    # Windows gets DPAPI (a file store that encrypts); any other system without a keyring gets plain private files.
+    monkeypatch.setattr(sys, "platform", "win32")
+    assert isinstance(default_secret_store(), secrets_module.DpapiSecretStore)
+    monkeypatch.setattr(sys, "platform", "freebsd")
+    store = default_secret_store()
+    assert type(store) is FileSecretStore
 
 
 @KEYCHAIN_FAKE
@@ -382,3 +389,146 @@ def test_default_store_uses_the_keychain_on_macos_only_when_it_answers(
     assert isinstance(default_secret_store(), KeychainSecretStore)
     monkeypatch.setattr(secrets_module, "SECURITY_BINARY", str(tmp_path / "missing"))
     assert isinstance(default_secret_store(), FileSecretStore)
+
+
+# --- Linux: the desktop keyring through a fake secret-tool -------------------------------------------
+
+FAKE_SECRET_TOOL = '''#!{python}
+import json, os, sys
+state_path = os.environ["FAKE_SECRET_TOOL_STATE"]
+mode = os.environ.get("FAKE_SECRET_TOOL_MODE", "ok")
+state = json.load(open(state_path)) if os.path.exists(state_path) else {{}}
+with open(os.environ["FAKE_SECRET_TOOL_LOG"], "a") as log:
+    log.write(json.dumps(sys.argv[1:]) + "\\n")
+if mode == "no-keyring":
+    sys.stderr.write("secret-tool: The name org.freedesktop.secrets was not provided by any .service files\\n")
+    sys.exit(1)
+command, args = sys.argv[1], sys.argv[2:]
+if command == "store":
+    args = [a for a in args if not a.startswith("--label=")]
+key = "|".join(args)
+if command == "store":
+    state[key] = sys.stdin.read()
+elif command == "lookup":
+    if key not in state:
+        sys.exit(1)
+    sys.stdout.write(state[key])
+elif command == "clear":
+    if state.pop(key, None) is None:
+        sys.exit(1)
+json.dump(state, open(state_path, "w"))
+'''
+
+SECRET_TOOL_FAKE = pytest.mark.skipif(sys.platform == "win32", reason="the secret-tool fake is a script; Linux only")
+
+
+@pytest.fixture
+def fake_secret_tool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    binary = tmp_path / "secret-tool"
+    binary.write_text(FAKE_SECRET_TOOL.format(python=sys.executable))
+    binary.chmod(0o700)
+    monkeypatch.setenv("FAKE_SECRET_TOOL_STATE", str(tmp_path / "keyring.json"))
+    monkeypatch.setenv("FAKE_SECRET_TOOL_LOG", str(tmp_path / "secret-tool.log"))
+    return binary
+
+
+@SECRET_TOOL_FAKE
+def test_secret_service_round_trip_never_puts_the_key_in_argv(fake_secret_tool: Path, tmp_path: Path) -> None:
+    store = SecretServiceStore(binary=str(fake_secret_tool))
+    record = SecretRecord(key="KEY-linux-0123456789", origin=ORIGIN)
+    store.put(REF, record)
+    assert store.get(REF) == record
+    calls = (tmp_path / "secret-tool.log").read_text()
+    assert record.key not in calls
+    assert '"application", "sauri", "ref", "sauri/owner-1/provider-1"' in calls
+    store.delete(REF)
+    with pytest.raises(SecretUnavailableError):
+        store.get(REF)
+    store.delete(REF)  # deleting a missing key is a no-op
+
+
+@SECRET_TOOL_FAKE
+def test_secret_service_failures_are_classified(
+    fake_secret_tool: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = SecretServiceStore(binary=str(fake_secret_tool))
+    monkeypatch.setenv("FAKE_SECRET_TOOL_MODE", "no-keyring")
+    with pytest.raises(SecretUnavailableError):
+        store.put(REF, SecretRecord(key="KEY-linux-0123456789", origin=ORIGIN))
+    with pytest.raises(SecretUnavailableError):
+        store.delete(REF)
+    with pytest.raises(SecretUnavailableError):
+        SecretServiceStore(binary=str(fake_secret_tool.parent / "missing")).get(REF)
+
+
+def test_no_keyring_store_refuses_keys_and_writes_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    store = NoKeyringSecretStore()
+    with pytest.raises(KeyringUnavailableError) as raised:
+        store.put(REF, SecretRecord(key="KEY-linux-0123456789", origin=ORIGIN))
+    assert str(raised.value) == "keyring_unavailable"
+    assert isinstance(raised.value, SecretUnavailableError)
+    with pytest.raises(KeyringUnavailableError):
+        store.get(REF)
+    store.delete(REF)
+    with pytest.raises(InvalidSecretRefError):
+        store.put("bad ref", SecretRecord(key="KEY-linux-0123456789", origin=ORIGIN))
+    assert list(tmp_path.rglob("*")) == []
+
+
+@SECRET_TOOL_FAKE
+def test_linux_uses_the_keyring_when_it_answers_and_never_plain_files(
+    fake_secret_tool: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("SAURI_SECRET_STORE", raising=False)
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setenv("PATH", str(fake_secret_tool.parent))
+    store = default_secret_store()
+    assert isinstance(store, SecretServiceStore) and store.binary == str(fake_secret_tool)
+    monkeypatch.setenv("FAKE_SECRET_TOOL_MODE", "no-keyring")
+    assert isinstance(default_secret_store(), NoKeyringSecretStore)
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    assert isinstance(default_secret_store(), NoKeyringSecretStore)
+    monkeypatch.setenv("SAURI_SECRET_STORE", "secret-service")
+    assert isinstance(default_secret_store(), SecretServiceStore)
+
+
+# --- Windows: DPAPI (Windows/Linux spec, Requirement 10.1; design D11) ------------------------------------------
+
+WINDOWS_ONLY = pytest.mark.skipif(sys.platform != "win32", reason="DPAPI exists only on Windows")
+
+
+def test_the_desktop_app_can_place_the_file_store_in_its_own_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SAURI_SECRETS_DIR", str(tmp_path / "app" / "secrets"))
+    assert FileSecretStore().root == tmp_path / "app" / "secrets"
+
+
+@WINDOWS_ONLY
+@SLOW
+@given(st.text(min_size=1, max_size=16 * 1024).map(lambda text: "KEY-" + text))
+def test_property_11_dpapi_round_trips_keys_up_to_16_kib_and_never_stores_them_in_clear(key: str) -> None:
+    with tempfile.TemporaryDirectory() as folder:
+        store = secrets_module.DpapiSecretStore(Path(folder) / "secrets")
+        record = SecretRecord(key=key, origin=ORIGIN)
+        store.put(REF, record)
+        assert store.get(REF) == record
+        (path,) = (Path(folder) / "secrets").iterdir()
+        stored = path.read_bytes()
+        assert key.encode() not in stored and ORIGIN.encode() not in stored
+
+
+@WINDOWS_ONLY
+def test_a_dpapi_file_copied_into_the_plain_store_does_not_open(tmp_path: Path) -> None:
+    secrets_module.DpapiSecretStore(tmp_path).put(REF, SecretRecord(key="k" * 20, origin=ORIGIN))
+    with pytest.raises(SecretUnavailableError):
+        FileSecretStore(tmp_path).get(REF)
+
+
+@WINDOWS_ONLY
+def test_default_store_on_windows_is_dpapi(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SAURI_SECRET_STORE", raising=False)
+    monkeypatch.setenv("SAURI_SECRETS_DIR", str(tmp_path))
+    assert isinstance(default_secret_store(), secrets_module.DpapiSecretStore)
