@@ -50,6 +50,7 @@ class FakeHost:
         default_factory=lambda: {"engines": [{"id": "asr", "port": 8001, "state": "running"}], "secret_store": "file"}
     )
     secret_status: int | None = None
+    secret_code: str = "secret_unavailable"
     # The ChatGPT-plan account on the host: the answer of start/poll/status, and a refusal to send instead.
     account: dict[str, Any] = field(default_factory=lambda: {"state": "disconnected"})
     account_refusal: tuple[int, str] | None = None
@@ -78,7 +79,7 @@ def build_fake_host(state: FakeHost) -> FastAPI:
     @host.put("/v1/secrets/{ref:path}")
     async def put_secret(ref: str, request: Request) -> Response:
         if state.secret_status is not None:
-            return JSONResponse({"error": {"code": "secret_unavailable"}}, status_code=state.secret_status)
+            return JSONResponse({"error": {"code": state.secret_code}}, status_code=state.secret_status)
         body = await request.json()
         state.secrets[ref] = {"key": body["key"], "origin": body["origin"]}
         key = body["key"]
