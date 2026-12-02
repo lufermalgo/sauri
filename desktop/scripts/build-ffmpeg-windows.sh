@@ -36,8 +36,10 @@ fetch "$FFMPEG_URL" "$FFMPEG_SHA256" "$WORK/ffmpeg.tar.xz"
 
 log "libopus $OPUS_VERSION (static)"
 tar -xzf "$WORK/opus.tar.gz" -C "$WORK/opus-src" --strip-components 1
-(cd "$WORK/opus-src" && ./configure --host="$HOST" --prefix="$WORK/prefix" --disable-shared --enable-static \
-    --disable-doc --disable-extra-programs >"$WORK/opus.log" 2>&1 && make -j "$JOBS" >>"$WORK/opus.log" 2>&1 \
+# No stack protector or fortify: with MinGW they need libssp, which the static link would not find.
+(cd "$WORK/opus-src" && CFLAGS="-O2 -D_FORTIFY_SOURCE=0" ./configure --host="$HOST" --prefix="$WORK/prefix" \
+    --disable-shared --enable-static --disable-stack-protector --disable-doc --disable-extra-programs \
+    >"$WORK/opus.log" 2>&1 && make -j "$JOBS" >>"$WORK/opus.log" 2>&1 \
     && make install >>"$WORK/opus.log" 2>&1) || { tail -30 "$WORK/opus.log" >&2; die "libopus build failed"; }
 
 log "ffmpeg $FFMPEG_VERSION (LGPL, no --enable-gpl, no --enable-nonfree)"
@@ -57,7 +59,8 @@ tar -xJf "$WORK/ffmpeg.tar.xz" -C "$WORK/ffmpeg-src" --strip-components 1
     --enable-encoder=pcm_s16le,mjpeg,libopus,wrapped_avframe \
     --enable-parser=opus,vorbis,vp8,vp9,h264,aac,mpegaudio,flac \
     --enable-filter=scale,format,aformat,aresample,anull,null,trim,atrim,setpts,asetpts,buffer,buffersink,abuffer,abuffersink \
-    >"$WORK/ffmpeg-configure.log" 2>&1) || { tail -30 "$WORK/ffmpeg-configure.log" >&2; die "ffmpeg configure failed"; }
+    >"$WORK/ffmpeg-configure.log" 2>&1) || { tail -30 "$WORK/ffmpeg-configure.log" >&2
+    tail -40 "$WORK/ffmpeg-src/ffbuild/config.log" >&2; die "ffmpeg configure failed"; }
 grep -q -- '--enable-gpl' "$WORK/ffmpeg-src/ffbuild/config.mak" && die "ffmpeg was configured with --enable-gpl"
 (cd "$WORK/ffmpeg-src" && make -j "$JOBS" >"$WORK/ffmpeg-build.log" 2>&1) \
   || { tail -30 "$WORK/ffmpeg-build.log" >&2; die "ffmpeg build failed"; }
