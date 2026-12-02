@@ -49,8 +49,12 @@ jobs:
         run: desktop/scripts/build-runtime-linux.sh
       - name: Build the package
         run: desktop/scripts/package-linux.sh
-      - name: Pack the speaker component (installed by hand in the test, as if downloaded)
-        run: tar -C desktop/runtime/components -czf "$RUNNER_TEMP/diar-linux-x64.tar.gz" diar
+      - name: Pack the speaker component (the future release asset; the test installs it as if downloaded)
+        run: |
+          desktop/scripts/package-diar-component.sh --version 0.1.0 --out "$RUNNER_TEMP/diar-pkg" \
+            | tail -1 > "$RUNNER_TEMP/diar-pkg/catalog-entry.json"
+          { echo "### Catalog entry for the Linux speaker component (not added until the asset is published)"
+            echo '```json'; python3 -m json.tool "$RUNNER_TEMP/diar-pkg/catalog-entry.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload the package
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
@@ -58,7 +62,7 @@ jobs:
           path: |
             desktop/out/Sauri-*-linux-amd64.deb
             desktop/out/Sauri-*-linux-amd64.deb.sha256
-            ${{ runner.temp }}/diar-linux-x64.tar.gz
+            ${{ runner.temp }}/diar-pkg/
           retention-days: 7
 
   clean-machine:
@@ -101,7 +105,9 @@ jobs:
       - name: Place the speaker component
         run: |
           mkdir -p "$RUNNER_TEMP/diar"
-          tar -C "$RUNNER_TEMP/diar" -xzf "$(find "$RUNNER_TEMP/pkg" -name diar-linux-x64.tar.gz | head -1)"
+          archive="$(find "$RUNNER_TEMP/pkg" -name 'diar-*-linux-x64.tar.gz' | head -1)"
+          (cd "$(dirname "$archive")" && sha256sum -c "$(basename "$archive").sha256")
+          tar -C "$RUNNER_TEMP/diar" -xzf "$archive"
       - name: Set up Node.js (test script only)
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
