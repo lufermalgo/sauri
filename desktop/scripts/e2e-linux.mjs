@@ -49,7 +49,8 @@ async function waitFor(what, timeoutMs, probe, everyMs = 2000) {
     let value;
     try {
       value = await probe();
-    } catch {
+    } catch (error) {
+      if (error?.fatal) throw error; // a final failure, not "not ready yet"
       value = undefined;
     }
     if (value) return value;
@@ -194,12 +195,17 @@ async function main() {
       const value = await api("GET", `/api/v1/meetings/${meetingId}`);
       if (value.process_state === "failed") throw Object.assign(new Error(`processing failed: ${value.failure_cause}`), { fatal: true });
       return value.process_state === "completed" ? value : undefined;
-    }, 5000).catch((error) => {
-      throw error;
-    });
+    }, 5000);
     const transcript = await api("GET", `/api/v1/meetings/${meetingId}/transcript`);
     const words = JSON.stringify(transcript).split(/\s+/).length;
-    const diarization = await api("GET", `/api/v1/meetings/${meetingId}/diarization`);
+    // Speakers may finish after the transcript: wait for a final diarization state (404 until it exists).
+    const diarization = await waitFor("the speakers", 15 * 60_000, async () => {
+      const value = await api("GET", `/api/v1/meetings/${meetingId}/diarization`);
+      if (["failed", "not_reconstructible"].includes(value.diarization_state)) {
+        throw Object.assign(new Error(`speaker recognition ended ${value.diarization_state}`), { fatal: true });
+      }
+      return value.diarization_state === "completed" ? value : undefined;
+    }, 5000);
     if (diarization.speaker_count !== EXPECTED_SPEAKERS) {
       throw new Error(`expected ${EXPECTED_SPEAKERS} speakers, got ${diarization.speaker_count}`);
     }
