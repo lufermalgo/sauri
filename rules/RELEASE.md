@@ -145,6 +145,10 @@ when they differ).
 | `fileSize` | the `.dmg` size as Finder shows it, e.g. `272 MB` |
 | `sha256` | the hex from `Sauri-<v>-mac-arm64.dmg.sha256` |
 
+The keys above are the Mac's. Windows and Linux have their own `"windows"` and `"linux"` entries with the same four
+keys; while a system's `downloadUrl` is empty (or not a real https URL) the page shows it as «Próximamente» / «Coming
+soon», with no link. Fill an entry only when that system's package is published.
+
 Leave a value empty rather than guessing; the page hides what is empty. When `styles.css`, `tokens.css`, `release.js`,
 `motion.js` or `lang.js` change, bump their `?v=` value in `index.html`, `en/index.html`, `privacidad.html` and
 `404.html`. Merge to `main`; the

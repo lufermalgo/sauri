@@ -330,6 +330,52 @@ code { font-family: var(--lp-font-mono); font-size: 0.88em; padding: 2px 6px; bo
 .notice strong { display: block; }
 @media (min-width: 860px) { .products { grid-template-columns: 1fr 1fr; } }
 
+/* System switch: a segmented control (ARIA tabs) that opens one system's download and first-use guide.
+   Without JavaScript it stays hidden and every system's panel shows, each with its own heading. */
+.os-switch {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--lp-1); max-width: 34rem;
+  margin: var(--lp-3) 0 var(--lp-6); padding: var(--lp-1); border: 1px solid var(--ds-border); border-radius: var(--lp-pill); background: var(--ds-fill);
+}
+.os-tab {
+  position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 56px; padding: var(--lp-2) var(--lp-3);
+  border: 0; border-radius: var(--lp-pill); background: transparent; color: var(--ds-fg-muted); font: inherit; cursor: pointer;
+  transition: background-color 180ms var(--lp-ease), color 180ms var(--lp-ease), box-shadow 180ms var(--lp-ease);
+}
+.os-tab:hover { color: var(--ds-fg); }
+.os-tab:focus-visible { border-radius: var(--lp-pill); }
+.os-tab[aria-selected="true"] { background: var(--ds-surface); color: var(--ds-fg); box-shadow: var(--lp-shadow-card); }
+.os-tab__name { display: inline-flex; align-items: center; gap: 6px; font-size: var(--lp-text-body); font-weight: 650; line-height: 1.2; }
+.os-tab__name .icon { color: var(--ds-accent-text); }
+.os-tab__status { color: var(--ds-fg-subtle); font-size: var(--lp-text-xs); line-height: 1.3; }
+.os-tab[aria-selected="true"] .os-tab__status { color: var(--ds-fg-muted); }
+.os-tab__here {
+  position: absolute; top: calc(-1 * var(--lp-3)); left: 50%; transform: translateX(-50%); padding: 0 var(--lp-2); border-radius: var(--lp-pill);
+  background: var(--ds-accent); color: var(--ds-accent-fg); font-size: 0.6875rem; font-weight: 650; line-height: 1.6; white-space: nowrap;
+}
+@media (max-width: 419px) { .os-tab__name .icon { display: none; } }
+.os-panel { display: grid; gap: var(--lp-5); }
+.os-panel:focus-visible { border-radius: var(--lp-radius); }
+.os-panel + .os-panel { margin-top: var(--lp-7); }
+.os-tabs .os-panel + .os-panel { margin-top: 0; }
+.os-panel__grid { display: grid; gap: var(--lp-5); }
+.os-panel__title { font-family: var(--lp-font-display); font-size: clamp(1.5rem, 1.2rem + 1vw, 1.875rem); letter-spacing: -0.02em; font-weight: 700; }
+/* With the switch on, the tab already names the system. */
+.os-tabs .os-panel__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.os-panel__intro { color: var(--ds-fg-muted); max-width: 46em; }
+.os-panel__soon { max-width: 46rem; }
+.os-panel > .unsigned { margin-top: 0; }
+@media (min-width: 860px) { .os-panel__grid { grid-template-columns: 1fr 1fr; } }
+
+.product--wide { margin-top: var(--lp-5); }
+.product--wide .icon-tile { justify-self: start; }
+.product__body { display: grid; gap: var(--lp-3); }
+.product__heading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--lp-2) var(--lp-4); }
+.product--wide .product__actions { margin-top: 0; }
+@media (min-width: 860px) {
+  .product--wide { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--lp-5); }
+  .product--wide .notice { max-width: 26rem; }
+}
+
 summary { cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 summary .icon { transition: transform 200ms var(--lp-ease); }
@@ -347,6 +393,12 @@ details[open] > summary .icon { transform: rotate(180deg); }
 @media (min-width: 1040px) {
   .needs__list { grid-template-columns: repeat(5, 1fr); gap: var(--lp-6); }
   .needs__list li { grid-template-columns: 1fr; }
+}
+/* Beside a download card, the requirements stay a list. */
+.needs--card { margin-top: 0; align-content: start; }
+@media (min-width: 860px) {
+  .needs--card .needs__list { grid-template-columns: 1fr; gap: var(--lp-4); }
+  .needs--card .needs__list li { grid-template-columns: auto 1fr; }
 }
 
 .unsigned { margin-top: var(--lp-5); display: grid; gap: var(--lp-4); align-items: center; padding: var(--lp-5) clamp(24px, 3vw, 40px);
@@ -370,6 +422,12 @@ details[open] > summary .icon { transform: rotate(180deg); }
 .install__safe .icon-tile { margin-bottom: var(--lp-2); }
 .install__safe p { color: var(--lp-ink-muted); font-size: var(--lp-text-sm); line-height: 1.6; }
 .install__safe a { color: var(--lp-spark); }
+.install__safe--warn { background: var(--ds-warning-soft); color: var(--ds-warning-soft-fg); border-color: transparent; --ds-focus: var(--ds-warning-soft-fg); }
+.install__safe--warn p { color: inherit; }
+.install__safe--warn .icon-tile { background: var(--ds-surface); border-color: var(--ds-border); }
+.install__safe code { background: var(--lp-ink-raise); color: var(--lp-ink-fg); }
+.install__safe--warn code { background: var(--ds-surface); color: var(--ds-fg); }
+.install h4 { margin: 0; font-size: var(--lp-text-h3); line-height: 1.3; letter-spacing: -0.012em; font-weight: 650; }
 @media (min-width: 640px) { .install { grid-template-columns: repeat(2, 1fr); } }
 @media (min-width: 1040px) { .install { grid-template-columns: repeat(3, 1fr); } }
 
@@ -396,6 +454,15 @@ details[open] > summary .icon { transform: rotate(180deg); }
 .art-lock-arc { fill: none; stroke: var(--ds-accent); stroke-width: 4; }
 .art-field { fill: var(--ds-bg); stroke: var(--ds-border-strong); }
 .art-dots { fill: var(--ds-fg); font-size: 14px; letter-spacing: 2px; }
+.art-sheet { fill: var(--lp-ink); stroke: var(--lp-ink-line); }
+.art-sheet-heading { fill: var(--lp-ink-fg); font-size: 15px; font-weight: 700; }
+.art-sheet-line { fill: var(--lp-ink-muted); opacity: 0.45; }
+.art-sheet-link { fill: var(--lp-spark); font-size: 12px; font-weight: 600; text-decoration: underline; }
+.art-sheet-button { fill: none; stroke: var(--lp-ink-muted); }
+.art-sheet-label { fill: var(--lp-ink-fg); font-size: 11px; font-weight: 600; }
+.art-sheet-cta { fill: var(--lp-spark); }
+.art-sheet-cta-label { fill: var(--lp-ink); font-size: 11px; font-weight: 650; }
+.art-check { fill: none; stroke: var(--ds-accent-fg); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .art-pointer { fill: var(--ds-fg); stroke: var(--ds-surface); stroke-width: 1.5; stroke-linejoin: round; }
 
 /* First minutes: three steps joined by a line */

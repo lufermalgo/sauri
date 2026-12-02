@@ -11,6 +11,8 @@
       real listing (https://chromewebstore.google.com/detail/inebachhkahcdepkbdkhchnpahladpnk) it becomes
       an «Agregar a Chrome» button.
     - sha256 empty or malformed: the checksum is hidden. fileSize is the size Finder shows for the .dmg.
+    - The top-level version, downloadUrl, fileSize and sha256 are the Mac's. "windows" and "linux" hold the same
+      keys for their own package; while their downloadUrl is empty they read «Próximamente», with no link.
     The English page (en/index.html) carries a copy of this block: edit both. The Landing workflow refuses to publish
     when the two copies differ.
     When styles.css, tokens.css, release.js, motion.js or lang.js change, bump the ?v= value on their links (here, in
@@ -23,7 +25,9 @@
       "fileSize": "272 MB",
       "sha256": "f0e99e974728595e0909b81dc4e163bca137a318e7d48f036d7b90cdb9cb12d1",
       "releasesUrl": "https://github.com/lufermalgo/sauri/releases",
-      "chromeWebStoreUrl": "https://chromewebstore.google.com/detail/sauri/inebachhkahcdepkbdkhchnpahladpnk"
+      "chromeWebStoreUrl": "https://chromewebstore.google.com/detail/sauri/inebachhkahcdepkbdkhchnpahladpnk",
+      "windows": { "version": "", "downloadUrl": "", "fileSize": "", "sha256": "" },
+      "linux": { "version": "", "downloadUrl": "", "fileSize": "", "sha256": "" }
     }
   </script>
   <script>document.documentElement.classList.add("js");</script>
@@ -78,7 +82,7 @@
   <link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png">
   <link rel="preload" as="image" href="assets/meeting-detail.webp" type="image/webp">
   <link rel="stylesheet" href="tokens.css?v=0.2.5-1">
-  <link rel="stylesheet" href="styles.css?v=0.2.5-1">
+  <link rel="stylesheet" href="styles.css?v=0.2.5-2">
 </head>
 <body>
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
@@ -94,6 +98,8 @@
       <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/></symbol>
       <symbol id="i-cpu" viewBox="0 0 24 24"><path d="M12 20v2"/><path d="M12 2v2"/><path d="M17 20v2"/><path d="M17 2v2"/><path d="M2 12h2"/><path d="M2 17h2"/><path d="M2 7h2"/><path d="M20 12h2"/><path d="M20 17h2"/><path d="M20 7h2"/><path d="M7 20v2"/><path d="M7 2v2"/><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></symbol>
       <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
+      <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></symbol>
+      <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
       <symbol id="i-hard-drive" viewBox="0 0 24 24"><path d="M10 16h.01"/><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M21.946 12.013H2.054"/><path d="M6 16h.01"/></symbol>
       <symbol id="i-memory" viewBox="0 0 24 24"><path d="M12 12v-2"/><path d="M12 18v-2"/><path d="M16 12v-2"/><path d="M16 18v-2"/><path d="M2 11h1.5"/><path d="M20 18v-2"/><path d="M20.5 11H22"/><path d="M4 18v-2"/><path d="M8 12v-2"/><path d="M8 18v-2"/><rect x="2" y="6" width="20" height="10" rx="2"/></symbol>
       <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
@@ -334,73 +340,192 @@
       <div class="container">
         <header class="section__header">
           <h2 id="download-title">Descarga Sauri</h2>
-          <p class="section__intro">Instala la app en tu Mac y agrega la extensión a Chrome para grabar tus reuniones. Después, Sauri busca versiones nuevas y te pregunta antes de instalarlas.</p>
+          <p class="section__intro">Instala la app en tu equipo y agrega la extensión a Chrome para grabar tus reuniones. Después, Sauri busca versiones nuevas y te pregunta antes de instalarlas.</p>
         </header>
 
-        <div class="products">
-          <article class="product reveal" data-download-group aria-labelledby="app-title">
-            <div class="product__top">
-              <span class="icon-tile"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-laptop"/></svg></span>
-              <span class="badge badge--ok" data-download-badge>Disponible</span>
-              <span class="badge badge--wait" data-download-badge-pending hidden>Disponible pronto</span>
-            </div>
-            <h3 id="app-title">Sauri para Mac</h3>
-            <p class="product__meta">Para Mac con chip de Apple<span data-release-file hidden></span>.</p>
-            <div class="product__actions">
-              <a class="button button--primary" href="https://github.com/lufermalgo/sauri/releases/latest" data-download-url data-ready-label="Descargar para Mac">
-                <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-download"/></svg><span data-label>Descargar para Mac</span>
-              </a>
-              <a class="link-arrow" href="https://github.com/lufermalgo/sauri/releases" data-releases-url>Todas las versiones<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a>
-            </div>
-            <p class="download-note" data-download-note role="status" aria-live="polite"></p>
-            <details class="product__sha" data-release-sha hidden>
-              <summary>Comprobar que el archivo es el original<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
-              <p>Esta es la huella SHA-256 del archivo. Si sabes usar la Terminal, compárala con la que da <code>shasum -a 256</code> sobre el archivo descargado.</p>
-              <code class="product__hash" data-release-sha-value></code>
-            </details>
-          </article>
+        <!-- One panel per system. Without JavaScript all three show; release.js turns the switch on and opens the
+             visitor's system first. The Linux card and guide are separate blocks so the Linux work can fill them. -->
+        <div class="os-switch" role="tablist" aria-label="Sistema operativo" data-os-switch hidden>
+          <button class="os-tab" type="button" role="tab" id="tab-dl-mac" aria-controls="dl-mac" aria-selected="true" data-os="mac">
+            <span class="os-tab__name"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-laptop"/></svg>Mac</span>
+            <span class="os-tab__status" data-os-status="mac">Disponible</span>
+            <span class="os-tab__here" data-os-here="mac" hidden>Tu sistema</span>
+          </button>
+          <button class="os-tab" type="button" role="tab" id="tab-dl-windows" aria-controls="dl-windows" aria-selected="false" tabindex="-1" data-os="windows">
+            <span class="os-tab__name"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-monitor"/></svg>Windows</span>
+            <span class="os-tab__status" data-os-status="windows">Próximamente</span>
+            <span class="os-tab__here" data-os-here="windows" hidden>Tu sistema</span>
+          </button>
+          <button class="os-tab" type="button" role="tab" id="tab-dl-linux" aria-controls="dl-linux" aria-selected="false" tabindex="-1" data-os="linux">
+            <span class="os-tab__name"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-terminal"/></svg>Linux</span>
+            <span class="os-tab__status" data-os-status="linux">Próximamente</span>
+            <span class="os-tab__here" data-os-here="linux" hidden>Tu sistema</span>
+          </button>
+        </div>
 
-          <article class="product reveal" aria-labelledby="ext-title">
-            <div class="product__top">
-              <span class="icon-tile"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-puzzle"/></svg></span>
+        <div class="os-panel" id="dl-mac" role="tabpanel" aria-labelledby="tab-dl-mac" tabindex="0">
+          <div class="os-panel__grid">
+            <article class="product reveal" data-download-group aria-labelledby="app-title">
+              <div class="product__top">
+                <span class="icon-tile"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-laptop"/></svg></span>
+                <span class="badge badge--ok" data-download-badge>Disponible</span>
+                <span class="badge badge--wait" data-download-badge-pending hidden>Disponible pronto</span>
+              </div>
+              <h3 id="app-title">Sauri para Mac</h3>
+              <p class="product__meta">Para Mac con chip de Apple<span data-release-file hidden></span>.</p>
+              <div class="product__actions">
+                <a class="button button--primary" href="https://github.com/lufermalgo/sauri/releases/latest" data-download-url data-ready-label="Descargar para Mac">
+                  <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-download"/></svg><span data-label>Descargar para Mac</span>
+                </a>
+                <a class="link-arrow" href="https://github.com/lufermalgo/sauri/releases" data-releases-url>Todas las versiones<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a>
+              </div>
+              <p class="download-note" data-download-note role="status" aria-live="polite"></p>
+              <details class="product__sha" data-release-sha hidden>
+                <summary>Comprobar que el archivo es el original<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+                <p>Esta es la huella SHA-256 del archivo. Si sabes usar la Terminal, compárala con la que da <code>shasum -a 256</code> sobre el archivo descargado.</p>
+                <code class="product__hash" data-release-sha-value></code>
+              </details>
+            </article>
+
+            <div class="needs needs--card reveal" role="group" aria-labelledby="needs-mac-title">
+              <h3 id="needs-mac-title">Qué necesitas en Mac</h3>
+              <ul class="needs__list">
+                <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-cpu"/></svg><p><strong>Mac con chip de Apple</strong> M1 o posterior. No funciona en Mac con procesador Intel.</p></li>
+                <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-monitor"/></svg><p><strong>macOS 14 Sonoma</strong> o una versión posterior.</p></li>
+                <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-zap"/></svg><p><strong>Sin tarjeta gráfica aparte.</strong> Sauri usa la que trae el chip de Apple.</p></li>
+                <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-memory"/></svg><p><strong>8 GB de memoria o más.</strong> Con 16 GB o más los resúmenes son más completos.</p></li>
+                <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-hard-drive"/></svg><p><strong>Unos 10 GB libres.</strong> La app ocupa cerca de 1,4 GB y los modelos, hasta 7 GB más.</p></li>
+                <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-globe"/></svg><p><strong>Google Chrome</strong> para grabar con la extensión.</p></li>
+              </ul>
+            </div>
+          </div>
+
+          <aside class="unsigned reveal" aria-labelledby="unsigned-title">
+            <span class="icon-tile icon-tile--warn"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-shield-check"/></svg></span>
+            <div class="unsigned__text">
+              <h3 id="unsigned-title">Sauri aún no está verificada por Apple</h3>
+              <p>Por eso, la primera vez macOS te pide confirmar que quieres abrirla. Solo lo haces una vez.</p>
+            </div>
+            <a class="button button--secondary" href="#instalar">Ver los pasos<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+          </aside>
+        </div>
+
+        <div class="os-panel" id="dl-windows" role="tabpanel" aria-labelledby="tab-dl-windows" tabindex="0">
+          <div class="os-panel__grid">
+            <article class="product reveal" data-download-group data-platform="windows" aria-labelledby="app-windows-title">
+              <div class="product__top">
+                <span class="icon-tile"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-monitor"/></svg></span>
+                <span class="badge badge--ok" data-platform-ready hidden>Disponible</span>
+                <span class="badge badge--wait" data-platform-soon>
+                  <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-hourglass"/></svg>Próximamente
+                </span>
+              </div>
+              <h3 id="app-windows-title">Sauri para Windows</h3>
+              <p class="product__meta">Para Windows 10 y 11 de 64 bits<span data-platform-file hidden></span>.</p>
+              <div class="product__actions" data-platform-ready hidden>
+                <a class="button button--primary" data-platform-download hidden>
+                  <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-download"/></svg>Descargar para Windows
+                </a>
+                <a class="link-arrow" href="https://github.com/lufermalgo/sauri/releases" data-releases-url>Todas las versiones<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a>
+              </div>
+              <div class="notice" data-platform-soon>
+                <p><strong>La versión para Windows llega pronto.</strong> Cuando la publiquemos, aquí aparecerá el botón para descargarla, con su tamaño y su huella.</p>
+              </div>
+              <p class="download-note" data-download-note role="status" aria-live="polite"></p>
+              <details class="product__sha" data-platform-sha hidden>
+                <summary>Comprobar que el archivo es el original<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+                <p>Esta es la huella SHA-256 del archivo. Compárala con la que da <code>Get-FileHash &lt;archivo&gt; -Algorithm SHA256</code> en PowerShell, o <code>certutil -hashfile &lt;archivo&gt; SHA256</code> en el Símbolo del sistema.</p>
+                <code class="product__hash" data-platform-sha-value></code>
+              </details>
+            </article>
+
+            <div class="needs needs--card reveal" role="group" aria-labelledby="needs-windows-title">
+              <h3 id="needs-windows-title">Qué necesitas en Windows</h3>
+              <ul class="needs__list">
+                <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-monitor"/></svg><p><strong>Windows 10 22H2 o Windows 11</strong> de 64 bits (x64).</p></li>
+                <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-zap"/></svg><p><strong>Tarjeta gráfica opcional.</strong> Con una NVIDIA (con un driver compatible con CUDA 12 o posterior), o una AMD o Intel compatible con Vulkan, el proceso es rápido. Sin ella, Sauri funciona con el procesador, más despacio.</p></li>
+                <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-memory"/></svg><p><strong>16 GB de memoria recomendados.</strong> Con 8 GB funciona, pero más despacio.</p></li>
+                <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-hard-drive"/></svg><p><strong>Unos 2 GB libres para los modelos,</strong> que Sauri descarga la primera vez, más el espacio de la app.</p></li>
+                <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-globe"/></svg><p><strong>Google Chrome</strong> para grabar con la extensión.</p></li>
+              </ul>
+            </div>
+          </div>
+
+          <aside class="unsigned reveal" aria-labelledby="unsigned-windows-title">
+            <span class="icon-tile icon-tile--warn"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-shield-check"/></svg></span>
+            <div class="unsigned__text">
+              <h3 id="unsigned-windows-title">Sauri aún no está firmada para Windows</h3>
+              <p>Por eso, la primera vez Windows te pide confirmar que quieres instalarla. Con el Control inteligente de aplicaciones de Windows 11 encendido, por ahora no se puede instalar.</p>
+            </div>
+            <a class="button button--secondary" href="#instalar">Ver los pasos<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+          </aside>
+        </div>
+
+        <!-- Linux: download card and requirements. -->
+        <div class="os-panel" id="dl-linux" role="tabpanel" aria-labelledby="tab-dl-linux" tabindex="0">
+          <div class="os-panel__grid">
+            <article class="product reveal" data-download-group data-platform="linux" aria-labelledby="app-linux-title">
+              <div class="product__top">
+                <span class="icon-tile"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-terminal"/></svg></span>
+                <span class="badge badge--ok" data-platform-ready hidden>Disponible</span>
+                <span class="badge badge--wait" data-platform-soon>
+                  <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-hourglass"/></svg>Próximamente
+                </span>
+              </div>
+              <h3 id="app-linux-title">Sauri para Linux</h3>
+              <p class="product__meta">Para Ubuntu 22.04 y 24.04 de 64 bits<span data-platform-file hidden></span>.</p>
+              <div class="product__actions" data-platform-ready hidden>
+                <a class="button button--primary" data-platform-download hidden>
+                  <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-download"/></svg>Descargar para Linux
+                </a>
+                <a class="link-arrow" href="https://github.com/lufermalgo/sauri/releases" data-releases-url>Todas las versiones<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a>
+              </div>
+              <div class="notice" data-platform-soon>
+                <p><strong>La versión para Linux llega pronto.</strong> Cuando la publiquemos, aquí aparecerá el botón para descargarla, con su tamaño y su huella.</p>
+              </div>
+              <p class="download-note" data-download-note role="status" aria-live="polite"></p>
+              <details class="product__sha" data-platform-sha hidden>
+                <summary>Comprobar que el archivo es el original<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+                <p>Esta es la huella SHA-256 del archivo. Compárala con la que da <code>sha256sum &lt;archivo&gt;</code> en una terminal.</p>
+                <code class="product__hash" data-platform-sha-value></code>
+              </details>
+            </article>
+
+            <div class="needs needs--card reveal" role="group" aria-labelledby="needs-linux-title">
+              <h3 id="needs-linux-title">Qué necesitas en Linux</h3>
+              <ul class="needs__list">
+                <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-monitor"/></svg><p><strong>Ubuntu 22.04 o 24.04</strong> de 64 bits (x64).</p></li>
+                <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-zap"/></svg><p><strong>Tarjeta gráfica opcional.</strong> Con una NVIDIA, o una AMD o Intel compatible con Vulkan, el proceso es rápido. Sin ella, Sauri funciona con el procesador, más despacio.</p></li>
+                <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-memory"/></svg><p><strong>16 GB de memoria recomendados.</strong> Con 8 GB funciona, pero más despacio.</p></li>
+                <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-hard-drive"/></svg><p><strong>Unos 2 GB libres para los modelos,</strong> que Sauri descarga la primera vez, más el espacio de la app.</p></li>
+                <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-globe"/></svg><p><strong>Google Chrome</strong> para grabar con la extensión.</p></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <article class="product product--wide reveal" aria-labelledby="ext-title">
+          <span class="icon-tile"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-puzzle"/></svg></span>
+          <div class="product__body">
+            <div class="product__heading">
+              <h3 id="ext-title">Extensión para Chrome</h3>
               <span class="badge badge--ok" data-store-ready hidden>Disponible</span>
               <span class="badge badge--wait" data-store-pending>
                 <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-hourglass"/></svg>En revisión
               </span>
             </div>
-            <h3 id="ext-title">Extensión para Chrome</h3>
-            <p class="product__meta">Graba la pestaña de tu reunión y la envía a Sauri en tu Mac. Se conecta sola, sin correo ni contraseña.</p>
-            <div class="product__actions" data-store-ready hidden>
-              <a class="button button--primary" data-store-url>
-                <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-puzzle"/></svg>Agregar a Chrome
-              </a>
-            </div>
-            <div class="notice" data-store-pending>
-              <p><strong>En revisión en Chrome Web Store, disponible pronto.</strong> Cuando la aprueben, aquí aparecerá el botón para agregarla a Chrome.</p>
-              <p>Mientras tanto, ya puedes instalar Sauri y usarla con grabaciones que tengas en tu Mac.</p>
-            </div>
-          </article>
-        </div>
-
-        <div class="needs reveal" role="group" aria-labelledby="needs-title">
-          <h3 id="needs-title">Qué necesitas</h3>
-          <ul class="needs__list">
-            <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-cpu"/></svg><p><strong>Mac con chip de Apple</strong> M1 o posterior. No funciona en Mac con procesador Intel.</p></li>
-            <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-monitor"/></svg><p><strong>macOS 14 Sonoma</strong> o una versión posterior.</p></li>
-            <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-globe"/></svg><p><strong>Google Chrome</strong> para grabar con la extensión.</p></li>
-            <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-hard-drive"/></svg><p><strong>Unos 10 GB libres.</strong> La app ocupa cerca de 1,4 GB y los modelos, hasta 7 GB más.</p></li>
-            <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-memory"/></svg><p><strong>8 GB de memoria o más.</strong> Con 16 GB o más los resúmenes son más completos.</p></li>
-          </ul>
-        </div>
-
-        <aside class="unsigned reveal" aria-labelledby="unsigned-title">
-          <span class="icon-tile icon-tile--warn"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-shield-check"/></svg></span>
-          <div class="unsigned__text">
-            <h3 id="unsigned-title">Sauri aún no está verificada por Apple</h3>
-            <p>Por eso, la primera vez macOS te pide confirmar que quieres abrirla. Solo lo haces una vez.</p>
+            <p class="product__meta">Graba la pestaña de tu reunión y la envía a Sauri en tu equipo. Se conecta sola, sin correo ni contraseña.</p>
           </div>
-          <a class="button button--secondary" href="#instalar">Ver los pasos<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
-        </aside>
+          <div class="product__actions" data-store-ready hidden>
+            <a class="button button--primary" data-store-url>
+              <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-puzzle"/></svg>Agregar a Chrome
+            </a>
+          </div>
+          <div class="notice" data-store-pending>
+            <p><strong>En revisión en Chrome Web Store, disponible pronto.</strong> Cuando la aprueben, aquí aparecerá el botón para agregarla a Chrome.</p>
+            <p>Mientras tanto, ya puedes instalar Sauri y usarla con grabaciones que tengas en tu equipo.</p>
+          </div>
+        </article>
       </div>
     </section>
 
@@ -408,119 +533,248 @@
       <div class="container">
         <header class="section__header">
           <h2 id="install-title">Cómo abrirla la primera vez</h2>
-          <p class="section__intro">Como Apple todavía no ha revisado Sauri, macOS te pide confirmar que quieres abrirla. Son cinco pasos y solo los haces una vez.</p>
+          <p class="section__intro">Sauri todavía no está verificada por Apple ni firmada para Windows, así que la primera vez tu sistema te pide confirmar que quieres abrirla. Solo lo haces una vez.</p>
         </header>
 
-        <ol class="install">
-          <li class="install__step reveal">
-            <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art1">
-              <title id="art1">Ventana del archivo descargado: a la izquierda el ícono de Sauri, una flecha y a la derecha la carpeta Aplicaciones.</title>
-              <rect class="art-window" x="8" y="8" width="304" height="164" rx="12"/>
-              <circle class="art-dot" cx="26" cy="24" r="4"/><circle class="art-dot" cx="40" cy="24" r="4"/><circle class="art-dot" cx="54" cy="24" r="4"/>
-              <use href="#sauri-mark" x="54" y="62" width="64" height="64"/>
-              <text class="art-label" x="86" y="148" text-anchor="middle">Sauri</text>
-              <path class="art-arrow" d="M134 94h46m-10-10 10 10-10 10"/>
-              <path class="art-folder" d="M204 70h22l8 8h38a6 6 0 0 1 6 6v36a6 6 0 0 1-6 6h-68a6 6 0 0 1-6-6V76a6 6 0 0 1 6-6Z"/>
-              <text class="art-label" x="238" y="148" text-anchor="middle">Aplicaciones</text>
-              <use class="art-pointer" href="#i-pointer" x="100" y="100" width="26" height="26"/>
-            </svg>
-            <div class="install__text">
-              <span class="number" aria-hidden="true">1</span>
-              <h3>Arrastra Sauri a Aplicaciones</h3>
-              <p>Haz doble clic en el archivo que descargaste. En la ventana que se abre, arrastra el ícono de Sauri a la carpeta Aplicaciones.</p>
-            </div>
-          </li>
-          <li class="install__step reveal">
-            <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art2">
-              <title id="art2">Aviso de macOS sobre Sauri, con dos botones abajo.</title>
-              <rect class="art-backdrop" x="8" y="8" width="304" height="164" rx="12"/>
-              <rect class="art-window" x="80" y="20" width="160" height="140" rx="14"/>
-              <use href="#sauri-mark" x="140" y="32" width="40" height="40"/>
-              <circle class="art-warn" cx="176" cy="68" r="9"/>
-              <path class="art-warn-mark" d="M176 63v5m0 3.5v.5"/>
-              <rect class="art-line" x="100" y="84" width="120" height="8" rx="4"/>
-              <rect class="art-line art-line--soft" x="108" y="98" width="104" height="6" rx="3"/>
-              <rect class="art-line art-line--soft" x="116" y="110" width="88" height="6" rx="3"/>
-              <rect class="art-button" x="96" y="128" width="60" height="20" rx="6"/>
-              <rect class="art-button" x="164" y="128" width="60" height="20" rx="6"/>
-            </svg>
-            <div class="install__text">
-              <span class="number" aria-hidden="true">2</span>
-              <h3>Intenta abrirla</h3>
-              <p>Abre Sauri desde la carpeta Aplicaciones. macOS te avisa que no puede comprobar la app y no la abre todavía. Cierra el aviso, sin mover Sauri a la Papelera.</p>
-            </div>
-          </li>
-          <li class="install__step reveal">
-            <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art3">
-              <title id="art3">Configuración del Sistema con la opción Privacidad y seguridad marcada en la barra lateral.</title>
-              <rect class="art-window" x="8" y="8" width="304" height="164" rx="12"/>
-              <path class="art-sidebar" d="M20 8h96v164H20a12 12 0 0 1-12-12V20A12 12 0 0 1 20 8Z"/>
-              <circle class="art-dot" cx="26" cy="24" r="4"/><circle class="art-dot" cx="40" cy="24" r="4"/><circle class="art-dot" cx="54" cy="24" r="4"/>
-              <rect class="art-line art-line--soft" x="20" y="44" width="72" height="6" rx="3"/>
-              <rect class="art-line art-line--soft" x="20" y="62" width="60" height="6" rx="3"/>
-              <rect class="art-line art-line--soft" x="20" y="80" width="66" height="6" rx="3"/>
-              <rect class="art-pick" x="14" y="94" width="96" height="40" rx="8"/>
-              <text class="art-pick-label" x="22" y="110">Privacidad</text>
-              <text class="art-pick-label" x="22" y="125">y seguridad</text>
-              <rect class="art-line art-line--soft" x="20" y="146" width="56" height="6" rx="3"/>
-              <rect class="art-line" x="136" y="36" width="120" height="10" rx="5"/>
-              <rect class="art-panel" x="136" y="58" width="160" height="40" rx="8"/>
-              <rect class="art-panel" x="136" y="106" width="160" height="52" rx="8"/>
-              <use class="art-pointer" href="#i-pointer" x="88" y="118" width="26" height="26"/>
-            </svg>
-            <div class="install__text">
-              <span class="number" aria-hidden="true">3</span>
-              <h3>Ve a Privacidad y seguridad</h3>
-              <p>Abre el menú Apple (arriba a la izquierda) y elige «Configuración del Sistema». En algunos Mac se llama «Ajustes del Sistema». En la barra lateral, haz clic en «Privacidad y seguridad» y baja hasta la parte «Seguridad».</p>
-            </div>
-          </li>
-          <li class="install__step reveal">
-            <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art4">
-              <title id="art4">La parte Seguridad con el aviso sobre Sauri y el botón Abrir de todos modos resaltado.</title>
-              <rect class="art-window" x="8" y="8" width="304" height="164" rx="12"/>
-              <text class="art-heading" x="28" y="42">Seguridad</text>
-              <rect class="art-panel" x="24" y="56" width="272" height="100" rx="10"/>
-              <use href="#sauri-mark" x="40" y="72" width="28" height="28"/>
-              <rect class="art-line" x="80" y="76" width="150" height="8" rx="4"/>
-              <rect class="art-line art-line--soft" x="80" y="90" width="120" height="6" rx="3"/>
-              <rect class="art-focus" x="134" y="111" width="150" height="34" rx="10"/>
-              <rect class="art-cta" x="138" y="115" width="142" height="26" rx="7"/>
-              <text class="art-cta-label" x="209" y="132" text-anchor="middle">Abrir de todos modos</text>
-              <use class="art-pointer" href="#i-pointer" x="262" y="134" width="26" height="26"/>
-            </svg>
-            <div class="install__text">
-              <span class="number" aria-hidden="true">4</span>
-              <h3>Haz clic en «Abrir de todos modos»</h3>
-              <p>Junto al aviso sobre Sauri verás ese botón; en algunos Mac dice «Abrir igualmente». Si macOS te vuelve a preguntar, elige la misma opción. El botón aparece durante cerca de una hora después del paso 2; si ya no está, repite ese paso.</p>
-            </div>
-          </li>
-          <li class="install__step reveal">
-            <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art5">
-              <title id="art5">Ventana para escribir la contraseña del Mac, con el botón OK.</title>
-              <rect class="art-backdrop" x="8" y="8" width="304" height="164" rx="12"/>
-              <rect class="art-window" x="70" y="20" width="180" height="140" rx="14"/>
-              <rect class="art-lock" x="148" y="44" width="24" height="20" rx="4"/>
-              <path class="art-lock-arc" d="M152 44v-6a8 8 0 0 1 16 0v6"/>
-              <rect class="art-line art-line--soft" x="100" y="76" width="120" height="6" rx="3"/>
-              <rect class="art-field" x="92" y="92" width="136" height="24" rx="6"/>
-              <text class="art-dots" x="104" y="110">••••••••</text>
-              <rect class="art-cta" x="172" y="126" width="56" height="22" rx="6"/>
-              <text class="art-cta-label" x="200" y="141" text-anchor="middle">OK</text>
-              <use class="art-pointer" href="#i-pointer" x="208" y="136" width="26" height="26"/>
-            </svg>
-            <div class="install__text">
-              <span class="number" aria-hidden="true">5</span>
-              <h3>Confirma con tu contraseña</h3>
-              <p>Escribe la contraseña con la que entras a tu Mac y haz clic en «OK». Sauri se abre y, desde ahora, la abres con doble clic como cualquier otra app.</p>
-            </div>
-          </li>
-          <li class="install__safe reveal">
-            <span class="icon-tile icon-tile--spark"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-shield-check"/></svg></span>
-            <h3>¿Es seguro abrirla?</h3>
-            <p>Sí. El aviso no dice que Sauri tenga un problema: dice que Apple todavía no la ha revisado. Si la descargaste desde esta página, puedes abrirla con tranquilidad.</p>
-            <p>Si quieres, comprueba que el archivo es el original con su huella en <a href="#descargar">Descargar</a>.</p>
-          </li>
-        </ol>
+        <div class="os-switch" role="tablist" aria-label="Sistema operativo" data-os-switch hidden>
+          <button class="os-tab" type="button" role="tab" id="tab-inst-mac" aria-controls="inst-mac" aria-selected="true" data-os="mac">
+            <span class="os-tab__name"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-laptop"/></svg>Mac</span>
+            <span class="os-tab__status" data-os-status="mac">Disponible</span>
+            <span class="os-tab__here" data-os-here="mac" hidden>Tu sistema</span>
+          </button>
+          <button class="os-tab" type="button" role="tab" id="tab-inst-windows" aria-controls="inst-windows" aria-selected="false" tabindex="-1" data-os="windows">
+            <span class="os-tab__name"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-monitor"/></svg>Windows</span>
+            <span class="os-tab__status" data-os-status="windows">Próximamente</span>
+            <span class="os-tab__here" data-os-here="windows" hidden>Tu sistema</span>
+          </button>
+          <button class="os-tab" type="button" role="tab" id="tab-inst-linux" aria-controls="inst-linux" aria-selected="false" tabindex="-1" data-os="linux">
+            <span class="os-tab__name"><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-terminal"/></svg>Linux</span>
+            <span class="os-tab__status" data-os-status="linux">Próximamente</span>
+            <span class="os-tab__here" data-os-here="linux" hidden>Tu sistema</span>
+          </button>
+        </div>
+
+        <div class="os-panel" id="inst-mac" role="tabpanel" aria-labelledby="tab-inst-mac" tabindex="0">
+          <h3 class="os-panel__title">En Mac</h3>
+          <p class="os-panel__intro">Como Apple todavía no ha revisado Sauri, macOS te pide confirmar que quieres abrirla. Son cinco pasos y solo los haces una vez.</p>
+          <ol class="install">
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art1">
+                <title id="art1">Ventana del archivo descargado: a la izquierda el ícono de Sauri, una flecha y a la derecha la carpeta Aplicaciones.</title>
+                <rect class="art-window" x="8" y="8" width="304" height="164" rx="12"/>
+                <circle class="art-dot" cx="26" cy="24" r="4"/><circle class="art-dot" cx="40" cy="24" r="4"/><circle class="art-dot" cx="54" cy="24" r="4"/>
+                <use href="#sauri-mark" x="54" y="62" width="64" height="64"/>
+                <text class="art-label" x="86" y="148" text-anchor="middle">Sauri</text>
+                <path class="art-arrow" d="M134 94h46m-10-10 10 10-10 10"/>
+                <path class="art-folder" d="M204 70h22l8 8h38a6 6 0 0 1 6 6v36a6 6 0 0 1-6 6h-68a6 6 0 0 1-6-6V76a6 6 0 0 1 6-6Z"/>
+                <text class="art-label" x="238" y="148" text-anchor="middle">Aplicaciones</text>
+                <use class="art-pointer" href="#i-pointer" x="100" y="100" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">1</span>
+                <h4>Arrastra Sauri a Aplicaciones</h4>
+                <p>Haz doble clic en el archivo que descargaste. En la ventana que se abre, arrastra el ícono de Sauri a la carpeta Aplicaciones.</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art2">
+                <title id="art2">Aviso de macOS sobre Sauri, con dos botones abajo.</title>
+                <rect class="art-backdrop" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-window" x="80" y="20" width="160" height="140" rx="14"/>
+                <use href="#sauri-mark" x="140" y="32" width="40" height="40"/>
+                <circle class="art-warn" cx="176" cy="68" r="9"/>
+                <path class="art-warn-mark" d="M176 63v5m0 3.5v.5"/>
+                <rect class="art-line" x="100" y="84" width="120" height="8" rx="4"/>
+                <rect class="art-line art-line--soft" x="108" y="98" width="104" height="6" rx="3"/>
+                <rect class="art-line art-line--soft" x="116" y="110" width="88" height="6" rx="3"/>
+                <rect class="art-button" x="96" y="128" width="60" height="20" rx="6"/>
+                <rect class="art-button" x="164" y="128" width="60" height="20" rx="6"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">2</span>
+                <h4>Intenta abrirla</h4>
+                <p>Abre Sauri desde la carpeta Aplicaciones. macOS te avisa que no puede comprobar la app y no la abre todavía. Cierra el aviso, sin mover Sauri a la Papelera.</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art3">
+                <title id="art3">Configuración del Sistema con la opción Privacidad y seguridad marcada en la barra lateral.</title>
+                <rect class="art-window" x="8" y="8" width="304" height="164" rx="12"/>
+                <path class="art-sidebar" d="M20 8h96v164H20a12 12 0 0 1-12-12V20A12 12 0 0 1 20 8Z"/>
+                <circle class="art-dot" cx="26" cy="24" r="4"/><circle class="art-dot" cx="40" cy="24" r="4"/><circle class="art-dot" cx="54" cy="24" r="4"/>
+                <rect class="art-line art-line--soft" x="20" y="44" width="72" height="6" rx="3"/>
+                <rect class="art-line art-line--soft" x="20" y="62" width="60" height="6" rx="3"/>
+                <rect class="art-line art-line--soft" x="20" y="80" width="66" height="6" rx="3"/>
+                <rect class="art-pick" x="14" y="94" width="96" height="40" rx="8"/>
+                <text class="art-pick-label" x="22" y="110">Privacidad</text>
+                <text class="art-pick-label" x="22" y="125">y seguridad</text>
+                <rect class="art-line art-line--soft" x="20" y="146" width="56" height="6" rx="3"/>
+                <rect class="art-line" x="136" y="36" width="120" height="10" rx="5"/>
+                <rect class="art-panel" x="136" y="58" width="160" height="40" rx="8"/>
+                <rect class="art-panel" x="136" y="106" width="160" height="52" rx="8"/>
+                <use class="art-pointer" href="#i-pointer" x="88" y="118" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">3</span>
+                <h4>Ve a Privacidad y seguridad</h4>
+                <p>Abre el menú Apple (arriba a la izquierda) y elige «Configuración del Sistema». En algunos Mac se llama «Ajustes del Sistema». En la barra lateral, haz clic en «Privacidad y seguridad» y baja hasta la parte «Seguridad».</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art4">
+                <title id="art4">La parte Seguridad con el aviso sobre Sauri y el botón Abrir de todos modos resaltado.</title>
+                <rect class="art-window" x="8" y="8" width="304" height="164" rx="12"/>
+                <text class="art-heading" x="28" y="42">Seguridad</text>
+                <rect class="art-panel" x="24" y="56" width="272" height="100" rx="10"/>
+                <use href="#sauri-mark" x="40" y="72" width="28" height="28"/>
+                <rect class="art-line" x="80" y="76" width="150" height="8" rx="4"/>
+                <rect class="art-line art-line--soft" x="80" y="90" width="120" height="6" rx="3"/>
+                <rect class="art-focus" x="134" y="111" width="150" height="34" rx="10"/>
+                <rect class="art-cta" x="138" y="115" width="142" height="26" rx="7"/>
+                <text class="art-cta-label" x="209" y="132" text-anchor="middle">Abrir de todos modos</text>
+                <use class="art-pointer" href="#i-pointer" x="262" y="134" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">4</span>
+                <h4>Haz clic en «Abrir de todos modos»</h4>
+                <p>Junto al aviso sobre Sauri verás ese botón; en algunos Mac dice «Abrir igualmente». Si macOS te vuelve a preguntar, elige la misma opción. El botón aparece durante cerca de una hora después del paso 2; si ya no está, repite ese paso.</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art5">
+                <title id="art5">Ventana para escribir la contraseña del Mac, con el botón OK.</title>
+                <rect class="art-backdrop" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-window" x="70" y="20" width="180" height="140" rx="14"/>
+                <rect class="art-lock" x="148" y="44" width="24" height="20" rx="4"/>
+                <path class="art-lock-arc" d="M152 44v-6a8 8 0 0 1 16 0v6"/>
+                <rect class="art-line art-line--soft" x="100" y="76" width="120" height="6" rx="3"/>
+                <rect class="art-field" x="92" y="92" width="136" height="24" rx="6"/>
+                <text class="art-dots" x="104" y="110">••••••••</text>
+                <rect class="art-cta" x="172" y="126" width="56" height="22" rx="6"/>
+                <text class="art-cta-label" x="200" y="141" text-anchor="middle">OK</text>
+                <use class="art-pointer" href="#i-pointer" x="208" y="136" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">5</span>
+                <h4>Confirma con tu contraseña</h4>
+                <p>Escribe la contraseña con la que entras a tu Mac y haz clic en «OK». Sauri se abre y, desde ahora, la abres con doble clic como cualquier otra app.</p>
+              </div>
+            </li>
+            <li class="install__safe reveal">
+              <span class="icon-tile icon-tile--spark"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-shield-check"/></svg></span>
+              <h4>¿Es seguro abrirla?</h4>
+              <p>Sí. El aviso no dice que Sauri tenga un problema: dice que Apple todavía no la ha revisado. Si la descargaste desde esta página, puedes abrirla con tranquilidad.</p>
+              <p>Si quieres, comprueba que el archivo es el original con su huella en <a href="#descargar">Descargar</a>.</p>
+            </li>
+          </ol>
+        </div>
+
+        <div class="os-panel" id="inst-windows" role="tabpanel" aria-labelledby="tab-inst-windows" tabindex="0">
+          <h3 class="os-panel__title">En Windows</h3>
+          <p class="os-panel__intro">Como Sauri todavía no está firmada, Windows puede avisarte antes de instalarla. Son cuatro pasos y solo los haces una vez.</p>
+          <ol class="install">
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art-w1">
+                <title id="art-w1">La carpeta Descargas con el instalador de Sauri seleccionado.</title>
+                <rect class="art-window" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-line art-line--soft" x="24" y="22" width="64" height="8" rx="4"/>
+                <text class="art-heading" x="24" y="56">Descargas</text>
+                <rect class="art-pick" x="24" y="72" width="272" height="40" rx="8"/>
+                <use href="#sauri-mark" x="34" y="78" width="28" height="28"/>
+                <text class="art-pick-label" x="74" y="97">Instalador de Sauri</text>
+                <rect class="art-line art-line--soft" x="34" y="126" width="180" height="6" rx="3"/>
+                <rect class="art-line art-line--soft" x="34" y="144" width="140" height="6" rx="3"/>
+                <use class="art-pointer" href="#i-pointer" x="196" y="96" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">1</span>
+                <h4>Abre el instalador</h4>
+                <p>Haz doble clic en el archivo que descargaste. Está en tu carpeta Descargas y termina en <code>.exe</code>.</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art-w2">
+                <title id="art-w2">Aviso de Windows «Windows protegió su PC», con el enlace Más información resaltado.</title>
+                <rect class="art-backdrop" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-sheet" x="28" y="20" width="264" height="140" rx="10"/>
+                <text class="art-sheet-heading" x="44" y="50">Windows protegió su PC</text>
+                <rect class="art-sheet-line" x="44" y="62" width="200" height="6" rx="3"/>
+                <rect class="art-sheet-line" x="44" y="74" width="168" height="6" rx="3"/>
+                <rect class="art-focus" x="38" y="88" width="128" height="24" rx="6"/>
+                <text class="art-sheet-link" x="48" y="104">Más información</text>
+                <rect class="art-sheet-button" x="196" y="126" width="80" height="22" rx="4"/>
+                <text class="art-sheet-label" x="236" y="141" text-anchor="middle">No ejecutar</text>
+                <use class="art-pointer" href="#i-pointer" x="132" y="100" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">2</span>
+                <h4>Si Windows te avisa, elige «Más información»</h4>
+                <p>Puede aparecer una ventana que dice «Windows protegió su PC». No significa que Sauri tenga un problema: Windows avisa así de las apps que todavía no conoce. Haz clic en «Más información».</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art-w3">
+                <title id="art-w3">El mismo aviso con el botón Ejecutar de todas formas resaltado.</title>
+                <rect class="art-backdrop" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-sheet" x="28" y="20" width="264" height="140" rx="10"/>
+                <text class="art-sheet-heading" x="44" y="50">Windows protegió su PC</text>
+                <rect class="art-sheet-line" x="44" y="62" width="200" height="6" rx="3"/>
+                <rect class="art-sheet-line" x="44" y="74" width="120" height="6" rx="3"/>
+                <rect class="art-sheet-line" x="44" y="90" width="150" height="6" rx="3"/>
+                <rect class="art-focus" x="36" y="118" width="158" height="34" rx="8"/>
+                <rect class="art-sheet-cta" x="40" y="122" width="150" height="26" rx="4"/>
+                <text class="art-sheet-cta-label" x="115" y="139" text-anchor="middle">Ejecutar de todas formas</text>
+                <rect class="art-sheet-button" x="200" y="124" width="80" height="22" rx="4"/>
+                <text class="art-sheet-label" x="240" y="139" text-anchor="middle">No ejecutar</text>
+                <use class="art-pointer" href="#i-pointer" x="166" y="138" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">3</span>
+                <h4>Haz clic en «Ejecutar de todas formas»</h4>
+                <p>Abajo aparece ese botón, junto a «No ejecutar». Haz clic en él y el instalador se abre.</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art-w4">
+                <title id="art-w4">El instalador de Sauri terminado, con una marca de listo.</title>
+                <rect class="art-backdrop" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-window" x="60" y="20" width="200" height="140" rx="12"/>
+                <use href="#sauri-mark" x="140" y="34" width="40" height="40"/>
+                <rect class="art-line" x="100" y="86" width="120" height="8" rx="4"/>
+                <rect class="art-field" x="84" y="104" width="152" height="10" rx="5"/>
+                <rect class="art-cta" x="84" y="104" width="152" height="10" rx="5"/>
+                <circle class="art-cta" cx="160" cy="136" r="12"/>
+                <path class="art-check" d="m154 136 4 4 8-8"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">4</span>
+                <h4>Termina la instalación</h4>
+                <p>Sauri se instala solo para tu usuario y no pide permisos de administrador. Al terminar, ábrela desde el menú Inicio; desde ahora la abres como cualquier otra app.</p>
+              </div>
+            </li>
+            <li class="install__safe install__safe--warn reveal">
+              <span class="icon-tile icon-tile--warn"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-shield-check"/></svg></span>
+              <h4>¿Windows 11 no te deja instalarla?</h4>
+              <p>Si el Control inteligente de aplicaciones está encendido, Windows 11 no deja instalar Sauri por ahora.</p>
+              <p>Para saberlo, abre Seguridad de Windows y entra en Control de aplicaciones y del explorador → Control inteligente de aplicaciones. Si dice «Activado», por ahora no podrás instalar Sauri en ese equipo.</p>
+            </li>
+            <li class="install__safe reveal">
+              <span class="icon-tile icon-tile--spark"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-shield-check"/></svg></span>
+              <h4>¿Es seguro instalarla?</h4>
+              <p>Sí. El aviso no dice que Sauri tenga un problema: dice que Windows todavía no la conoce. Si la descargaste desde esta página, puedes instalarla con tranquilidad.</p>
+              <p>Si quieres, comprueba que el archivo es el original: en PowerShell, <code>Get-FileHash &lt;archivo&gt; -Algorithm SHA256</code>, o en el Símbolo del sistema, <code>certutil -hashfile &lt;archivo&gt; SHA256</code>. El resultado debe coincidir con la huella de <a href="#descargar">Descargar</a>.</p>
+            </li>
+          </ol>
+        </div>
+
+        <!-- Linux: first-use guide. -->
+        <div class="os-panel" id="inst-linux" role="tabpanel" aria-labelledby="tab-inst-linux" tabindex="0">
+          <h3 class="os-panel__title">En Linux</h3>
+          <div class="notice os-panel__soon">
+            <p><strong>La versión para Linux llega pronto.</strong> Cuando la publiquemos, aquí estarán los pasos para instalarla en Ubuntu.</p>
+            <p>Para comprobar que el archivo es el original bastará con <code>sha256sum &lt;archivo&gt;</code> en una terminal.</p>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -580,7 +834,11 @@
           </details>
           <details>
             <summary>¿Qué necesito para usarla?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
-            <p>Un Mac con chip de Apple (M1 o posterior) y macOS 14 Sonoma o posterior, además de Google Chrome para grabar. Los detalles están en <a href="#descargar">Descargar</a>.</p>
+            <p>Depende de tu sistema. En Mac, un Mac con chip de Apple (M1 o posterior) y macOS 14 Sonoma o posterior. Las versiones para Windows 10 y 11 y para Ubuntu llegan pronto. En todos, Google Chrome para grabar. Los detalles de cada sistema están en <a href="#descargar">Descargar</a>.</p>
+          </details>
+          <details>
+            <summary>¿Necesito una tarjeta gráfica? ¿Cuánto tarda en procesar una reunión?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>En Mac no necesitas nada aparte: Sauri usa la tarjeta gráfica del chip de Apple. En Windows y Linux es opcional: con una tarjeta NVIDIA, o una AMD o Intel compatible con Vulkan, una reunión de una hora debería quedar lista en pocos minutos. Sin tarjeta gráfica, Sauri usa el procesador y tarda bastante más. Lo que tarda depende de tu equipo: la primera vez que abres Sauri, revisa tu equipo, te dice qué esperar y, si va a ser lento, te ofrece conectar un servicio externo.</p>
           </details>
           <details>
             <summary>¿Por qué macOS me avisa al abrir Sauri?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
@@ -653,7 +911,7 @@
     </div>
   </footer>
 
-  <script src="release.js?v=0.2.5-1" defer></script>
+  <script src="release.js?v=0.2.5-2" defer></script>
   <script src="motion.js?v=0.2.5-1" defer></script>
   <script src="lang.js?v=0.2.5-1" defer></script>
 </body>
