@@ -37,6 +37,8 @@ visible note on the landing for what has not been tested on a real machine (for 
 | **Mac app** `Sauri-<v>-mac-arm64.zip` | `make package` | same release | The in-app updater downloads it. |
 | `.sha256` beside each file | `make package` | same release | The updater checks the `.zip`; the landing shows the `.dmg`'s. |
 | **Speaker component** `diar-<x>-mac-arm64.tar.gz` | `desktop/scripts/package-diar-component.sh` | GitHub Release `diar-<x>` | Downloaded by the app during setup, as named in `model-catalog.json`. |
+| **Linux app** `Sauri-<v>-linux-amd64.deb` and its `.sha256` | workflow "Linux package" (`package-linux.yml`) | release `v<v>` | First install with the App Center or `apt`; the app finds newer `.deb`s and hands them to the system installer. |
+| **Speaker component** `diar-<x>-linux-x64.tar.gz` and its `.sha256` | the same "Linux package" run | release `diar-<x>` | Downloaded by the Linux app (`diar-runtime-linux-x64` in `model-catalog.json`). |
 | **Models** | upstream projects | Hugging Face, pinned by revision and SHA-256 | Downloaded by the app; nothing to publish. |
 | **Chrome extension** | `npm run build -w extension` | Chrome Web Store | Separate cycle (below). |
 | **Landing** | static files in `landing/` | GitHub Pages (`.github/workflows/pages.yml`) | `https://lufermalgo.github.io/sauri/` |
@@ -81,6 +83,24 @@ Run from a clean checkout of `main` on an Apple-silicon Mac. It does, in order:
 
 `make package-clean` removes the outputs; the cached runtime stays.
 
+### Linux: the "Linux package" workflow
+
+The `.deb` is built on GitHub's Ubuntu 22.04 runner (glibc 2.35, so it runs on 22.04 and 24.04), never on a Mac.
+From the merged bump on `main` (check first that no run exists for that commit):
+
+```bash
+gh workflow run package-linux.yml --repo lufermalgo/sauri --ref main
+gh run watch <run-id> --repo lufermalgo/sauri
+gh run download <run-id> --repo lufermalgo/sauri -n sauri-linux-deb -D out-linux
+find out-linux -name '*.sha256' -execdir sha256sum -c {} \;   # the .deb and the speaker archive
+```
+
+The run builds the runtime (`build-runtime-linux.sh`) and the `.deb` (`package-linux.sh`), packs the Linux speaker
+component and its catalog entry (`diar-pkg/catalog-entry.json`), then installs the `.deb` with `apt` on clean Ubuntu
+22.04 and 24.04 runners and processes the synthetic two-voice recording on the CPU: setup, transcription, 2 speakers,
+a summary with the 4B model, a clean quit and `apt remove`. Publish only from a run with all three jobs green, and take
+**every** file and number from that one run: a rebuild is not byte-identical. Name the run ID in the notes.
+
 ### Smoke test before publishing
 
 Open the `.dmg`, run the app and check the first run, a short recording and the portal. To keep it away from a real
@@ -100,12 +120,15 @@ v=0.2.5; out=desktop/out
 gh release create "v$v" --repo lufermalgo/sauri --target main --title "Sauri $v" --notes-file notes.md \
   "$out/Sauri-$v-mac-arm64.dmg" "$out/Sauri-$v-mac-arm64.dmg.sha256" \
   "$out/Sauri-$v-mac-arm64.zip" "$out/Sauri-$v-mac-arm64.zip.sha256"
+# Linux, from the "Linux package" run of the same commit:
+gh release upload "v$v" --repo lufermalgo/sauri "$(find out-linux -name "Sauri-$v-linux-amd64.deb")" \
+  "$(find out-linux -name "Sauri-$v-linux-amd64.deb.sha256")"
 ```
 
 - Tag `v<version>`, the same version as `desktop/package.json`. Published, not a draft or pre-release: the updater
   skips those.
 - File names must be exactly `Sauri-<v>-mac-arm64.zip` and `Sauri-<v>-mac-arm64.zip.sha256`; a release without
-  both is invisible to installed apps.
+  both is invisible to installed apps. Linux apps look for exactly `Sauri-<v>-linux-amd64.deb` and its `.sha256`.
 - It must be the repository's "Latest": the README links to `releases/latest`.
 - **Notes** are for users, in plain language: what changed for them, what to do if anything. Spanish is fine (it is
   the app's default language); English is welcome too. No internal references, no paths from your Mac, nothing from
@@ -144,12 +167,18 @@ The speaker runtime (Senko and its Python dependencies) is too large for the app
    `desktop/out/diar-0.1.1-mac-arm64.tar.gz` and `.sha256`. The archive is reproducible. Its last line is the JSON
    (`version`, `release_tag`, `file`, `size`, `sha256`, `tree_sha256`, `unpacked_size`) for the `diar-runtime` entry
    of `scripts/engines/model-catalog.json`. Leave `catalog_version` alone; it is the file's schema version.
+   On Linux the same script runs inside the "Linux package" workflow and writes `diar-<x>-linux-x64.tar.gz`, its
+   `.sha256` and the whole `diar-runtime-linux-x64` entry (`platforms: ["linux-x64"]`) to `diar-pkg/` in the run's
+   artifact.
 2. Publish the component **first**, without taking "Latest" from the app:
 
    ```bash
    gh release create diar-0.1.1 --repo lufermalgo/sauri --latest=false --title "Speaker component 0.1.1" \
      --notes "Speaker runtime for Sauri." desktop/out/diar-0.1.1-mac-arm64.tar.gz desktop/out/diar-0.1.1-mac-arm64.tar.gz.sha256
    ```
+
+   The Linux archive and its `.sha256` from the "Linux package" run go to the same `diar-<x>` release
+   (`gh release upload diar-0.1.1 …`); it stays not-Latest.
 
 3. Merge the catalog change, then cut an app release. The catalog ships inside each app version, so installed apps
    only see a new component after they update. The host-engine downloads it under the same GitHub allow-list and
@@ -170,6 +199,10 @@ when they differ).
 | `downloadUrl` | `https://github.com/lufermalgo/sauri/releases/download/v<v>/Sauri-<v>-mac-arm64.dmg` |
 | `fileSize` | the `.dmg` size as Finder shows it, e.g. `272 MB` |
 | `sha256` | the hex from `Sauri-<v>-mac-arm64.dmg.sha256` |
+
+For Linux, fill the same four keys inside `"linux": {…}` in both copies: `downloadUrl`
+`https://github.com/lufermalgo/sauri/releases/download/v<v>/Sauri-<v>-linux-amd64.deb`, `fileSize` the `.deb` size,
+`sha256` the hex from its `.sha256`. While Linux is a trial version, the landing's Linux card says so.
 
 Leave a value empty rather than guessing; the page hides what is empty. When `styles.css`, `tokens.css`, `release.js`,
 `motion.js` or `lang.js` change, bump their `?v=` value in `index.html`, `en/index.html`, `privacidad.html` and
