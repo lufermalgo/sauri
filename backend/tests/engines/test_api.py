@@ -357,6 +357,16 @@ async def test_host_down_returns_503_and_stores_nothing(api: AsyncClient, fake_h
     assert again.json() == {"detail": "host_unavailable"}
 
 
+async def test_no_keyring_is_named_and_stores_nothing(api: AsyncClient, fake_host: FakeHost) -> None:
+    # Linux without a desktop keyring refuses provider keys rather than keeping them in a plain file (Req. 10.3).
+    provider = await _create(api, "openai")
+    fake_host.secret_status, fake_host.secret_code = 503, "keyring_unavailable"
+    response = await api.put(f"{BASE}/providers/{provider['id']}/key", json={"key": KEY}, headers=auth_headers())
+    assert (response.status_code, response.json()) == (422, {"detail": "keyring_unavailable"})
+    assert KEY not in response.text
+    assert (await api.get(f"{BASE}/providers/{provider['id']}", headers=auth_headers())).json()["key_set"] is False
+
+
 async def test_delete_key_removes_it_from_the_host(api: AsyncClient, fake_host: FakeHost) -> None:
     provider = await _with_key(api, "ollama")
     response = await api.delete(f"{BASE}/providers/{provider['id']}/key", headers=auth_headers())

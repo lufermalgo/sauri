@@ -121,7 +121,8 @@
     "provider_has_no_account": "Este proveedor no se conecta con una cuenta.",
     "provider_rate_limited": "OpenAI pidió esperar un momento. Inténtalo en un minuto.",
     "provider_unavailable": "No pudimos contactar a OpenAI. Inténtalo de nuevo.",
-    "secret_unavailable": "No pudimos usar el llavero de este equipo."
+    "secret_unavailable": "No pudimos usar el llavero de este equipo.",
+    "keyring_unavailable": "Este equipo no tiene un llavero para guardar claves, así que Sauri no la guardó. En Ubuntu, abre la sesión del escritorio (el llavero de GNOME se activa al iniciar sesión) y vuelve a intentarlo, o usa un proveedor sin clave."
   },
   "genericError": "No pudimos completar la acción. Inténtalo de nuevo.",
   "card": {

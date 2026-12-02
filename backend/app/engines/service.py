@@ -62,7 +62,10 @@ MAX_MODELS_LISTED: Final = 500
 UNPROCESSABLE: Final = 422
 HOST_UNAVAILABLE: Final = "host_unavailable"
 # Host codes that describe a bad request of ours, safe to hand back as a 422.
-_HOST_INVALID_CODES: Final = frozenset({"invalid_secret", "invalid_secret_ref", "secret_too_large", "invalid_request"})
+# Host answers passed on by code. keyring_unavailable: Linux with no desktop keyring, so no key can be stored.
+_HOST_INVALID_CODES: Final = frozenset(
+    {"invalid_secret", "invalid_secret_ref", "secret_too_large", "invalid_request", "keyring_unavailable"}
+)
 
 
 def _now() -> datetime:
