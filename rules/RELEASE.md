@@ -11,6 +11,8 @@ yet: packaging and publishing are local steps. What runs inside the app is in [`
 | **Mac app** `Sauri-<v>-mac-arm64.zip` | `make package` | same release | The in-app updater downloads it. |
 | `.sha256` beside each file | `make package` | same release | The updater checks the `.zip`; the landing shows the `.dmg`'s. |
 | **Speaker component** `diar-<x>-mac-arm64.tar.gz` | `desktop/scripts/package-diar-component.sh` | GitHub Release `diar-<x>` | Downloaded by the app during setup, as named in `model-catalog.json`. |
+| **Linux app** `Sauri-<v>-linux-amd64.deb` and `.sha256` | workflow "Linux package" (`package-linux.yml`) | same release `v<v>` | First install with apt or the App Center; the app announces newer versions. |
+| **Speaker component** `diar-<x>-linux-x64.tar.gz` and `.sha256` | the same workflow run | GitHub Release `diar-<x>` | Downloaded by the Linux app, as named in `model-catalog.json` (`diar-runtime-linux-x64`). |
 | **Models** | upstream projects | Hugging Face, pinned by revision and SHA-256 | Downloaded by the app; nothing to publish. |
 | **Chrome extension** | `npm run build -w extension` | Chrome Web Store | Separate cycle (below). |
 | **Landing** | static files in `landing/` | GitHub Pages (`.github/workflows/pages.yml`) | `https://lufermalgo.github.io/sauri/` |
@@ -67,6 +69,24 @@ SAURI_DESKTOP_HOME="$(mktemp -d)" SAURI_API_PORT=42750 /Applications/Sauri.app/C
 Before replacing your own installed copy, make sure nothing is processing: the updater refuses then, and a manual
 swap would interrupt the work.
 
+## 2b. Package for Linux: the "Linux package" workflow
+
+The Linux `.deb` is built in CI on Ubuntu 22.04 (glibc 2.35, so it runs on 22.04 and 24.04), never on a Mac. From the
+merged version bump on `main`:
+
+```bash
+gh workflow run package-linux.yml --repo lufermalgo/sauri --ref main   # check first that no run exists for that commit
+gh run watch <run-id> --repo lufermalgo/sauri
+gh run download <run-id> --repo lufermalgo/sauri -n sauri-linux-deb -D out-linux
+find out-linux -name '*.sha256' -execdir sha256sum -c {} \;   # the .deb and the speaker archive
+```
+
+The run builds the runtime and the `.deb`, then installs it with apt on clean Ubuntu 22.04 and 24.04 runners and
+processes the synthetic two-voice recording on the CPU (setup, transcription, 2 speakers, a summary with the 4B model,
+clean quit, `apt remove`). Publish only from a run where all three jobs are green, and take **every** file and number
+(the `.deb`, its `.sha256`, the speaker archive, its `.sha256` and `catalog-entry.json`) from that one run: a rebuild
+is not byte-identical. Name the run ID in the release notes.
+
 ## 3. Publish the GitHub Release
 
 ```bash
@@ -81,6 +101,8 @@ gh release create "v$v" --repo lufermalgo/sauri --target main --title "Sauri $v"
 - File names must be exactly `Sauri-<v>-mac-arm64.zip` and `Sauri-<v>-mac-arm64.zip.sha256`; a release without
   both is invisible to installed apps.
 - It must be the repository's "Latest": the README links to `releases/latest`.
+- With Linux: add `Sauri-$v-linux-amd64.deb` and its `.sha256` from the same workflow run to the same release
+  (`gh release upload "v$v" …`). The Linux app looks for exactly that name.
 - **Notes** are for users, in plain language: what changed for them, what to do if anything. Spanish is fine (it is
   the app's default language); English is welcome too. No internal references, no paths from your Mac, nothing from
   real meetings. Mention once more that the app is not signed by Apple and how to open it.
@@ -125,6 +147,9 @@ The speaker runtime (Senko and its Python dependencies) is too large for the app
      --notes "Speaker runtime for Sauri." desktop/out/diar-0.1.1-mac-arm64.tar.gz desktop/out/diar-0.1.1-mac-arm64.tar.gz.sha256
    ```
 
+   For Linux, the archive and the entry come from the "Linux package" run (`diar-pkg/` inside its artifact): upload
+   `diar-<x>-linux-x64.tar.gz` and its `.sha256` to the same `diar-<x>` release (`gh release upload diar-<x> …`;
+   it stays not-Latest), then add the `diar-runtime-linux-x64` entry from that run's `catalog-entry.json`.
 3. Merge the catalog change, then cut an app release. The catalog ships inside each app version, so installed apps
    only see a new component after they update. The host-engine downloads it under the same GitHub allow-list and
    checks the archive and the unpacked tree.
@@ -180,7 +205,10 @@ extension version users already have; store review can take days.
 - [ ] `make package` passed, including `verify-package`; `desktop/out/` has the `.dmg`, `.zip` and both `.sha256`.
 - [ ] Smoke test on an isolated home: setup, a short recording, transcript, speakers, summary.
 - [ ] Any new component released first (`diar-<x>`, `--latest=false`) and its catalog entry merged.
-- [ ] Release `v<v>` published (not draft, not pre-release, marked Latest) with the four files and plain notes.
+- [ ] Linux: a green "Linux package" run on the bumped `main` (build + clean 22.04 and 24.04); its files downloaded
+      and checked with `sha256sum -c`.
+- [ ] Release `v<v>` published (not draft, not pre-release, marked Latest) with the four Mac files (and the `.deb`
+      with its `.sha256` when Linux ships) and plain notes.
 - [ ] Releases API lists it; the `.zip` URL answers 200.
 - [ ] Landing release config updated (`version`, `downloadUrl`, `fileSize`, `sha256`, `?v=` if assets changed).
 - [ ] After the Pages deploy, every landing link answers 200.
