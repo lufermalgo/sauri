@@ -8,12 +8,13 @@ describe("platform selection", () => {
   it.each([
     ["darwin", mac],
     ["win32", win],
+    // Linux keeps the POSIX behaviour it had before the layer until platform/linux.ts exists.
+    ["linux", mac],
   ] as const)("%s", (os, expected) => {
     expect(platformFor(os)).toBe(expected);
   });
 
   it.each([
-    ["linux", "not_implemented_on_linux"],
     ["freebsd", "unsupported_platform"],
   ] as const)("%s throws %s", (os, code) => {
     let error: unknown;
