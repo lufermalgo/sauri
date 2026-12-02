@@ -222,10 +222,6 @@ jobs:
           tests/engine_common/test_secrets.py
           tests/engine_common/test_chatgpt_login.py
           tests/test_services_import.py
-      - name: "Backend tests (pytest) - non-blocking until measured on this system, issue #1272"
-        working-directory: backend
-        continue-on-error: true
-        run: pytest -q --continue-on-collection-errors --deselect tests/integration/test_pipeline_e2e.py
       - name: Set up Node.js
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
@@ -244,3 +240,11 @@ jobs:
       - name: "Frontend tests (vitest) - non-blocking until measured on this system, issue #1272"
         continue-on-error: true
         run: npm run test --workspace=sauri-frontend
+      - name: "Backend tests (pytest) - non-blocking until measured on this system, issue #1272"
+        working-directory: backend
+        continue-on-error: true
+        timeout-minutes: 25
+        # A test that hangs prints every thread's stack after 5 minutes instead of eating the job's time.
+        run: >-
+          pytest -q --continue-on-collection-errors -o faulthandler_timeout=300
+          --deselect tests/integration/test_pipeline_e2e.py

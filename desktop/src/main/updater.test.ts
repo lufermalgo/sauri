@@ -208,7 +208,8 @@ function zipOf(version: string): Buffer {
 
 const shaLine = (data: Buffer, name: string) => `${createHash("sha256").update(data).digest("hex")}  ${name}\n`;
 
-describe("download and staging", () => {
+// The Mac updater stages with ditto and plutil, which only macOS has; each platform tests its own strategy.
+describe.runIf(process.platform === "darwin")("download and staging", () => {
   it("downloads, verifies and unpacks a newer version, sending no cookie or token", async () => {
     const zip = zipOf("0.1.1");
     const sum = shaLine(zip, zipName("0.1.1"));
