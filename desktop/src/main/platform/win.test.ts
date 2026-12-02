@@ -334,8 +334,10 @@ describe("services on Windows", () => {
     expect(coreEnv(ctx, { api: false }).PYTHONPATH.split(";")).toHaveLength(2);
     const asr = engineEnv(ctx, "asr");
     expect(asr.PYTHONPATH.split(";")).toHaveLength(2);
-    expect(asr.WHISPER_CLI).toBe(`${RUNTIME}\\bin\\whisper-cli.exe`);
-    expect(engineEnv(ctx, "llm").SAURI_LLAMA_SERVER).toBe(`${RUNTIME}\\bin\\llama-server.exe`);
+    // Each project in its own folder with its own ggml libraries (design D8).
+    expect(asr.WHISPER_CLI).toBe(`${RUNTIME}\\bin\\whisper\\whisper-cli.exe`);
+    expect(asr.SAURI_ASR_VAD_CLI).toBe(`${RUNTIME}\\bin\\whisper\\whisper-vad-speech-segments.exe`);
+    expect(engineEnv(ctx, "llm").SAURI_LLAMA_SERVER).toBe(`${RUNTIME}\\bin\\llama\\llama-server.exe`);
     expect(asr.SAURI_STOP_ON_STDIN_EOF).toBe("1");
   });
 });
