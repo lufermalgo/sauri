@@ -4,6 +4,7 @@
 import { dialog, type MenuItemConstructorOptions } from "electron";
 import { type Locale, plural, t } from "../i18n.ts";
 import type { UpdateStatus } from "../shared/portal-api.ts";
+import type { Platform } from "./platform/index.ts";
 import type { ReleaseSource } from "./releases.ts";
 import {
   type ApplyDeps,
@@ -33,6 +34,12 @@ export interface UpdateControllerOptions {
   log: (line: string) => void;
   onChange: () => void;
   firstCheckDelayMs?: number;
+  /** How this platform installs an update (`platform.update.install`). */
+  platform: () => Platform;
+  /** Hands a file to the system (Electron's shell.openPath); "" when it was opened, else why not. */
+  openPath: (file: string) => Promise<string>;
+  /** Ends Sauri at once, its services already stopped (the installer takes over). */
+  quit: () => void;
 }
 
 export class UpdateController {
@@ -45,7 +52,7 @@ export class UpdateController {
   constructor(private readonly opts: UpdateControllerOptions) {
     this.value = { state: opts.source ? "idle" : "disabled", current: opts.currentVersion, autoCheck: opts.autoCheck() };
     if (opts.source) {
-      const staged = readStaged(opts.updatesDir);
+      const staged = readStaged(opts.updatesDir, opts.platform());
       if (staged && staged.version !== opts.currentVersion) {
         this.staged = staged;
         this.value = { ...this.value, state: "ready", version: staged.version };
@@ -132,6 +139,7 @@ export class UpdateController {
 
   /** Applies the staged version (the caller has the person's confirmation). */
   async apply(): Promise<UpdateStatus> {
+    if (this.opts.platform().update.install === "installer") return this.install();
     const staged = this.staged;
     const databaseDir = this.opts.databaseDir();
     if (!staged || !databaseDir || this.value.state !== "ready") return this.status();
@@ -152,6 +160,32 @@ export class UpdateController {
     });
   }
 
+  /**
+   * The "installer" platforms (Linux .deb): never while a meeting is processing (#1166: the installer replaces the app
+   * under running services). Otherwise the services stop in order, the verified file opens in the system installer,
+   * then Sauri quits; its next start backs up and migrates the data.
+   */
+  async install(): Promise<UpdateStatus> {
+    const staged = this.staged;
+    if (!staged || this.value.state !== "ready") return this.status();
+    const deps = this.opts.deps();
+    const count = await deps.processing();
+    if (count === null) return this.set({ error: "status_unavailable", count: undefined });
+    if (count > 0) return this.set({ error: "processing", count });
+    this.set({ state: "applying", error: undefined, count: undefined, manualZip: undefined });
+    this.opts.log(`update ${staged.version}: stopping services before the system installer`);
+    await deps.stopServices();
+    const failure = await this.opts.openPath(staged.zipPath);
+    if (failure) {
+      this.opts.log(`update ${staged.version}: the installer could not be opened (${failure})`);
+      await deps.restartServices();
+      return this.set({ state: "ready", error: "installer_failed", manualZip: staged.zipPath });
+    }
+    this.opts.log(`update ${staged.version}: installer opened, quitting`);
+    this.opts.quit();
+    return this.status();
+  }
+
   // --- menus and dialogs --------------------------------------------------------------------------------
 
   menuItems(): MenuItemConstructorOptions[] {
@@ -159,7 +193,8 @@ export class UpdateController {
     if (!this.enabled) return [];
     const items: MenuItemConstructorOptions[] = [];
     if (this.value.state === "ready" && this.value.version) {
-      items.push({ label: t(locale, "update.menu.apply", { version: this.value.version }), click: () => void this.applyFromMenu() });
+      const key = this.opts.platform().update.install === "installer" ? "update.menu.install" : "update.menu.apply";
+      items.push({ label: t(locale, key, { version: this.value.version }), click: () => void this.applyFromMenu() });
     } else {
       const working = this.value.state === "checking" || this.value.state === "downloading" || this.value.state === "applying";
       items.push({ label: t(locale, "update.menu.check"), enabled: !working, click: () => void this.checkFromMenu() });
@@ -184,9 +219,23 @@ export class UpdateController {
     await dialog.showMessageBox({ type: status.state === "error" ? "warning" : "info", message, buttons: [t(locale, "update.ok")] });
   }
 
-  private async applyFromMenu(): Promise<void> {
+  async applyFromMenu(): Promise<void> {
     const locale = this.opts.locale();
     const version = this.value.version ?? "";
+    if (this.opts.platform().update.install === "installer") {
+      const answer = await dialog.showMessageBox({
+        type: "info",
+        message: t(locale, "update.installer.title", { version }),
+        detail: t(locale, "update.installer.detail"),
+        buttons: [t(locale, "update.later"), t(locale, "update.install")],
+        defaultId: 1,
+        cancelId: 0,
+      });
+      if (answer.response !== 1) return;
+      const status = await this.install();
+      if (status.error) await this.explainFailure(status);
+      return;
+    }
     const answer = await dialog.showMessageBox({
       type: "question",
       message: t(locale, "update.ready.title", { version }),
@@ -206,6 +255,8 @@ export class UpdateController {
     let detail: string;
     if (status.error === "processing") detail = plural(locale, "update.failed.processing", status.count ?? 0);
     else if (status.error === "not_writable") detail = t(locale, "update.failed.not_writable", { path: status.manualZip ?? "" });
+    else if (status.error === "status_unavailable") detail = t(locale, "update.failed.status_unavailable");
+    else if (status.error === "installer_failed") detail = t(locale, "update.failed.installer", { path: status.manualZip ?? "" });
     else detail = t(locale, `update.failed.${status.error === "migration_failed" ? "migration_failed" : "generic"}`);
     await dialog.showMessageBox({ type: "warning", message: t(locale, "update.failed.title"), detail, buttons: [t(locale, "update.ok")] });
   }

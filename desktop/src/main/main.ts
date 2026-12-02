@@ -16,6 +16,7 @@ import { ABOUT_CHANNELS } from "../shared/about-api.ts";
 import { setLaunchAtLogin } from "./autostart.ts";
 import { type AppConfig, ConfigError, loadConfig, phaseADone, saveConfig } from "./config.ts";
 import { appPaths, FOLDER_KINDS, type FolderKind, folderProblems, PathError, type UserFolders } from "./paths.ts";
+import { currentPlatform } from "./platform/index.ts";
 import { folderUsage, relocate } from "./relocate.ts";
 import { busyPorts, DEFAULT_API_PORT, portPlan } from "./ports.ts";
 import {
@@ -323,6 +324,10 @@ function createUpdater(): UpdateController {
       tray?.refresh();
       if (updater) sendToPortal(PORTAL_CHANNELS.updateChanged, updater.status());
     },
+    platform: currentPlatform,
+    openPath: (file) => shell.openPath(file),
+    // Services are already stopped; this closes the tray and the log and exits without asking.
+    quit: () => void quitFlow(false),
   });
 }
 
