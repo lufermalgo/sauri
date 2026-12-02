@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import {
   BACKGROUND_GROUPS,
   compositeOverWhite,
@@ -33,7 +33,8 @@ const BRAND_ASSET_FILES = ["core/design/BrandMark.tsx", "core/design/BrandLogo.t
 // The glass material: the one place allowed to use backdrop-filter and gradients (no literal colors either).
 const MATERIAL_FILE = "core/design/glass.css";
 const governed = walk(srcRoot)
-  .map((path) => relative(srcRoot, path))
+  // Forward slashes on every system, so the exemptions below match on Windows too.
+  .map((path) => relative(srcRoot, path).split(sep).join("/"))
   .filter((path) => /\.(css|ts|tsx)$/.test(path))
   .filter((path) => !/\.test\.tsx?$/.test(path) && !/^core\/design\/(tokens\.css|contract\.ts)$/.test(path) && !path.startsWith("e2e/") && !BRAND_ASSET_FILES.includes(path))
   .map((path) => [path, readFileSync(join(srcRoot, path), "utf8")] as const);
