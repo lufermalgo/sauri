@@ -261,6 +261,22 @@ describe.runIf(process.platform === "win32")("helper scripts on Windows", () => 
     }
   }, REAL_SCRIPT_TIMEOUT_MS);
 
+  it("starts the helper script through its PowerShell launcher, hidden", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-launcher-"));
+    try {
+      const marker = path.join(root, "ran.txt");
+      const script = path.join(root, "helper.cmd");
+      fs.writeFileSync(script, `@echo off\r\necho ran>"${marker}"\r\n`);
+      const launcher = winAfterExitLauncher(script, root, process.env);
+      // Attached and with its output kept, so a PowerShell error shows up here rather than nowhere.
+      const result = spawnSync(launcher.command, launcher.args, { cwd: root, windowsHide: true, encoding: "utf8", timeout: 60_000 });
+      expect({ status: result.status, stderr: result.stderr.trim(), stdout: result.stdout.trim() }).toEqual({ status: 0, stderr: "", stdout: "" });
+      await vi.waitFor(() => expect(fs.readFileSync(marker, "utf8").trim()).toBe("ran"), { timeout: 30_000, interval: 250 });
+    } finally {
+      removeTestFolder(root);
+    }
+  }, REAL_SCRIPT_TIMEOUT_MS);
+
   it("keeps running the helper script after the process that started it has exited", async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-after-exit-"));
     try {
@@ -279,9 +295,9 @@ describe.runIf(process.platform === "win32")("helper scripts on Windows", () => 
           runTs,
           JSON.stringify(winAfterExitLauncher(script, root, process.env)),
         ],
-        { stdio: "ignore", windowsHide: true, timeout: 60_000 },
+        { windowsHide: true, encoding: "utf8", timeout: 60_000 },
       );
-      expect(parent.status).toBe(0);
+      expect({ status: parent.status, stderr: parent.stderr.replace(/^.*ExperimentalWarning.*\n?/gm, "").trim() }).toEqual({ status: 0, stderr: "" });
       expect(fs.existsSync(marker)).toBe(false);
       await vi.waitFor(() => expect(fs.readFileSync(marker, "utf8").trim()).toBe("ran"), { timeout: 30_000, interval: 250 });
     } finally {

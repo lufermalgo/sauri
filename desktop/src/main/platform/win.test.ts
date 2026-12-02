@@ -276,12 +276,12 @@ describe("win executables, processes and database", () => {
     expect(win.deletesAfterExit).toBe(true);
   });
 
-  // PowerShell reads the version resource, so this one runs on the Windows CI machine.
+  // PowerShell reads the version resource (and starts slowly), so this one runs on the Windows CI machine.
   it.runIf(process.platform === "win32")("reads an installer's version from its version resource", async () => {
     // node.exe carries the same ProductVersion field as the NSIS installer.
     expect(await win.update.stagedVersion(process.execPath)).toBe(process.versions.node);
     expect(await win.update.stagedVersion(path.join(os.tmpdir(), "no-such-installer.exe"))).toBeNull();
-  });
+  }, 60_000);
 });
 
 describe("services on Windows", () => {
