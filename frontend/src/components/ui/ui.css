@@ -509,6 +509,14 @@ textarea.ui-input {
   color: var(--ds-danger-text);
 }
 
+/* A radio choice keeps a check column, so the labels of a menu line up (macOS menus); items carry no icons. */
+.ui-menu-check {
+  display: inline-flex;
+  flex: none;
+  width: 14px;
+  color: var(--ds-accent-text);
+}
+
 .ui-avatar {
   display: inline-flex;
   flex: 0 0 auto;

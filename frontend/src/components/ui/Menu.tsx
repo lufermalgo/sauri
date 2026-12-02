@@ -182,6 +182,15 @@ export function MenuItem({ onSelect, hint, tone = "default", disabled = false, c
         onSelect();
         menu?.close();
       }}>
+      {checked !== undefined && (
+        <span className="ui-menu-check" aria-hidden="true">
+          {checked && (
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" focusable="false">
+              <path d="M3.5 8.5l3 3 6-7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          )}
+        </span>
+      )}
       {children}
     </button>
   );

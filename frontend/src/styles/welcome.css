@@ -53,10 +53,6 @@
   min-width: 10rem;
 }
 
-.welcome-language .ui-menu-item[aria-checked="false"] .welcome-language-check {
-  visibility: hidden;
-}
-
 .welcome-sr-only {
   position: absolute;
   width: 1px;

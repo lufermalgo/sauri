@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import "@testing-library/jest-dom/vitest";
 import { UploadView } from "./UploadView";
 import { App } from "../App";
+import { offerUploadFile } from "../upload-drop";
 import * as api from "../api";
 import { t } from "../i18n";
 import { fileSizeText, transferredText } from "../upload-format";
@@ -288,6 +289,25 @@ describe("UploadView", () => {
     fireEvent.drop(screen.getByTestId("upload-dropzone"), { dataTransfer: { files: [other] } });
     expect(screen.queryByText("other.webm")).not.toBeInTheDocument();
     expect(screen.getByText("sample.webm")).toBeVisible();
+  });
+
+  it("shows the audio symbol for an audio-only recording even when the browser types it as video", () => {
+    render(<UploadView onUploaded={vi.fn()} onBack={vi.fn()} />);
+    selectRecording(12.2, 0);
+    const icon = document.querySelector(".upload-file-icon svg")!;
+    expect(icon.querySelector("rect")).toBeNull();
+    cleanup();
+    render(<UploadView onUploaded={vi.fn()} onBack={vi.fn()} />);
+    selectRecording(12.2, 1280);
+    expect(document.querySelector(".upload-file-icon svg rect")).not.toBeNull();
+  });
+
+  it("takes a file dropped anywhere in the window, before or after the sheet opens", () => {
+    offerUploadFile(new File(["synthetic"], "dropped-first.webm", { type: "audio/webm" }));
+    render(<UploadView onUploaded={vi.fn()} onBack={vi.fn()} />);
+    expect(screen.getByText("dropped-first.webm")).toBeInTheDocument();
+    act(() => offerUploadFile(new File(["synthetic"], "dropped-later.webm", { type: "audio/webm" })));
+    expect(screen.getByText("dropped-later.webm")).toBeInTheDocument();
   });
 
   it("does not offer diagnostics copy nor format or size limits", () => {

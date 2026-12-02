@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, CircleAlert, CircleCheck, ExternalLink } from "lucide-react";
+import { CircleAlert, CircleCheck, ExternalLink } from "lucide-react";
 import type { EngineProcess, LocalJob, LocalModelList } from "@sauri/shared-types";
 import {
   EnginesApiError,
@@ -133,7 +133,6 @@ function LanguageMenu() {
         triggerLabel={LANGUAGE_NAMES[current]} triggerVariant="secondary">
         {SUPPORTED_LANGUAGES.map((language) => (
           <MenuItem key={language} checked={language === current} onSelect={() => void choose(language)}>
-            <Icon icon={Check} size={14} className="welcome-language-check" />
             <span lang={language}>{LANGUAGE_NAMES[language]}</span>
           </MenuItem>
         ))}

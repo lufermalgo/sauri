@@ -9,8 +9,8 @@ import { usePushed } from "./usePushed";
 /**
  * The desktop app's notices: the verified update waiting for a restart («↓ Sauri 0.1.4 ·
  * Reiniciar», the click is the confirmation), the engines still starting, and a service that did not start. In a
- * normal browser there is no bridge and nothing is shown. On a Mac they sit in the window's top bar, beside the
- * traffic lights (PortalShell); otherwise in a slim bar on top of the content.
+ * normal browser there is no bridge and nothing is shown. They sit as compact rows at the bottom of the side panel
+ * (PortalShell), above the settings row.
  */
 export function DesktopNotices() {
   const { t } = useT();
@@ -48,13 +48,13 @@ export function DesktopNotices() {
       {services?.starting && (
         <StatusBadge tone="neutral" role="status" className="shell-notice-badge" title={t("shell:desktop.startingHint")}>
           <Icon icon={LoaderCircle} size={12} className="shell-notice-spin" />
-          {t("shell:desktop.starting")}
+          <span className="shell-notice-text">{t("shell:desktop.starting")}</span>
           <span className="shell-sr-only"> {t("shell:desktop.startingHint")}</span>
         </StatusBadge>
       )}
       {services?.problem && (
         <StatusBadge tone="error" role="alert" dot className="shell-notice-badge" title={t("shell:desktop.problemHint")}>
-          {t("shell:desktop.problem")}
+          <span className="shell-notice-text">{t("shell:desktop.problem")}</span>
           <span className="shell-sr-only"> {t("shell:desktop.problemHint")}</span>
         </StatusBadge>
       )}
@@ -67,7 +67,7 @@ export function DesktopNotices() {
           onClick={() => void install()}
         >
           <Icon icon={applying ? LoaderCircle : ArrowDown} size={14} className={applying ? "shell-notice-spin" : undefined} />
-          {applying ? t("shell:desktop.updating", { version }) : t("shell:desktop.update", { version })}
+          <span className="shell-notice-text">{applying ? t("shell:desktop.updating", { version }) : t("shell:desktop.update", { version })}</span>
         </button>
       )}
     </div>

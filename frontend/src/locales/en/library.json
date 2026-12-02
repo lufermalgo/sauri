@@ -3,6 +3,7 @@
   "selectHint": "Choose a recording to see its transcript and summary.",
   "chooseRecording": "Choose a recording",
   "upload": "Upload recording",
+  "uploadShort": "Upload",
   "loading": "Loading recordings…",
   "empty": "There are no recordings yet.",
   "error": "Couldn't load the recordings.",

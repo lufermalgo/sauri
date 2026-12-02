@@ -41,5 +41,12 @@
     "startingHint": "New meetings start processing as soon as they finish starting.",
     "problem": "Part of Sauri didn't start",
     "problemHint": "Meetings wait until it recovers; Sauri keeps trying. The details are in “Open logs”, in the Sauri icon on the menu bar."
+  },
+  "sources": {
+    "label": "Library sources",
+    "processing": "In progress",
+    "failed": "Failed",
+    "audio": "Audio only",
+    "withCount": "{{label}}: {{count}}"
   }
 }

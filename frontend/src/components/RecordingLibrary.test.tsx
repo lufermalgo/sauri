@@ -16,6 +16,14 @@ import { LIBRARY_CHANGED_EVENT } from "../library-events";
 import * as api from "../api";
 import { t } from "../i18n";
 
+/** The row's date as the list shows it: «28 oct · 12:45», with the year only when it is not the current one. */
+function listDate(iso: string): string {
+  const date = new Date(iso);
+  const day = new Intl.DateTimeFormat("es", date.getFullYear() === new Date().getFullYear()
+    ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" }).format(date);
+  return `${day} · ${new Intl.DateTimeFormat("es", { timeStyle: "short" }).format(date)}`;
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -126,8 +134,7 @@ describe("RecordingLibrary list", () => {
     for (const state of ["queued", "joining", "recording", "transcribing", "completed", "failed"] as const) {
       expect(screen.getByText(t(`library:states.${state}`))).toBeDefined();
     }
-    const expected = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" })
-      .format(new Date("2026-10-28T17:45:00Z"));
+    const expected = listDate("2026-10-28T17:45:00Z");
     expect(screen.getAllByText(expected).length).toBe(6);
   });
 
@@ -268,7 +275,7 @@ describe("RecordingLibrary date groups", () => {
       meeting({ id: "live", title: "Recorded today", createdAt: localIso(2026, 11, 14, 10, 0), recordedAt: localIso(2026, 11, 14, 8, 0) }),
       meeting({ id: "week", title: "Last week", createdAt: localIso(2026, 11, 13, 10, 0), recordedAt: localIso(2026, 11, 13, 9, 0) }),
     ];
-    const shown = (iso: string) => new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+    const shown = listDate;
 
     it("is the default: an old video uploaded today is not under HOY, and its card shows the recording date", async () => {
       vi.spyOn(api, "listMeetings").mockResolvedValue(uploaded);
@@ -453,7 +460,7 @@ describe("RecordingLibrary row content", () => {
     expect(container.querySelector(".library-item-topic")).toBeNull();
   });
 
-  it("colours the left edge by state", async () => {
+  it("marks each row with its state (the status is text in the meta line, no colored edge)", async () => {
     const { container } = await openWith([
       meeting({ id: "1", processState: ProcessState.Completed }),
       meeting({ id: "2", processState: ProcessState.Recording }),
@@ -479,15 +486,19 @@ describe("RecordingLibrary as the list pane", () => {
     return view;
   }
 
-  it("is a labelled pane whose header strip holds the title and the compact upload button", async () => {
+  it("is a labelled pane whose one window toolbar holds the title, the search tools and the upload capsule", async () => {
     const { container } = await openPane();
     const pane = screen.getByRole("region", { name: t("library:title") });
     expect(pane).toHaveClass("ui-pane");
     const header = container.querySelector(".ui-pane-header") as HTMLElement;
     expect(within(header).getByRole("heading", { level: 1, name: t("library:title") })).toHaveClass("ui-pane-title");
-    expect(within(header).getByRole("button", { name: t("library:upload") })).toHaveClass("ui-button--primary", "ui-button--sm");
-    // The icon toolbar sits right under the header strip and the rows scroll in the pane body.
-    expect(header.nextElementSibling).toBe(screen.getByRole("search"));
+    const upload = within(header).getByRole("button", { name: t("library:upload") });
+    expect(upload).toHaveClass("ui-button--primary", "ui-button--sm", "ui-button--capsule");
+    expect(upload).toHaveTextContent(t("library:uploadShort"));
+    // The search tools share the toolbar row (macOS unified toolbar) and the rows scroll in the pane body under it.
+    expect(header).toHaveClass("ui-toolbar");
+    expect(header.contains(screen.getByRole("search"))).toBe(true);
+    expect(header.nextElementSibling).toHaveClass("ui-pane-body");
     expect(container.querySelector(".ui-pane-body .library-item")).not.toBeNull();
   });
 

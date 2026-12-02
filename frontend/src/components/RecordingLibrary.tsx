@@ -7,6 +7,7 @@ import {
   applyLibraryQuery, DEFAULT_LIBRARY_SORT, isGroupedSort, meetingDate, sortDateField, type LibraryDateField, type LibraryQuery,
 } from "../library-query";
 import { LIBRARY_CHANGED_EVENT, notifyLibraryChanged } from "../library-events";
+import { matchesSource, publishSourceCounts, useLibrarySource } from "../library-sources";
 import { navigate } from "../router";
 import { forgetLastMeeting } from "../last-meeting";
 import { downloadMeetingMedia } from "../media-download";
@@ -75,8 +76,8 @@ function groupMeetings(
 
 function PlusIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" />
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
     </svg>
   );
 }
@@ -136,6 +137,7 @@ export function RecordingLibrary({ refreshKey, onSelectMeeting, selectedId, onLi
   const [bulkConfirm, setBulkConfirm] = useState<BulkConfirm | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
+  const source = useLibrarySource();
   const headerRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   // Row to focus once a deletion has re-rendered the list.
@@ -201,7 +203,14 @@ export function RecordingLibrary({ refreshKey, onSelectMeeting, selectedId, onLi
   // date the sort is about, only while it runs newest first with no search or date filter; otherwise it is flat.
   const dateField = sortDateField(query.sort);
   const grouped = !hasFilters(query) && isGroupedSort(query.sort);
-  const visible = useMemo(() => applyLibraryQuery(meetings, query), [meetings, query]);
+  const visible = useMemo(
+    () => applyLibraryQuery(meetings.filter((meeting) => matchesSource(meeting, source)), query),
+    [meetings, query, source],
+  );
+  // The side panel shows how many recordings each source holds.
+  useEffect(() => {
+    if (!loading && !failed) publishSourceCounts(meetings);
+  }, [meetings, loading, failed]);
   const groups = useMemo(() => (grouped ? groupMeetings(visible, new Date(), dateField) : null), [grouped, visible, dateField]);
   const order = useMemo(
     () => (groups ? groups.flatMap((group) => group.items) : visible).map((meeting) => meeting.id),
@@ -366,17 +375,19 @@ export function RecordingLibrary({ refreshKey, onSelectMeeting, selectedId, onLi
       onDownloadSummaries={() => startBulkDownload("downloadSummary")} onDelete={() => setBulkConfirm({ kind: "delete", ids: selectedIds(), skipped: 0 })} />
   ) : (
     <>
-      <div ref={headerRef} tabIndex={-1} className="ui-pane-header">
-        <Title className="ui-pane-title" id="library-title">{t("library:title")}</Title>
-        <Button variant="primary" size="sm" onClick={goToUpload}>
+      {/* One window toolbar on the traffic-light row: title, the list's tools and the upload capsule. */}
+      <div ref={headerRef} tabIndex={-1} className="ui-pane-header ui-toolbar library-header">
+        <Title className="ui-pane-title ui-toolbar-title" id="library-title">{t("library:title")}</Title>
+        {showToolbar && (
+          <LibraryToolbar query={query} onChange={setQuery}
+            selectAll={{ state: selection.allState, disabled: order.length === 0, onChange: selection.toggleAllVisible }} />
+        )}
+        <Button variant="primary" size="sm" className="ui-button--capsule library-upload" aria-label={t("library:upload")}
+          onClick={goToUpload}>
           <PlusIcon />
-          {t("library:upload")}
+          <span aria-hidden="true">{t("library:uploadShort")}</span>
         </Button>
       </div>
-      {showToolbar && (
-        <LibraryToolbar query={query} onChange={setQuery}
-          selectAll={{ state: selection.allState, disabled: order.length === 0, onChange: selection.toggleAllVisible }} />
-      )}
     </>
   );
 
@@ -437,7 +448,7 @@ export function RecordingLibrary({ refreshKey, onSelectMeeting, selectedId, onLi
     <section className="ui-pane library" id="library-pane" aria-labelledby="library-title"
       data-selecting={selecting || undefined} onKeyDown={onSectionKeyDown}>
       {header}
-      <div ref={bodyRef} className="ui-pane-body library-body" onKeyDown={onListKeyDown}>{body}</div>
+      <div ref={bodyRef} className="ui-pane-body ui-scroll-edge library-body" onKeyDown={onListKeyDown}>{body}</div>
       <p role="status" className="library-sr-only">{announcement}</p>
       {pendingDelete && (
         <ConfirmDialog title={t("library:row.deleteTitle")} body={t("library:row.deleteBody")} confirmLabel={t("library:row.delete")}

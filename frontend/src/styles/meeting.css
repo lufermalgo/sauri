@@ -137,8 +137,6 @@
 .meeting-player-controls :is(.ui-menu-panel, .ui-popover-panel) { top: auto; bottom: calc(100% + var(--ds-space-2)); color: var(--ds-fg); font-size: var(--ds-text-md); transform-origin: bottom right; }
 .meeting-player-controls .ui-menu-panel { min-width: 7rem; }
 /* Radio items of the speed and quality menus: a check marks the current one, unchecked ones keep its room. */
-.meeting-player-controls .ui-menu-item[role="menuitemradio"]::before { content: "✓" / ""; display: inline-block; width: 1.25em; visibility: hidden; }
-.meeting-player-controls .ui-menu-item[aria-checked="true"]::before { visibility: visible; }
 .meeting-player-controls .ui-menu-item[role="menuitemradio"] { font-variant-numeric: tabular-nums; }
 .meeting-volume { display: flex; align-items: center; gap: var(--ds-space-2); }
 .meeting-volume input { width: 128px; margin: 0; accent-color: var(--ds-accent-line); }

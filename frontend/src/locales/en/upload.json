@@ -4,7 +4,7 @@
   "retry": "Try again",
   "heading": "Upload a recording",
   "intro": "Choose the audio or video of your meeting and Sauri takes care of the rest.",
-  "back": "Back to the library",
+  "back": "Cancel",
   "dropTitle": "Drag your recording here",
   "dropHint": "or choose it from your computer",
   "fileLabel": "Choose file",
@@ -32,5 +32,7 @@
     "failed": "Couldn't upload the recording. Try the upload again.",
     "invalidDuration": "Couldn't read the recording's duration. Choose another audio or video file.",
     "unreadableRecording": "Couldn't read the recording. Choose another supported audio or video file."
-  }
+  },
+  "dropToUpload": "Drop to upload",
+  "close": "Close"
 }

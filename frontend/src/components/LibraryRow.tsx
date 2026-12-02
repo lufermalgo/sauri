@@ -1,12 +1,12 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent } from "react";
-import { AudioLines, Ellipsis, FileText, Pencil, ScrollText, Trash2, Video } from "lucide-react";
+import { AudioLines, CircleAlert, Ellipsis, Video } from "lucide-react";
 import { ProcessState } from "@sauri/shared-types";
 import type { MeetingListItem } from "@sauri/shared-types";
 import { meetingDate, type LibraryDateField } from "../library-query";
 import { NO_SPEECH_CAUSE, estimateProgress, secondsSince } from "../processing-estimate";
 import { useTranscriptionEngine } from "../useTranscriptionEngine";
-import { Icon, Menu, MenuItem, MenuSeparator, ProgressBar, StatusBadge, useTooltip } from "./ui";
+import { Icon, Menu, MenuItem, MenuSeparator, ProgressBar, useTooltip } from "./ui";
 import { t, useT } from "../i18n";
 import { formatDate } from "../i18n/format";
 
@@ -43,10 +43,15 @@ const ROW_EDGES: Record<BadgeTone, string> = {
 const THUMBNAIL_ICON_SIZE = 16;
 const MAX_TITLE_LENGTH = 512;
 
-function formatListDate(isoDate: string | null): string {
+/** «30 nov · 9:48»; the year only when it is not the current one. */
+export function formatListDate(isoDate: string | null, now: Date = new Date()): string {
   if (!isoDate) return t("library:noDate");
   const date = new Date(isoDate);
-  return Number.isNaN(date.getTime()) ? t("library:noDate") : formatDate(date, { dateStyle: "medium", timeStyle: "short" });
+  if (Number.isNaN(date.getTime())) return t("library:noDate");
+  const day = formatDate(date, date.getFullYear() === now.getFullYear()
+    ? { day: "numeric", month: "short" }
+    : { day: "numeric", month: "short", year: "numeric" });
+  return `${day} · ${formatDate(date, { timeStyle: "short" })}`;
 }
 
 function pad(value: number): string {
@@ -74,8 +79,8 @@ export function hasSummary(meeting: MeetingListItem): boolean {
 
 export type RowDownloadKind = "transcript" | "summary" | "media";
 
-/** Compact estimate for rows in transcription; nothing when there is no honest estimate. */
-function RowProgress({ meeting }: { meeting: MeetingListItem }) {
+/** Compact estimate for rows in transcription; null when there is no honest estimate. */
+function useRowEstimate(meeting: MeetingListItem): { percent: number; label: string } | null {
   const { t } = useT();
   const engine = useTranscriptionEngine();
   if (meeting.processState !== ProcessState.Queued && meeting.processState !== ProcessState.Transcribing) return null;
@@ -87,12 +92,33 @@ function RowProgress({ meeting }: { meeting: MeetingListItem }) {
   if (!estimate) return null;
   const stage = t("processing:steps.transcription");
   const label = estimate.overtime ? t("processing:libraryOvertime", { stage }) : t("processing:libraryProgress", { stage, percent: estimate.percent });
-  return (
-    <span className="processing-compact library-item-progress">
-      <ProgressBar label={t("processing:libraryProgressLabel")} value={estimate.percent} valueText={label} />
-      <span>{label}</span>
-    </span>
-  );
+  return { percent: estimate.percent, label };
+}
+
+/**
+ * The state, only when it is not «Lista» (which stays for screen readers): the estimate with a 2px bar under the
+ * meta line, a red dot while recording, a danger symbol on a failure, the plain word otherwise.
+ */
+function RowStatus({ meeting }: { meeting: MeetingListItem }) {
+  const { t } = useT();
+  const estimate = useRowEstimate(meeting);
+  const label = t(STATE_LABEL_KEYS[meeting.processState]);
+  if (meeting.processState === ProcessState.Completed) return <span className="library-row-sr">{label}</span>;
+  if (estimate) {
+    return (
+      <span className="library-item-progress">
+        <span>{estimate.label}</span>
+        <ProgressBar label={t("processing:libraryProgressLabel")} value={estimate.percent} valueText={estimate.label} />
+      </span>
+    );
+  }
+  if (meeting.processState === ProcessState.Failed) {
+    return <span className="library-status library-status--failed"><Icon icon={CircleAlert} size={12} />{label}</span>;
+  }
+  if (meeting.processState === ProcessState.Recording) {
+    return <span className="library-status library-status--recording"><span className="library-status-dot" aria-hidden="true" />{label}</span>;
+  }
+  return <span className="library-status">{label}</span>;
 }
 
 /**
@@ -268,16 +294,13 @@ export function LibraryRow({
           >
             <RowThumbnail meeting={meeting} />
             <span className="library-item-main">
-              <span className="library-item-head">
-                <span className="library-item-title">{title}</span>
-                <StatusBadge tone={tone}>{t(STATE_LABEL_KEYS[meeting.processState])}</StatusBadge>
-              </span>
+              <span className="library-item-title">{title}</span>
               <span className="library-item-meta">
+                <RowStatus meeting={meeting} />
                 <span>{formatListDate(meetingDate(meeting, dateField))}</span>
                 {duration !== null && <span className="library-item-duration">{formatDuration(duration)}</span>}
                 {speakers !== null && <span>{t("library:speakers", { count: speakers })}</span>}
               </span>
-              <RowProgress meeting={meeting} />
             </span>
           </button>
           <span className="library-row-check">
@@ -289,24 +312,23 @@ export function LibraryRow({
             <Menu label={t("library:row.actions", { title })} trigger={<Icon icon={Ellipsis} />} triggerTabIndex={tabIndex}
               triggerClassName="ui-icon-button ui-icon-button--ghost">
               <MenuItem onSelect={() => onStartRename(meeting.id)}>
-                <Icon icon={Pencil} size={16} />{t("library:row.rename")}
+                {t("library:row.rename")}
               </MenuItem>
               <MenuItem disabled={!ready} hint={ready ? undefined : t("library:row.downloadUnavailable")}
                 onSelect={() => onDownload(meeting, "transcript")}>
-                <Icon icon={FileText} size={16} />{t("library:row.downloadTranscript")}
+                {t("library:row.downloadTranscript")}
               </MenuItem>
               <MenuItem disabled={!summaryReady} hint={summaryReady ? undefined : t("library:row.downloadSummaryUnavailable")}
                 onSelect={() => onDownload(meeting, "summary")}>
-                <Icon icon={ScrollText} size={16} />{t("library:row.downloadSummary")}
+                {t("library:row.downloadSummary")}
               </MenuItem>
               <MenuItem disabled={!ready} hint={ready ? undefined : t("library:row.downloadMediaUnavailable")}
                 onSelect={() => onDownload(meeting, "media")}>
-                <Icon icon={audioOnly ? AudioLines : Video} size={16} />
                 {audioOnly ? t("library:row.downloadAudio") : t("library:row.downloadVideo")}
               </MenuItem>
               <MenuSeparator />
               <MenuItem tone="danger" onSelect={() => onDelete(meeting)}>
-                <Icon icon={Trash2} size={16} />{t("library:row.delete")}
+                {t("library:row.delete")}
               </MenuItem>
             </Menu>
           </div>

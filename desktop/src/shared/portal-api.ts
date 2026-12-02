@@ -142,7 +142,8 @@ export function servicesStatusOf(value: unknown): ServicesStatus | null {
 
 /**
  * How the portal window draws its title bar. `inset` (macOS): no title bar; the traffic lights sit over the portal's
- * own top bar, which leaves room for them and moves the window. `native`: the system's title bar, nothing to do.
+ * side panel, on the row of its toolbars, which leave room for them and move the window. `native`: the system's
+ * title bar, nothing to do.
  */
 export type TitleBar = "inset" | "native";
 
@@ -150,6 +151,9 @@ export type TitleBar = "inset" | "native";
 export function portalTitleBar(platform: string): TitleBar {
   return platform === "darwin" ? "inset" : "native";
 }
+
+/** Main passes it to the portal's preload when the window shows macOS's sidebar material (opt-in). */
+export const VIBRANCY_ARG = "--sauri-vibrancy=sidebar";
 
 /** The portal window's state the top bar follows: in native full screen macOS hides the traffic lights. */
 export interface WindowState {
@@ -166,6 +170,8 @@ export function windowStateOf(value: unknown): WindowState | null {
 export interface PortalDesktopApi {
   /** Known when the preload runs, so the portal's first paint already has the right top bar. */
   titleBar: TitleBar;
+  /** `sidebar` when the window draws the native sidebar material under a transparent page. */
+  vibrancy?: "sidebar";
   getWindowState(): Promise<WindowState>;
   /** Calls `listener` when the window enters or leaves full screen; returns the function that stops listening. */
   onWindowState(listener: (state: WindowState) => void): () => void;

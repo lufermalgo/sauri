@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { KeyboardEvent, MouseEvent, ReactNode } from "react";
 import {
   ChevronLeft,
@@ -31,6 +32,7 @@ import { StorageSettings } from "./settings/StorageSettings";
 import { filterSettingsGroups } from "./settings/settingsSearch";
 import { SummarySettings } from "./settings/SummarySettings";
 import { Button, Icon } from "./ui";
+import { SidebarSlotContext } from "./sidebarSlot";
 import { useMediaQuery } from "./useMediaQuery";
 import { SETTINGS_PANE_ID, SETTINGS_PANE_STORAGE_KEY, hiddenPaneAttributes, useSecondaryPane } from "./useSecondaryPane";
 import "../styles/settings.css";
@@ -114,15 +116,12 @@ export function SettingsView({ route, user, onLogout }: SettingsViewProps) {
   }
 
   const showList = !compact || category === null;
+  // Inside the shell (two panes wide) the categories take the side panel's place of the library sources.
+  const sidebarSlot = useContext(SidebarSlotContext);
+  const inSidebar = sidebarSlot !== null && !compact;
   const label = category ? t(`settings:categories.${category}.label`) : "";
 
-  return (
-    <section className="app-view settings" aria-labelledby="settings-title">
-      <header className="ui-pane-header">
-        <h1 id="settings-title" className="ui-pane-title">{t("settings:title")}</h1>
-      </header>
-      <div className="settings-layout">
-        {showList && (
+  const navSlot = (
           <div id={SETTINGS_PANE_ID} className="settings-nav-slot" {...hiddenPaneAttributes(hidden)}>
           <nav ref={navRef} className="settings-nav" aria-label={t("settings:navLabel")} onKeyDown={onNavKeyDown}>
             <div className="settings-search">
@@ -192,7 +191,15 @@ export function SettingsView({ route, user, onLogout }: SettingsViewProps) {
             })}
           </nav>
           </div>
-        )}
+  );
+
+  return (
+    <section className="app-view settings" data-nav={inSidebar ? "sidebar" : undefined} aria-labelledby="settings-title">
+      <header className="ui-pane-header ui-toolbar">
+        <h1 id="settings-title" className="ui-pane-title ui-toolbar-title">{t("settings:title")}</h1>
+      </header>
+      <div className="settings-layout">
+        {showList && (inSidebar ? createPortal(navSlot, sidebarSlot) : navSlot)}
         {category && (
           <div className="settings-content">
           <div className="settings-detail">

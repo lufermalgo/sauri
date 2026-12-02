@@ -1,6 +1,7 @@
 /*
- * Library list pane (master of the master-detail workspace). Flat, 340px on wide screens, compact
- * rows of about 56-66px: thumbnail 64x36, one-line title, muted meta line and a status chip.
+ * Library list pane (master of the master-detail workspace). 340px on wide screens; plain 60px rows on `bg`
+ * (thumbnail 64x36, a full-width title, the meta line) with a hairline inset from the thumbnail and a status only
+ * when the recording is not ready. A gutter on the left holds the selection checkbox (DESIGN.md 6).
  */
 .library {
   flex: 1 1 auto;
@@ -17,26 +18,55 @@
 }
 
 .library-body {
-  padding: var(--ds-space-1) var(--ds-space-1) var(--ds-space-3);
+  padding: 2px 6px var(--ds-space-3);
   overflow-x: hidden;
 }
 
-/* Toolbar: search, date range and sort as icon controls, under the header strip. */
+/* The window toolbar of the list: title, then the tools, then the upload capsule. */
+.library-header {
+  gap: var(--ds-space-1);
+  padding-inline: var(--ds-space-3) var(--ds-space-2);
+}
+
+.library-header .ui-toolbar-title {
+  flex: 1 1 auto;
+}
+
+.library-header:has(.library-toolbar[data-searching]) .ui-toolbar-title {
+  display: none;
+}
+
+.library-upload {
+  flex: none;
+  gap: 4px;
+  padding-inline: 10px 12px;
+  margin-left: var(--ds-space-1);
+}
+
+/* Search, date range and sort as icon controls, inline in the toolbar. */
 .library-toolbar {
   display: flex;
   flex: none;
   align-items: center;
   justify-content: flex-end;
-  gap: 2px;
-  box-sizing: border-box;
-  min-height: 40px;
-  padding: 0 var(--ds-space-3);
-  border-bottom: 1px solid var(--ds-border);
+  gap: 0;
+  min-width: 0;
 }
 
-/* Header checkbox: first in the toolbar, pushing the icon controls to the right. */
+.library-toolbar[data-searching] {
+  flex: 1 1 auto;
+}
+
+.library-toolbar .ui-icon-button,
+.library-toolbar .ui-popover > button,
+.library-toolbar .ui-menu > button {
+  border-radius: var(--ds-radius-pill);
+}
+
+/* Header checkbox: before the title's tools; it selects every row that is shown. */
 .library-selectall--toolbar {
-  margin: 0 auto 0 var(--ds-space-1);
+  order: -1;
+  margin: 0 var(--ds-space-1) 0 0;
 }
 
 .library-selectall {
@@ -57,9 +87,9 @@
   min-width: 0;
   min-height: var(--ds-control-h-sm);
   padding-left: 10px;
-  background: var(--ds-surface);
-  border: 1px solid var(--ds-border-strong);
-  border-radius: var(--ds-radius-sm);
+  background: var(--ds-fill);
+  border: 1px solid transparent;
+  border-radius: var(--ds-radius-pill);
   color: var(--ds-fg-muted);
 }
 
@@ -95,15 +125,12 @@
   height: calc(var(--ds-control-h-sm) - 2px);
 }
 
-.library-toolbar[data-searching] > :not(.library-searchbox, .library-selectall) {
-  display: none;
+.library-searchbox .ui-icon-button {
+  border-radius: var(--ds-radius-pill);
 }
 
-.library-check {
-  display: inline-flex;
-  flex: 0 0 auto;
-  width: var(--ds-icon-md);
-  color: var(--ds-accent-text);
+.library-toolbar[data-searching] > :not(.library-searchbox, .library-selectall) {
+  display: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -153,66 +180,69 @@
 
 .library-row {
   position: relative;
-  border-radius: var(--ds-radius-thumb);
+  border-radius: var(--ds-radius-md);
 }
 
-.library-row[data-checked] {
-  background: var(--ds-accent-soft);
+/* Hairline between rows, inset from the thumbnail; it hides beside the hovered, open or checked capsule. */
+.library-row + .library-row::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: 10px;
+  left: 108px;
+  height: 1px;
+  background: var(--ds-border);
+  pointer-events: none;
+}
+
+.library-row:is(:hover, [data-open], [data-checked])::before,
+.library-row:is(:hover, [data-open], [data-checked]) + .library-row::before {
+  visibility: hidden;
 }
 
 .library-item {
   display: flex;
   align-items: center;
-  gap: var(--ds-space-2);
+  gap: 10px;
   width: 100%;
   box-sizing: border-box;
-  min-height: 56px;
-  /* Right padding keeps the title and chip clear of the actions button. */
-  padding: 6px calc(var(--ds-icon-button-sm) + 2px) 6px 6px;
+  min-height: 60px;
+  /* Left: the selection gutter; right: room for the actions button. */
+  padding: 6px calc(var(--ds-icon-button-sm) + 2px) 6px 28px;
   color: var(--ds-fg);
   background: transparent;
   border: 0;
-  border-left: 3px solid var(--ds-border);
-  border-radius: var(--ds-radius-thumb);
+  border-radius: var(--ds-radius-md);
   font: inherit;
   text-align: left;
   cursor: pointer;
   user-select: none; /* Shift+click selects a range: no text highlight. */
-  transition: border-color var(--ds-duration) var(--ds-ease), background-color var(--ds-duration) var(--ds-ease);
-}
-
-/* The status edge always sits beside the status chip, so state never rests on color alone. */
-.library-item--ready {
-  border-left-color: var(--ds-accent-line);
-}
-
-.library-item--progress {
-  border-left-color: var(--ds-warning);
-}
-
-.library-item--failed {
-  border-left-color: var(--ds-danger-text);
-}
-
-.library-item--queued {
-  border-left-color: var(--ds-border);
+  transition: background-color var(--ds-duration) var(--ds-ease), scale 100ms ease-out;
 }
 
 .library-item:hover {
   background: var(--ds-fill-hover);
 }
 
+/* The open recording: a soft accent capsule, inset from the list's edges, with a semibold title. */
 .library-item[aria-current="true"] {
-  background: var(--ds-fill-strong);
+  background: var(--ds-accent-soft);
+  color: var(--ds-accent-soft-fg);
 }
 
-/* Checked rows keep the soft accent fill (the checkbox says why); hover and open still read on top. */
 .library-row[data-checked] .library-item:not([aria-current="true"], :hover) {
-  background: var(--ds-accent-soft);
+  background: var(--ds-fill-strong);
 }
 
 .library-item[aria-current="true"] .library-item-title {
   font-weight: var(--ds-weight-semibold);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .library-item:active {
+    scale: 0.985;
+    transition-duration: 0ms;
+  }
 }
 
 /* Fixed 16:9 box so rows never shift while images load. */
@@ -225,8 +255,8 @@
   aspect-ratio: 16 / 9;
   overflow: hidden;
   background: var(--ds-fill);
-  border: 1px solid var(--ds-border);
   border-radius: var(--ds-radius-thumb);
+  box-shadow: inset 0 0 0 1px var(--ds-border);
   color: var(--ds-fg-subtle);
 }
 
@@ -242,18 +272,10 @@
   flex: 1 1 0;
   flex-direction: column;
   min-width: 0;
-  gap: 0;
-}
-
-.library-item-head {
-  display: flex;
-  align-items: center;
-  gap: var(--ds-space-2);
-  min-width: 0;
+  gap: 2px;
 }
 
 .library-item-title {
-  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   font-family: var(--ds-font-sans);
@@ -264,22 +286,62 @@
   white-space: nowrap;
 }
 
+/* Date · time · duration · speakers: system font, tabular numerals, decorative separators. */
 .library-item-meta {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 6px;
+  min-width: 0;
+  overflow: hidden;
   color: var(--ds-fg-subtle);
   font-size: var(--ds-text-xs);
-  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  white-space: nowrap;
 }
 
-.library-item-duration {
-  font-family: var(--ds-font-mono);
-  font-size: var(--ds-text-xs);
+.library-item[aria-current="true"] .library-item-meta {
+  color: var(--ds-accent-soft-fg);
 }
 
-.library-item-head .ui-status-badge {
-  flex: 0 0 auto;
+.library-item-meta > :not(.library-row-sr) ~ :not(.library-row-sr)::before {
+  content: "·" / "";
+  margin: 0 5px;
+}
+
+.library-item-meta > :last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.library-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ds-fg-muted);
+  font-weight: var(--ds-weight-medium);
+}
+
+.library-status--failed {
+  color: var(--ds-danger-text);
+}
+
+.library-status--recording {
+  color: var(--ds-fg);
+}
+
+.library-status-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--ds-recording);
+  border-radius: var(--ds-radius-pill);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .library-status-dot { animation: library-recording-pulse 1.6s ease-in-out infinite; }
+}
+
+@keyframes library-recording-pulse {
+  50% { opacity: 0.35; }
 }
 
 /* Loading skeleton */
@@ -328,30 +390,31 @@
   }
 }
 
+/* The estimate leads the meta line in accent text; its 2px bar runs under the whole line. */
 .library-item-progress {
-  display: flex;
-  min-width: 0;
-  margin-top: 2px;
+  color: var(--ds-accent-text);
+  font-weight: var(--ds-weight-medium);
 }
 
-.library-item-progress > span:last-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.library-item-meta:has(.library-item-progress) {
+  padding-bottom: 5px;
 }
 
-/* Selection checkbox: over the left of the thumbnail, shown on hover, focus, when selecting and always on touch. */
+.library-item-progress .ui-progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+}
+
+/* Selection checkbox: in the row's left gutter, outside the thumbnail; shown on hover, focus, when selecting and on touch. */
 .library-row-check {
   position: absolute;
   top: 50%;
-  left: 12px;
+  left: 6px;
   display: grid;
   place-items: center;
-  padding: 3px;
-  background: var(--ds-surface);
-  border: 1px solid var(--ds-border-strong);
-  border-radius: var(--ds-radius-xs);
   opacity: 0;
   transform: translateY(-50%);
   transition: opacity var(--ds-duration) var(--ds-ease);
@@ -387,9 +450,6 @@
     opacity: 1;
   }
 
-  .library-row-check {
-    padding: 8px;
-  }
 
   .library-row-check input {
     width: 20px;
@@ -422,8 +482,7 @@
   box-sizing: border-box;
   min-height: 56px;
   padding: var(--ds-space-2) var(--ds-space-2) var(--ds-space-1) var(--ds-space-2);
-  border-left: 3px solid var(--ds-accent-line);
-  border-radius: var(--ds-radius-thumb);
+  border-radius: var(--ds-radius-md);
   background: var(--ds-fill-strong);
 }
 
@@ -451,7 +510,6 @@
 
 /* Bulk action bar: replaces the header (count and a way out) and the toolbar (select all and actions). */
 .library-bulk-header {
-  background: var(--ds-accent-soft);
   color: var(--ds-accent-soft-fg);
 }
 
@@ -471,6 +529,10 @@
 
 .library-bulk-toolbar {
   justify-content: flex-end;
+  gap: 2px;
+  min-height: 40px;
+  padding: 0 var(--ds-space-2) 0 var(--ds-space-3);
+  border-bottom: 1px solid var(--ds-border);
 }
 
 .library-bulk-toolbar .library-selectall {
@@ -516,7 +578,8 @@
   gap: var(--ds-space-2);
 }
 
-.library-sr-only {
+.library-sr-only,
+.library-row-sr {
   position: absolute;
   width: 1px;
   height: 1px;

@@ -8,7 +8,8 @@ import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain, Menu, nativeTheme, shell } from "electron";
 import { formatGigabytes, type Locale, type MessageKey, plural, t } from "../i18n.ts";
-import { PORTAL_CHANNELS, portalTitleBar, type RelocateResult, type ServicesStatus, type WindowState } from "../shared/portal-api.ts";
+import { PORTAL_CHANNELS, type RelocateResult, type ServicesStatus, type WindowState } from "../shared/portal-api.ts";
+import { nativeVibrancy, portalPreloadArguments, portalWindowFrame, setupWindowFrame } from "./window-frame.ts";
 import { ABOUT_WINDOW_SIZE, aboutView, isRepositoryUrl } from "./about.ts";
 import { ABOUT_CHANNELS } from "../shared/about-api.ts";
 import { setLaunchAtLogin } from "./autostart.ts";
@@ -126,7 +127,8 @@ function openSetupWindow(): BrowserWindow {
     minHeight: 560,
     title: "Sauri",
     show: false,
-    backgroundColor: "#faf9fe",
+    // macOS: no title bar; the page leaves a 52px strip that moves the window and clears the traffic lights.
+    ...setupWindowFrame(process.platform, nativeTheme.shouldUseDarkColors),
     webPreferences: {
       preload: path.join(DIST, "setup-preload.cjs"),
       contextIsolation: true,
@@ -357,20 +359,19 @@ function openPortalWindow(): void {
     return;
   }
   const origin = new URL(portalUrl()).origin;
+  const vibrancy = nativeVibrancy(process.platform, process.env);
   portalWindow = new BrowserWindow({
     width: 1360,
     height: 880,
     minWidth: 960,
     minHeight: 600,
     title: "Sauri",
-    backgroundColor: "#faf9fe",
-    // macOS: no title bar; the traffic lights sit in the portal's own 40px top bar, centred on it (frontend
-    // `styles/shell.css`, `.shell-titlebar`, which leaves them 78px and drags the window).
-    ...(portalTitleBar(process.platform) === "inset"
-      ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 12 } }
-      : {}),
+    // macOS: no title bar; the traffic lights sit on the side panel's 52px row, shared with the panes' toolbars
+    // (frontend `styles/shell.css`). Native sidebar vibrancy only with SAURI_NATIVE_VIBRANCY=1 (window-frame.ts).
+    ...portalWindowFrame(process.platform, vibrancy),
     webPreferences: {
       preload: path.join(DIST, "portal-preload.cjs"),
+      additionalArguments: portalPreloadArguments(vibrancy),
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,

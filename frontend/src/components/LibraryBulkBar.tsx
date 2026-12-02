@@ -56,9 +56,9 @@ export function LibraryBulkBar({ count, allState, onToggleAll, onClear, onDownlo
   const { t } = useT();
   return (
     <>
-      <div ref={headerRef} tabIndex={-1} className="ui-pane-header library-bulk-header">
-        <p role="status" className="ui-pane-title library-bulk-count">{t("library:selection.count", { count })}</p>
-        <Button variant="ghost" size="sm" onClick={onClear}>{t("library:selection.clear")}</Button>
+      <div ref={headerRef} tabIndex={-1} className="ui-pane-header ui-toolbar library-bulk-header">
+        <p role="status" className="ui-pane-title ui-toolbar-title library-bulk-count">{t("library:selection.count", { count })}</p>
+        <Button variant="secondary" size="sm" className="ui-button--capsule" onClick={onClear}>{t("library:selection.clear")}</Button>
       </div>
       <div className="library-toolbar library-bulk-toolbar" role="toolbar" aria-label={t("library:selection.toolbar")}>
         <label className="library-selectall">
@@ -67,7 +67,7 @@ export function LibraryBulkBar({ count, allState, onToggleAll, onClear, onDownlo
         </label>
         <BarIconButton label={t("library:selection.downloadAll")} icon={FileText} onClick={onDownload} />
         <BarIconButton label={t("library:selection.downloadSummaries")} icon={ScrollText} onClick={onDownloadSummaries} />
-        <Button variant="ghost" size="sm" className="library-danger" onClick={onDelete}>
+        <Button variant="ghost" size="sm" className="ui-button--capsule library-danger" onClick={onDelete}>
           <Icon icon={Trash2} size={16} />
           {t("library:selection.deleteAll")}
         </Button>
