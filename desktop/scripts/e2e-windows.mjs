@@ -30,8 +30,9 @@ const FOLDERS = {
 };
 const API = "http://127.0.0.1:41750";
 const DEVTOOLS_PORT = 9333;
-// What the CPU recommendation must plan when there is no usable graphics card (design P10).
-const CPU_PLAN = ["whisper-small-q5_1", "silero-vad-v6.2.0", "qwen3.5-4b-q4_k_m"];
+// What the CPU recommendation must plan for transcription when there is no usable graphics card (design P10).
+const CPU_TRANSCRIPTION = ["whisper-small-q5_1", "silero-vad-v6.2.0"];
+const SUMMARY_MODEL = "qwen3.5-4b-q4_k_m";
 const EXPECTED_SPEAKERS = 2;
 const PATH_BUDGET = 200;
 
@@ -218,13 +219,13 @@ async function main() {
     const listing = await api("GET", "/api/v1/engines/local/models");
     const plan = listing.setup_plan ?? Object.values(listing.recommendations).flatMap((rec) => (rec?.model_id ? [rec.model_id] : []));
     const recommended = Object.fromEntries(Object.entries(listing.recommendations).map(([process, rec]) => [process, rec?.model_id ?? null]));
-    const missing = CPU_PLAN.filter((id) => !plan.includes(id));
+    // Without a usable graphics card transcription must fall back to Whisper small with its voice detector.
+    const missing = CPU_TRANSCRIPTION.filter((id) => !plan.includes(id));
     if (missing.length > 0) throw new Error(`the CPU plan lacks ${missing.join(", ")}: ${JSON.stringify({ plan, recommended })}`);
     const sizes = {};
-    for (const id of plan) sizes[id] = await installModel(id);
-    if (recommended.summary) {
-      await api("PUT", "/api/v1/engines/processes/summary", { provider_id: null, model: `local:${recommended.summary}`, local_fallback: true });
-    }
+    for (const id of [...CPU_TRANSCRIPTION, SUMMARY_MODEL]) sizes[id] = await installModel(id);
+    // The summary runs on the small model whatever this runner's memory makes the host recommend.
+    await api("PUT", "/api/v1/engines/processes/summary", { provider_id: null, model: `local:${SUMMARY_MODEL}`, local_fallback: true });
     return { plan, recommended, sizes };
   });
 
