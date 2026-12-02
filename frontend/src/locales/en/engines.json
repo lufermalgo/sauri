@@ -88,7 +88,8 @@
     "provider_has_no_account": "This provider does not connect with an account.",
     "provider_rate_limited": "OpenAI asked to wait a moment. Try again in a minute.",
     "provider_unavailable": "We could not reach OpenAI. Try again.",
-    "secret_unavailable": "We could not use this computer's keychain."
+    "secret_unavailable": "We could not use this computer's keychain.",
+    "keyring_unavailable": "This computer has no keyring to keep keys in, so Sauri did not save it. On Ubuntu, sign in to the desktop session (the GNOME keyring opens when you sign in) and try again, or use a provider without a key."
   },
   "genericError": "We couldn't complete the action. Try again.",
   "account": {

@@ -1,4 +1,4 @@
-"""Host secret store for provider keys: macOS Keychain with a private-file fallback.
+"""Host secret store for provider keys: macOS Keychain, the Linux desktop keyring, or private files.
 
 Keys are only ever read by native host processes. Every failure is an exception that carries a
 class code and never a key, an origin or a path.
@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,6 +23,9 @@ from typing import Final, Protocol
 from sauri_engine_common.portable import is_link, make_private, make_private_dir, open_nofollow
 
 SECURITY_BINARY: Final = "/usr/bin/security"
+SECRET_TOOL: Final = "secret-tool"
+# The attribute pair that marks Sauri's items in the Secret Service (GNOME Keyring, KWallet).
+SECRET_SERVICE_APPLICATION: Final = "sauri"
 KEYCHAIN_SERVICE: Final = "sauri"
 REF_PATTERN: Final = re.compile(r"[A-Za-z0-9._/-]{1,200}")
 _SERVICE_PATTERN: Final = re.compile(r"[A-Za-z0-9._-]{1,100}")
@@ -48,6 +52,12 @@ class SecretUnavailableError(SecretError):
 
 
 SecretUnavailable = SecretUnavailableError  # name used by design.md
+
+
+class KeyringUnavailableError(SecretUnavailableError):
+    """Linux has no desktop keyring answering: provider keys are refused, never written to plain files."""
+
+    code = "keyring_unavailable"
 
 
 class InvalidSecretRefError(SecretError):
@@ -244,6 +254,84 @@ class KeychainSecretStore:
             raise SecretUnavailableError
 
 
+class SecretServiceStore:
+    """Items in the desktop keyring (Secret Service: GNOME Keyring, KWallet) through ``secret-tool`` (libsecret).
+
+    ``store`` reads the secret from standard input, so the key never appears in ``argv`` or ``ps``. Each item is
+    found by the attributes ``application=sauri`` and ``ref=<ref>``; its value is the same JSON record as the file
+    store's.
+    """
+
+    name = "secret-service"
+
+    def __init__(self, binary: str = SECRET_TOOL, timeout_s: float = _KEYCHAIN_TIMEOUT_S) -> None:
+        self.binary = binary
+        self.timeout_s = timeout_s
+
+    def _run(self, args: list[str], stdin: str | None = None) -> subprocess.CompletedProcess[str]:
+        try:
+            return subprocess.run(
+                [self.binary, *args], input=stdin, capture_output=True, text=True,
+                timeout=self.timeout_s, check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            raise SecretUnavailableError from None
+
+    @staticmethod
+    def _attributes(ref: str) -> list[str]:
+        return ["application", SECRET_SERVICE_APPLICATION, "ref", validate_ref(ref)]
+
+    def put(self, ref: str, record: SecretRecord) -> None:
+        attributes = self._attributes(ref)
+        _validate_record(record)
+        result = self._run(["store", "--label=Sauri provider key", *attributes], stdin=_serialize(record))
+        if result.returncode != 0:
+            raise SecretUnavailableError
+        if self.get(ref) != record:
+            raise SecretUnavailableError
+
+    def get(self, ref: str) -> SecretRecord:
+        result = self._run(["lookup", *self._attributes(ref)])
+        if result.returncode != 0 or not result.stdout:
+            raise SecretUnavailableError
+        return _deserialize(result.stdout)
+
+    def delete(self, ref: str) -> None:
+        result = self._run(["clear", *self._attributes(ref)])
+        # secret-tool exits 1 when nothing matched as well: only a message on stderr means it failed.
+        if result.returncode != 0 and result.stderr.strip():
+            raise SecretUnavailableError
+
+
+class NoKeyringSecretStore:
+    """Linux without a desktop keyring: nothing is stored, so nothing can leak from a plain file (Req. 10.3)."""
+
+    name = "none"
+
+    def put(self, ref: str, record: SecretRecord) -> None:
+        validate_ref(ref)
+        raise KeyringUnavailableError
+
+    def get(self, ref: str) -> SecretRecord:
+        validate_ref(ref)
+        raise KeyringUnavailableError
+
+    def delete(self, ref: str) -> None:
+        validate_ref(ref)
+
+
+def _secret_service_responds(binary: str) -> bool:
+    """A lookup that finds nothing exits 1 quietly; without a keyring on the session bus it complains on stderr."""
+    try:
+        result = subprocess.run(
+            [binary, "lookup", "application", SECRET_SERVICE_APPLICATION, "ref", "keyring-probe"],
+            capture_output=True, text=True, timeout=5, check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode in (0, 1) and not result.stderr.strip()
+
+
 def _keychain_responds() -> bool:
     try:
         result = subprocess.run(
@@ -255,15 +343,22 @@ def _keychain_responds() -> bool:
 
 
 def default_secret_store() -> SecretStore:
-    """Keychain on macOS when it answers, otherwise the private-file store.
+    """Keychain on macOS when it answers; the desktop keyring on Linux, or none at all; else private files.
 
-    ``SAURI_SECRET_STORE=keychain|file`` forces one backend so every host process agrees.
+    ``SAURI_SECRET_STORE=keychain|secret-service|file`` forces one backend so every host process agrees.
     """
     forced = os.environ.get("SAURI_SECRET_STORE", "auto")
     if forced == "file":
         return FileSecretStore()
     if forced == "keychain":
         return KeychainSecretStore()
+    if forced == "secret-service":
+        return SecretServiceStore()
     if sys.platform == "darwin" and Path(SECURITY_BINARY).exists() and _keychain_responds():
         return KeychainSecretStore()
+    if sys.platform.startswith("linux"):
+        binary = shutil.which(SECRET_TOOL)
+        if binary and _secret_service_responds(binary):
+            return SecretServiceStore(binary=binary)
+        return NoKeyringSecretStore()
     return FileSecretStore()
