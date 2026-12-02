@@ -17,7 +17,10 @@ Run what your change touches, from the repository root unless noted.
 
 Python always runs through `uv` from `backend/`; the system `python3` is not the project's interpreter.
 
-CI runs the backend tests, the portal and extension tests, type checks and builds, and `check_private_terms.py`. Some
+CI runs the backend tests, the portal and extension tests, type checks and builds, `check_private_terms.py`, and the
+portable checks on `windows-latest` and `ubuntu-22.04` (the desktop, portal and extension tests and the portable backend
+suites on real Windows and Linux). Tests that pin macOS behaviour fix the platform to `mac`, so they hold on every
+runner. Some
 backend steps are still marked non-blocking in `.github/workflows/ci.yml` while old debt is paid; a pull request must not
 add failures to them.
 
