@@ -346,7 +346,7 @@ root, max_glibc = sys.argv[1], tuple(int(p) for p in sys.argv[2].split("."))
 # Libraries every supported Ubuntu has, plus GPU loaders that only the matching backend needs.
 SYSTEM = re.compile(r"^(libc|libm|libdl|librt|libpthread|libutil|libresolv|libz|libstdc\+\+|libgcc_s|ld-linux-x86-64|"
                     r"libvulkan|libcuda|libcudart|libcublas|libcublasLt|libgomp|libcrypt|libnsl)\.so")
-bad, count, newest = set(), 0, (0, 0)
+bad, warn, count, newest = set(), set(), 0, (0, 0)
 for dirpath, _, files in os.walk(root):
     for name in files:
         path = os.path.join(dirpath, name)
@@ -362,7 +362,9 @@ for dirpath, _, files in os.walk(root):
         search = re.findall(r"\((?:RUNPATH|RPATH)\).*\[(.+?)\]", dyn)
         for entry in ":".join(search).split(":"):
             if entry and not entry.startswith("$ORIGIN"):
-                bad.add(f"{rel}: absolute search path {entry}")
+                # Third-party wheels and python-build-standalone keep dead paths from their own build machines
+                # (only root could create them); anything we compile must not.
+                (warn if rel.startswith(("components/", "python/")) else bad).add(f"{rel}: absolute search path {entry}")
         dirs = [os.path.normpath(e.replace("$ORIGIN", dirpath)) for e in ":".join(search).split(":") if e]
         for lib in needed:
             if SYSTEM.match(lib):
@@ -376,10 +378,11 @@ for dirpath, _, files in os.walk(root):
             newest = max(newest, (int(major), int(minor)))
             if (int(major), int(minor)) > max_glibc:
                 bad.add(f"{rel} needs GLIBC_{major}.{minor}")
+for w in sorted(warn): print("warning:", w)
 if bad:
     print("\n".join(sorted(bad)), file=sys.stderr)
     sys.exit(f"linkage check failed: {len(bad)} problems")
-print(f"linkage check: {count} ELF files, newest glibc symbol {newest[0]}.{newest[1]}")
+print(f"linkage check: {count} ELF files, newest glibc symbol {newest[0]}.{newest[1]} ({len(warn)} warnings)")
 PY
 }
 
