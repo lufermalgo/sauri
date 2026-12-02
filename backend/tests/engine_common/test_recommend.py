@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 from sauri_engine_common.recommend import Catalog, HardwareProfile, companions, load_catalog, recommend, setup_plan
@@ -160,3 +164,67 @@ def test_companions_are_the_default_auxiliaries_of_the_model_engine() -> None:
     assert whisper is not None and parakeet is not None
     assert [entry.id for entry in companions(whisper, CATALOG)] == [VAD]
     assert companions(parakeet, CATALOG) == ()
+
+
+# --- Windows and Linux (Windows/Linux spec, Requirement 4; design D12) ----------------------------------------
+
+GOLDEN = Path(__file__).parent / "fixtures" / "mac_recommendations_0_2_5.json"
+
+
+def test_property_9_every_mac_recommendation_is_what_0_2_5_gave() -> None:
+    for case in json.loads(GOLDEN.read_text()):
+        profile = HardwareProfile(
+            arch=case["arch"], memory_gib=case["memory_gib"], cores=8, metal=case["arch"] == "arm64",
+            disk_free_bytes=10**12, system="Darwin", macos_major=case["macos"],
+        )
+        recs = recommend(profile, CATALOG)
+        assert {p: r.as_dict() for p, r in recs.items()} == case["recommend"], case
+        assert list(setup_plan(recs, CATALOG)) == case["plan"], case
+
+
+def pc(memory_gib: float, accel: str, vram_gib: float = 0.0, system: str = "Windows") -> HardwareProfile:
+    return HardwareProfile(
+        arch="AMD64" if system == "Windows" else "x86_64", memory_gib=memory_gib, cores=8, metal=False,
+        disk_free_bytes=10**12, system=system, accel=accel, vram_gib=vram_gib,
+    )
+
+
+@pytest.mark.parametrize("system", ["Windows", "Linux"])
+@pytest.mark.parametrize(
+    ("accel", "vram", "summary"),
+    [("cuda", 12, "qwen3.5-9b-q4_k_m"), ("cuda", 8, "qwen3.5-9b-q4_k_m"), ("vulkan", 6, "qwen3.5-4b-q4_k_m"),
+     ("cpu", 0, "qwen3.5-4b-q4_k_m")],
+)
+def test_property_10_a_pc_gets_the_summary_model_its_card_holds(system: str, accel: str, vram: float,
+                                                               summary: str) -> None:
+    result = recommend(pc(32, accel, vram, system), CATALOG)
+    assert result["summary"].model_id == summary
+    gpu = accel in ("cuda", "vulkan")
+    assert result["transcription"].model_id == ("whisper-large-v3-turbo-q5_0" if gpu else "whisper-small-q5_1")
+    assert ("no_gpu_slow" in result["transcription"].warnings) is not gpu
+    assert "no_metal_slow" not in result["transcription"].warnings
+    if summary == "qwen3.5-4b-q4_k_m":
+        assert result["summary"].reason_params["limited_by"] == ("gpu" if accel == "cpu" else "vram")
+        assert "suggest_external_provider" in result["summary"].warnings
+
+
+def test_a_pc_is_never_offered_core_ml_models_or_components() -> None:
+    result = recommend(pc(64, "cuda", 24), CATALOG)
+    assert result["transcription"].model_id == "whisper-large-v3-turbo-q5_0"
+    assert result["transcription"].reason_key == "fits"  # Parakeet is not a "better" model here, it does not exist
+    assert result["diarization"].model_id is None and "needs" not in result["diarization"].reason_params
+    plan = setup_plan(result, CATALOG)
+    assert not [m for m in plan if "coreml" in m or m == "diar-runtime"]
+
+
+@given(
+    memory=st.floats(min_value=0, max_value=256),
+    vram=st.floats(min_value=0, max_value=96),
+    accel=st.sampled_from(["cuda", "vulkan", "cpu"]),
+    system=st.sampled_from(["Windows", "Linux"]),
+)
+def test_more_card_memory_never_gives_a_smaller_summary_model(memory: float, vram: float, accel: str,
+                                                              system: str) -> None:
+    low = recommend(pc(memory, accel, vram, system), CATALOG)["summary"].model_id
+    high = recommend(pc(memory, accel, vram + 8, system), CATALOG)["summary"].model_id
+    assert RANK.get(high or "", 0) >= RANK.get(low or "", 0)

@@ -60,6 +60,7 @@ import hmac
 import json
 import logging
 import os
+import platform
 import re
 import shutil
 import stat
@@ -109,7 +110,9 @@ from sauri_engine_common.recommend import (
     HardwareProfile,
     companions,
     load_catalog,
+    platform_id,
     recommend,
+    runs_on,
     setup_plan,
 )
 
@@ -415,11 +418,14 @@ class LocalModelService:
                 raise LocalModelError(503, "catalog_unavailable") from None
         if self._view is None or self._view_source is not self._catalog:
             self._view_source = self._catalog
+            # Entries for another system (Core ML on a PC) are not offered at all.
+            here = platform_id(platform.system(), platform.machine())
+            native = tuple(model for model in self._catalog.models if runs_on(model, here))
             if self.components_dir is not None:
-                replaced = {model.replaces for model in self._catalog.models if model.kind == "component"}
-                models = tuple(model for model in self._catalog.models if model.id not in replaced)
+                replaced = {model.replaces for model in native if model.kind == "component"}
+                models = tuple(model for model in native if model.id not in replaced)
             else:
-                models = tuple(model for model in self._catalog.models if model.kind != "component")
+                models = tuple(model for model in native if model.kind != "component")
             self._view = Catalog(version=self._catalog.version, models=models)
         return self._view
 
@@ -774,6 +780,8 @@ class LocalModelService:
             "cores": profile.cores,
             "metal": profile.metal,
             "macos_major": profile.macos_major,
+            "accel": profile.accel,
+            "vram_gib": profile.vram_gib,
             "disk_free_bytes": profile.disk_free_bytes,
         }
 
@@ -861,6 +869,7 @@ class LocalModelService:
                 "min_ram_gib": model.min_ram_gib,
                 "requires": list(model.requires),
                 "min_macos": model.min_macos,
+                "min_vram_gib": model.min_vram_gib,
                 "status": model.status,
                 "default": model.default,
                 "preferred": model.preferred,

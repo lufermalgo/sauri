@@ -1,4 +1,4 @@
-"""Host-native Senko diarization service using CoreML."""
+"""Host-native Senko diarization service: Core ML on macOS, ONNX Runtime on the CPU elsewhere."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import hmac
 import logging
 import os
 import secrets
+import sys
 import tempfile
 import threading
 import time
@@ -50,12 +51,14 @@ RECORDING_CAPABILITY_KEY_PATH = Path(
     )
 )
 RECORDING_CAPABILITY_TTL_SECONDS = 60
-MODEL_ID = "senko-coreml"
+# macOS runs Senko on Core ML; other systems run the same pipeline on ONNX Runtime (onnx_diarizer, no torch).
+USE_COREML = sys.platform == "darwin"
+MODEL_ID = "senko-coreml" if USE_COREML else "senko-onnx"
 # Senko merges two speaker groups only when their voices are at least this similar (its own default is 0.875).
 # At 0.875 one person who speaks in short turns comes out as several speakers; 0.78 joins them and still keeps
 # different people apart in the reference recordings (see the measurements in the PR).
 SPEAKER_MERGE_COSINE = 0.78
-MODEL_DEVICE = "coreml"
+MODEL_DEVICE = "coreml" if USE_COREML else "cpu"
 _bearer_scheme = HTTPBearer(auto_error=False)
 _bearer_dependency = Depends(_bearer_scheme)
 
@@ -68,24 +71,11 @@ _job_lock = threading.Lock()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Load Senko on CoreML and initialize MinIO without exposing credentials."""
+    """Load the speaker pipeline and initialize MinIO without exposing credentials."""
     global diarization_pipeline, s3_client
     try:
-        from senko import Diarizer  # type: ignore[import-not-found]
-
         with KeepAwake():
-            pipeline = Diarizer(
-                device="coreml",
-                vad="pyannote",
-                clustering="cpu",
-                warmup=True,
-                quiet=True,
-                mer_cos=SPEAKER_MERGE_COSINE,
-            )
-            vad = pipeline.vad_processor_pyannote_coreml
-            vad.lib.vad_set_min_duration_on(vad.processor, 0.0)
-            vad.lib.vad_set_min_duration_off(vad.processor, 0.0)
-        diarization_pipeline = pipeline
+            diarization_pipeline = _load_coreml_pipeline() if USE_COREML else _load_onnx_pipeline()
     except Exception as exc:
         raise RuntimeError("Unable to initialize native diarization pipeline") from exc
     if not os.environ.get("SAURI_RECORDINGS_DIR"):
@@ -101,6 +91,30 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     yield
     diarization_pipeline = None
     s3_client = None
+
+
+def _load_coreml_pipeline() -> Any:
+    from senko import Diarizer  # type: ignore[import-not-found]
+
+    pipeline = Diarizer(
+        device="coreml",
+        vad="pyannote",
+        clustering="cpu",
+        warmup=True,
+        quiet=True,
+        mer_cos=SPEAKER_MERGE_COSINE,
+    )
+    vad = pipeline.vad_processor_pyannote_coreml
+    vad.lib.vad_set_min_duration_on(vad.processor, 0.0)
+    vad.lib.vad_set_min_duration_off(vad.processor, 0.0)
+    return pipeline
+
+
+def _load_onnx_pipeline() -> Any:
+    from onnx_diarizer import OnnxDiarizer
+
+    # The same VAD minimums (0) as the Core ML pipeline above.
+    return OnnxDiarizer(mer_cos=SPEAKER_MERGE_COSINE, min_duration_on=0.0, min_duration_off=0.0, warmup=True)
 
 
 app = FastAPI(title="Sauri Native Diarization Engine", version="1.0.0", lifespan=lifespan)
