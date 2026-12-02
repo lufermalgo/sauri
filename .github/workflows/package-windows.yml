@@ -173,6 +173,8 @@ jobs:
         with:
           name: runtime-windows-x64
           path: ${{ runner.temp }}\runtime
+          # Python packages ship dotfiles too; leaving them out would change the runtime its manifest pins.
+          include-hidden-files: true
           retention-days: 7
 
   package:
@@ -200,6 +202,28 @@ jobs:
         with:
           name: runtime-windows-x64
           path: ${{ runner.temp }}\runtime
+      # An artifact can lose files on the way (hidden ones, for example): the runtime must still be what its manifest pins.
+      - name: Check the runtime arrived whole
+        run: |
+          rt="$(cygpath -u "$RUNNER_TEMP")/runtime"
+          "$rt/python/python.exe" -I -B - "$(cygpath -w "$rt")" <<'PY'
+          import hashlib, json, os, sys
+          root = sys.argv[1]
+          def tree(base):
+              lines = []
+              for dirpath, dirs, names in os.walk(base):
+                  dirs.sort()
+                  for name in sorted(names):
+                      path = os.path.join(dirpath, name)
+                      with open(path, "rb") as handle:
+                          digest = hashlib.sha256(handle.read()).hexdigest()
+                      lines.append(f"{os.path.relpath(path, base).replace(os.sep, '/')}\0{digest}\n")
+              return hashlib.sha256("".join(lines).encode()).hexdigest()
+          manifest = json.load(open(os.path.join(root, "runtime-manifest.json"), encoding="utf-8"))
+          changed = [a["path"] for a in manifest["artifacts"] if "tree_sha256" in a and tree(os.path.join(root, a["path"])) != a["tree_sha256"]]
+          if changed:
+              sys.exit("not as the manifest pins it: " + ", ".join(changed))
+          PY
       - name: Build the installer
         run: bash desktop/scripts/package-windows.sh "$RUNNER_TEMP/runtime"
       # The future release asset of the speaker component (same name, tag and catalog entry shape as Linux's
