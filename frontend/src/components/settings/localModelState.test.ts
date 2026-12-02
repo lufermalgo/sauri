@@ -31,7 +31,7 @@ describe("reasonText names the graphics card limits", () => {
     ({ process: "summary", model_id: "small", status: "measured", reason_key: "reduced",
        reason_params: { memory_gib: 32, better_id: "big", limited_by }, warnings: [] }) as LocalRecommendation;
 
-  it.each(["gpu", "vram", "metal"])("%s", (limit) => {
+  it.each(["gpu", "vram", "metal"] as const)("%s", (limit) => {
     expect(reasonText(reduced(limit), pc("cpu", 0))).toContain(t(`engines:local.limits.${limit}`));
   });
 });
