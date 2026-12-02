@@ -65,6 +65,8 @@ export interface AfterExitCommand {
   verbatimArguments?: boolean;
   /** Where it runs: never inside a folder it deletes. */
   cwd?: string;
+  /** Added to this process's environment. */
+  env?: Record<string, string>;
 }
 
 /** A range of TCP ports the system keeps for itself (Windows `excludedportrange`), both ends included. */

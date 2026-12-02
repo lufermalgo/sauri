@@ -211,8 +211,6 @@ export function winScriptCommand(script: string, cwd: string, env: NodeJS.Proces
   };
 }
 
-const psQuote = (value: string) => `'${value.replace(/'/g, "''")}'`;
-
 /**
  * Starts a helper script that must outlive Sauri. Node puts its children in a job that Windows kills when Sauri exits,
  * but what they start is not in it (the job lets them break away). So a hidden PowerShell, run to completion by
@@ -220,12 +218,14 @@ const psQuote = (value: string) => `'${value.replace(/'/g, "''")}'`;
  */
 export function winAfterExitLauncher(script: string, cwd: string, env: NodeJS.ProcessEnv): AfterExitCommand {
   const inner = winScriptCommand(script, cwd, env);
+  // Paths travel as environment variables, never inside the command: no quoting to get wrong (O’Neil, ‘ ‚ ‛).
   const command = [
+    "$ErrorActionPreference = 'Stop'",
     "$ProgressPreference = 'SilentlyContinue'",
     "$i = [System.Diagnostics.ProcessStartInfo]::new()",
-    `$i.FileName = ${psQuote(inner.command)}`,
-    `$i.Arguments = ${psQuote(inner.args.join(" "))}`,
-    `$i.WorkingDirectory = ${psQuote(cwd)}`,
+    "$i.FileName = $env:SAURI_LAUNCH_PROGRAM",
+    `$i.Arguments = '/d /s /c ""' + $env:SAURI_LAUNCH_SCRIPT + '""'`,
+    "$i.WorkingDirectory = $env:SAURI_LAUNCH_FOLDER",
     "$i.UseShellExecute = $false",
     "$i.CreateNoWindow = $true",
     "[void][System.Diagnostics.Process]::Start($i)",
@@ -235,6 +235,7 @@ export function winAfterExitLauncher(script: string, cwd: string, env: NodeJS.Pr
     args: ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(command, "utf16le").toString("base64")],
     hidden: true,
     cwd,
+    env: { SAURI_LAUNCH_PROGRAM: inner.command, SAURI_LAUNCH_SCRIPT: script, SAURI_LAUNCH_FOLDER: cwd },
   };
 }
 
@@ -243,8 +244,12 @@ export function winAfterExitLauncher(script: string, cwd: string, env: NodeJS.Pr
 /** The version electron-builder writes into the installer's version resource ("0.3.0", or "0.3.0.0"), or null. */
 async function installerVersion(file: string): Promise<string | null> {
   const powershell = w.join(systemRoot(process.env), "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-  const query = `(Get-Item -LiteralPath ${psQuote(file)}).VersionInfo.ProductVersion`;
-  const result = await run(powershell, ["-NoProfile", "-NonInteractive", "-Command", query], { windowsHide: true });
+  // The path travels as an environment variable: no quoting to get wrong.
+  const query = "(Get-Item -LiteralPath $env:SAURI_INSTALLER).VersionInfo.ProductVersion";
+  const result = await run(powershell, ["-NoProfile", "-NonInteractive", "-Command", query], {
+    windowsHide: true,
+    env: { ...process.env, SAURI_INSTALLER: file },
+  });
   const match = result.code === 0 ? /^(\d+\.\d+\.\d+)(?:\.0)?$/.exec(result.stdout.trim()) : null;
   return match ? match[1] : null;
 }
@@ -281,8 +286,7 @@ const update: UpdateStrategy = {
       const temp = readEnv(env, "TEMP") ?? os.tmpdir();
       const script = w.join(temp, `sauri-install-${process.pid}.cmd`);
       fs.writeFileSync(script, winInstallerScript({ pid: process.pid, installer: file, env }), { mode: 0o600 });
-      startAfterExit(winAfterExitLauncher(script, temp, env));
-      return "";
+      return startAfterExit(winAfterExitLauncher(script, temp, env));
     } catch (error) {
       return error instanceof Error ? error.message : String(error);
     }

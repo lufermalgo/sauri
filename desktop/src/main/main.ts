@@ -39,6 +39,7 @@ import {
   resourcesLayout,
   type ServiceContext,
   startupPortsToCheck,
+  databaseLeftRunning,
 } from "./services.ts";
 import { releaseSource } from "./releases.ts";
 import { UpdateController } from "./update-menu.ts";
@@ -459,7 +460,9 @@ async function startServices(): Promise<void> {
     const kind = t(locale(), `folder.${problem.kind}`).toLowerCase();
     return showError(t(locale(), `error.folder.${problem.reason}`, { kind, path: problem.path }));
   }
-  const busy = await unavailablePorts(startupPortsToCheck(ports, platform, { ownDatabaseRunning: core?.databaseRunning }), platform);
+  // Our own PostgreSQL holds its port after the first-run setup, or after a crash (its server outlives Sauri).
+  const ownDatabaseRunning = core?.databaseRunning === true || (await databaseLeftRunning(context(folders)));
+  const busy = await unavailablePorts(startupPortsToCheck(ports, platform, { ownDatabaseRunning }), platform);
   if (busy.length > 0) return showError(t(locale(), "error.ports", { ports: busy.join(", ") }));
   try {
     checkDatabaseAddress(paths);
@@ -646,22 +649,26 @@ async function uninstallFlow(): Promise<void> {
   });
   if (!report) return;
   const bundle = appBundleOf(process.execPath, app.isPackaged);
-  const appLeft = bundle && !report.appRemoved ? bundle.path : null;
+  // Electron may write its profile and logs again while it exits: remove them once more after the exit.
+  // Windows: the app's own uninstaller removes it once Sauri has exited, so the summary waits for that to be started.
+  const appDir = platform.deletesAfterExit && report.appRemoved && bundle ? bundle.path : undefined;
+  let sweepFailed = "";
+  try {
+    const sweep = afterExitSweep(process.pid, internalPaths(paths, dev ? undefined : APP_ID), platform, { appDir });
+    if (sweep) sweepFailed = startAfterExit(sweep);
+  } catch (error) {
+    sweepFailed = error instanceof Error ? error.message : String(error);
+  }
+  if (sweepFailed) log.line(`uninstall: after-exit sweep not started (${sweepFailed})`);
+  // Without its sweep the Windows app stays: say so, with its folder, instead of "removed".
+  const appRemoved = report.appRemoved && !(appDir && sweepFailed);
+  const appLeft = bundle && !appRemoved ? bundle.path : null;
   await dialog.showMessageBox({
     type: "info",
     message: t(locale(), "uninstall.done.title"),
-    detail: uninstallSummary(report, appLeft),
+    detail: uninstallSummary({ ...report, appRemoved }, appLeft),
     buttons: [t(locale(), "uninstall.done.close")],
   });
-  // Electron may write its profile and logs again while it exits: remove them once more after the exit.
-  // Windows: the app's own uninstaller removes it once Sauri has exited.
-  const appDir = platform.deletesAfterExit && report.appRemoved && bundle ? bundle.path : undefined;
-  try {
-    const sweep = afterExitSweep(process.pid, internalPaths(paths, dev ? undefined : APP_ID), platform, { appDir });
-    if (sweep) startAfterExit(sweep);
-  } catch (error) {
-    log.line(`uninstall: after-exit sweep not started (${error instanceof Error ? error.message : String(error)})`);
-  }
   app.exit(0);
 }
 

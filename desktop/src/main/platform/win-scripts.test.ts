@@ -117,18 +117,24 @@ describe("helper script launch", () => {
   });
 
   it("is launched by a hidden PowerShell that starts it with no window and ends, so it outlives Sauri", () => {
-    const script = `${UPDATES}\\it's\\helper.cmd`;
+    // Any apostrophe, ASCII or typographic, in a path: paths travel as environment variables, never quoted.
+    const script = `${UPDATES}\\it's O\u2019Neil\\helper.cmd`;
     const launcher = winAfterExitLauncher(script, UPDATES, ENV);
     expect(launcher.command).toBe(`${S32}\\WindowsPowerShell\\v1.0\\powershell.exe`);
     expect(launcher.args.slice(0, 3)).toEqual(["-NoProfile", "-NonInteractive", "-EncodedCommand"]);
-    expect(launcher).toMatchObject({ hidden: true, cwd: UPDATES });
+    expect(launcher).toMatchObject({
+      hidden: true,
+      cwd: UPDATES,
+      env: { SAURI_LAUNCH_PROGRAM: `${S32}\\cmd.exe`, SAURI_LAUNCH_SCRIPT: script, SAURI_LAUNCH_FOLDER: UPDATES },
+    });
     expect(launcher.verbatimArguments).toBeUndefined();
     expect(Buffer.from(launcher.args[3], "base64").toString("utf16le").split("; ")).toEqual([
+      "$ErrorActionPreference = 'Stop'",
       "$ProgressPreference = 'SilentlyContinue'",
       "$i = [System.Diagnostics.ProcessStartInfo]::new()",
-      `$i.FileName = '${S32}\\cmd.exe'`,
-      `$i.Arguments = '/d /s /c ""${UPDATES}\\it''s\\helper.cmd""'`,
-      `$i.WorkingDirectory = '${UPDATES}'`,
+      "$i.FileName = $env:SAURI_LAUNCH_PROGRAM",
+      `$i.Arguments = '/d /s /c ""' + $env:SAURI_LAUNCH_SCRIPT + '""'`,
+      "$i.WorkingDirectory = $env:SAURI_LAUNCH_FOLDER",
       "$i.UseShellExecute = $false",
       "$i.CreateNoWindow = $true",
       "[void][System.Diagnostics.Process]::Start($i)",
