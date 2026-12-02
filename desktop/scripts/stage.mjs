@@ -38,9 +38,17 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 const manifestFile = path.join(runtime, "runtime-manifest.json");
 if (!fs.existsSync(manifestFile)) fail(`no runtime at ${runtime}; run desktop/scripts/build-runtime.sh or set RUNTIME_DIR`);
 const manifest = readJson(manifestFile);
-const pinned = readJson(path.join(desktop, "runtime-manifest.json"));
-if (JSON.stringify(manifest) !== JSON.stringify(pinned)) {
-  fail(`${manifestFile} differs from desktop/runtime-manifest.json; rebuild the runtime for this checkout`);
+if (manifest.platform === "linux-x64") {
+  // The Linux runtime is built in CI for each package (build-runtime-linux.sh); its manifest comes with it.
+  const built = path.join(desktop, "runtime-manifest-linux.json");
+  if (fs.existsSync(built) && JSON.stringify(readJson(built)) !== JSON.stringify(manifest)) {
+    fail(`${manifestFile} differs from desktop/runtime-manifest-linux.json; stage the runtime this build produced`);
+  }
+} else {
+  const pinned = readJson(path.join(desktop, "runtime-manifest.json"));
+  if (JSON.stringify(manifest) !== JSON.stringify(pinned)) {
+    fail(`${manifestFile} differs from desktop/runtime-manifest.json; rebuild the runtime for this checkout`);
+  }
 }
 const downloadable = manifest.artifacts.filter((item) => item.distribution === "downloadable").map((item) => item.path);
 for (const item of manifest.artifacts) {

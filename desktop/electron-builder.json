@@ -31,6 +31,25 @@
     "gatekeeperAssess": false,
     "minimumSystemVersion": "14.0"
   },
+  "linux": {
+    "target": [{ "target": "deb", "arch": ["x64"] }],
+    "executableName": "sauri",
+    "icon": "assets/icon.png",
+    "category": "Office",
+    "artifactName": "Sauri-${version}-linux-amd64.${ext}",
+    "synopsis": "Record, transcribe and summarize meetings on this computer",
+    "maintainer": "Sauri <sauri@example.com>",
+    "vendor": "Sauri",
+    "extraResources": [{ "from": "linux/reserved-ports.sh", "to": "linux/reserved-ports.sh" }]
+  },
+  "deb": {
+    "priority": "optional",
+    "afterInstall": "linux/after-install.tpl",
+    "depends": [
+      "libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "xdg-utils", "libatspi2.0-0", "libuuid1",
+      "libsecret-1-0", "libsecret-tools", "libvulkan1", "libasound2", "libgbm1"
+    ]
+  },
   "dmg": {
     "title": "Sauri ${version}",
     "writeUpdateInfo": false

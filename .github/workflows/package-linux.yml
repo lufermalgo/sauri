@@ -1,0 +1,132 @@
+# Builds the Linux .deb on Ubuntu 22.04 and installs it on clean 22.04 and 24.04 runners, where it processes the
+# synthetic two-voice recording end to end on the CPU (Requirement 17.4): setup, transcription, speakers, a summary
+# with the small local model, a clean quit, then `apt remove`. The package is a workflow artifact only, never a release.
+
+name: Linux package
+
+on:
+  pull_request:
+    paths:
+      - desktop/linux/**
+      - desktop/scripts/package-linux.sh
+      - desktop/scripts/e2e-linux.mjs
+      - desktop/scripts/stage.mjs
+      - desktop/electron-builder.json
+      - desktop/src/main/platform/linux.ts
+      - .github/workflows/package-linux.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the .deb
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    env:
+      SAURI_RUNTIME_DIR: ${{ github.workspace }}/desktop/runtime
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          echo "SAURI_RUNTIME_WORK=$RUNNER_TEMP/runtime-work" >> "$GITHUB_ENV"
+          sudo apt-get update -q
+          sudo apt-get install -y -q build-essential cmake pkg-config nasm bison flex zlib1g-dev xz-utils patchelf \
+            libvulkan-dev
+          python3 -m pip install --user -q uv
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build the runtime
+        run: desktop/scripts/build-runtime-linux.sh
+      - name: Build the package
+        run: desktop/scripts/package-linux.sh
+      - name: Pack the speaker component (installed by hand in the test, as if downloaded)
+        run: tar -C desktop/runtime/components -czf "$RUNNER_TEMP/diar-linux-x64.tar.gz" diar
+      - name: Upload the package
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: sauri-linux-deb
+          path: |
+            desktop/out/Sauri-*-linux-amd64.deb
+            desktop/out/Sauri-*-linux-amd64.deb.sha256
+            ${{ runner.temp }}/diar-linux-x64.tar.gz
+          retention-days: 7
+
+  clean-machine:
+    name: End to end on ${{ matrix.os }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    steps:
+      - name: Check out repository (test script and fixture only)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Download the package
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: sauri-linux-deb
+          path: ${{ runner.temp }}/pkg
+      - name: Check the package hash
+        working-directory: ${{ runner.temp }}/pkg
+        run: |
+          deb="$(find . -name 'Sauri-*-linux-amd64.deb' | head -1)"
+          (cd "$(dirname "$deb")" && sha256sum -c "$(basename "$deb").sha256")
+          echo "DEB=$RUNNER_TEMP/pkg/$deb" >> "$GITHUB_ENV"
+      - name: Install with apt, as a person would
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q "$DEB" xvfb
+          test -x /opt/Sauri/sauri
+          sysctl -n net.ipv4.ip_local_reserved_ports
+          sysctl -n net.ipv4.ip_local_reserved_ports | grep -q '41750-41759'
+          grep -q '41750-41759' /etc/sysctl.d/60-sauri-ports.conf
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns
+            test -f /etc/apparmor.d/sauri
+          fi
+      - name: Place the speaker component
+        run: |
+          mkdir -p "$RUNNER_TEMP/diar"
+          tar -C "$RUNNER_TEMP/diar" -xzf "$(find "$RUNNER_TEMP/pkg" -name diar-linux-x64.tar.gz | head -1)"
+      - name: Set up Node.js (test script only)
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - name: Process the synthetic recording end to end on the CPU
+        env:
+          SAURI_E2E_FIXTURE: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.opus
+          SAURI_E2E_DIAR_COMPONENT: ${{ runner.temp }}/diar/diar
+          SAURI_E2E_LABEL: ${{ matrix.os }}
+        run: |
+          export SAURI_E2E_HOME="$RUNNER_TEMP/e2e-home"
+          mkdir -p "$SAURI_E2E_HOME"
+          xvfb-run -a node desktop/scripts/e2e-linux.mjs
+      - name: Remove with apt and check the port block was taken back
+        run: |
+          sudo apt-get remove -y -q sauri
+          test ! -e /opt/Sauri/sauri
+          test ! -e /etc/sysctl.d/60-sauri-ports.conf
+          ! sysctl -n net.ipv4.ip_local_reserved_ports | grep -q '41750-41759'
+      - name: "Keep the app's logs (synthetic audio only, no meeting content)"
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: e2e-logs-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/e2e-home/app.log
+            ${{ runner.temp }}/e2e-home/.local/state/sauri/logs
+          retention-days: 7

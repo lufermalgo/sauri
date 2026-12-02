@@ -1,0 +1,244 @@
+// End-to-end run of an installed Linux package on a clean machine (Requirement 17.4), CPU only, no person in front:
+// first-run setup through the setup window's own API (Chrome DevTools Protocol), local models through the app's API,
+// the synthetic two-voice recording through upload -> transcription -> speakers -> summary, then a clean quit.
+// Prints a JSON report (stages and timings) and appends it to $GITHUB_STEP_SUMMARY; exits 1 at the first failure.
+//
+// Environment:
+//   SAURI_E2E_APP              the installed executable (default /opt/Sauri/sauri)
+//   SAURI_E2E_FIXTURE          the synthetic recording (backend/tests/diar_engine/fixtures/two-voices-es.opus)
+//   SAURI_E2E_DIAR_COMPONENT   the speaker component folder to place as if it had been downloaded
+//   SAURI_E2E_HOME             an empty folder used as the app's home (SAURI_DESKTOP_HOME)
+import { execFileSync, spawn } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+
+const APP = process.env.SAURI_E2E_APP ?? "/opt/Sauri/sauri";
+const FIXTURE = must("SAURI_E2E_FIXTURE");
+const DIAR = must("SAURI_E2E_DIAR_COMPONENT");
+const HOME = must("SAURI_E2E_HOME");
+const API = "http://127.0.0.1:41750";
+const DEVTOOLS_PORT = 9333;
+const MODELS = ["whisper-large-v3-turbo-q5_0", "silero-vad-v6.2.0", "qwen3.5-4b-q4_k_m"];
+const SUMMARY_MODEL = "qwen3.5-4b-q4_k_m";
+const EXPECTED_SPEAKERS = 2;
+
+const report = { stages: {}, started: new Date().toISOString() };
+const started = Date.now();
+let app;
+
+function must(name) {
+  const value = process.env[name];
+  if (!value) throw new Error(`set ${name}`);
+  return value;
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function stage(name, run) {
+  const t0 = Date.now();
+  console.log(`--- ${name}`);
+  const detail = await run();
+  report.stages[name] = { seconds: Math.round((Date.now() - t0) / 100) / 10, ...(detail ?? {}) };
+  console.log(`    ok (${report.stages[name].seconds} s)${detail ? ` ${JSON.stringify(detail)}` : ""}`);
+}
+
+async function waitFor(what, timeoutMs, probe, everyMs = 2000) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    let value;
+    try {
+      value = await probe();
+    } catch {
+      value = undefined;
+    }
+    if (value) return value;
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+    if (app?.exitCode !== null && app?.exitCode !== undefined) throw new Error(`the app exited (${app.exitCode})`);
+    await sleep(everyMs);
+  }
+}
+
+// --- the setup window, through the DevTools protocol ---------------------------------------------------------------
+
+async function evaluateInSetup(expression) {
+  const targets = await (await fetch(`http://127.0.0.1:${DEVTOOLS_PORT}/json/list`)).json();
+  const setup = targets.find((target) => target.type === "page" && target.url.startsWith("file:") && target.url.includes("setup"));
+  if (!setup) return undefined;
+  const socket = new WebSocket(setup.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    socket.onopen = resolve;
+    socket.onerror = reject;
+  });
+  const answer = new Promise((resolve, reject) => {
+    socket.onmessage = (event) => {
+      const message = JSON.parse(event.data);
+      if (message.id !== 1) return;
+      if (message.result?.exceptionDetails) reject(new Error(message.result.exceptionDetails.text));
+      else resolve(message.result?.result?.value);
+    };
+  });
+  socket.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true } }));
+  try {
+    return await answer;
+  } finally {
+    socket.close();
+  }
+}
+
+// --- the app's API, as a local script is allowed to call it --------------------------------------------------------
+
+let token = "";
+async function api(method, route, body) {
+  const headers = { Authorization: `Bearer ${token}`, "Sec-Fetch-Site": "none" };
+  let payload;
+  if (body instanceof FormData) payload = body;
+  else if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    payload = JSON.stringify(body);
+  }
+  const response = await fetch(`${API}${route}`, { method, headers, body: payload });
+  const text = await response.text();
+  const value = text ? JSON.parse(text) : null;
+  if (!response.ok) throw Object.assign(new Error(`${method} ${route} -> ${response.status} ${text.slice(0, 300)}`), { status: response.status });
+  return value;
+}
+
+async function installModel(id) {
+  const listing = await api("GET", "/api/v1/engines/local/models");
+  const model = listing.models.find((item) => item.id === id);
+  if (!model) throw new Error(`the catalog has no ${id}`);
+  if (model.state === "installed") return { already: true };
+  const job = await api("POST", `/api/v1/engines/local/models/${encodeURIComponent(id)}/install`);
+  const done = await waitFor(`install of ${id}`, 40 * 60_000, async () => {
+    const state = await api("GET", `/api/v1/engines/local/jobs/${encodeURIComponent(job.id)}`);
+    return state.state === "running" || state.state === "queued" ? undefined : state;
+  }, 5000);
+  if (done.state !== "done") throw new Error(`install of ${id} ended ${done.state} (${done.error ?? ""})`);
+  return { bytes: done.bytes_done };
+}
+
+async function main() {
+  const log = fs.openSync(path.join(HOME, "app.log"), "a");
+
+  await stage("start the installed app", async () => {
+    // No --no-sandbox: Ubuntu 24.04 must run Chrome's sandbox through the package's AppArmor profile (Req. 11.6).
+    app = spawn(APP, [`--remote-debugging-port=${DEVTOOLS_PORT}`], {
+      env: { ...process.env, SAURI_DESKTOP_HOME: HOME },
+      stdio: ["ignore", log, log],
+    });
+    await waitFor("the setup window", 120_000, () => evaluateInSetup("typeof sauriSetup === 'object'"));
+  });
+
+  await stage("first-run setup", async () => {
+    const folders = { recordings: `${HOME}/Sauri/Recordings`, database: `${HOME}/Sauri/Database`, models: `${HOME}/Sauri/Models` };
+    const result = await evaluateInSetup(`(async () => {
+      const named = await sauriSetup.saveName("CI");
+      if (!named.ok) return { ok: false, step: "name" };
+      return await sauriSetup.finish(${JSON.stringify(folders)});
+    })()`);
+    if (!result?.ok) throw new Error(`setup did not finish: ${JSON.stringify(result)}`);
+    const tokenFile = path.join(HOME, ".config", "sauri", "secrets", "local_token");
+    token = await waitFor("the local token", 60_000, () => fs.readFileSync(tokenFile, "utf8").trim() || undefined);
+    await waitFor("the API", 120_000, async () => (await fetch(`${API}/health`)).ok);
+  });
+
+  await stage("place the speaker component", async () => {
+    const target = path.join(HOME, ".local", "share", "sauri", "components", "diar");
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    execFileSync("cp", ["-a", DIAR, target]);
+  });
+
+  await stage("install the local models", async () => {
+    // The welcome page installs what it recommends on its own; wait for that job before asking for more.
+    await waitFor("the welcome page's install", 40 * 60_000, async () => !(await api("GET", "/api/v1/engines/local/models")).active_job, 5000);
+    const sizes = {};
+    for (const id of MODELS) sizes[id] = await installModel(id);
+    await api("PUT", "/api/v1/engines/processes/summary", { provider_id: null, model: `local:${SUMMARY_MODEL}`, local_fallback: true });
+    return sizes;
+  });
+
+  await stage("engines running", async () => {
+    const engines = await waitFor("asr, diar and llm", 10 * 60_000, async () => {
+      const status = await api("GET", "/api/v1/engines/status");
+      const states = Object.fromEntries(status.engines.map((engine) => [engine.id, engine.state]));
+      return ["asr", "diar", "llm"].every((id) => states[id] === "running") ? states : undefined;
+    }, 5000);
+    return { engines };
+  });
+
+  const meetingId = `e2e-${Date.now()}`;
+  await stage("upload the synthetic recording", async () => {
+    const form = new FormData();
+    form.append("audio", new Blob([fs.readFileSync(FIXTURE)], { type: "audio/ogg" }), path.basename(FIXTURE));
+    form.append("data", JSON.stringify({
+      meeting_id: meetingId,
+      idempotency_key: meetingId,
+      capture_origin: "web_upload",
+      duration_seconds: 72,
+      video_presence: "absent",
+      language: "es",
+    }));
+    const answer = await api("POST", "/api/v1/ingestion/upload", form);
+    return { state: answer.state };
+  });
+
+  await stage("transcription and speakers", async () => {
+    const meeting = await waitFor("the meeting to finish processing", 45 * 60_000, async () => {
+      const value = await api("GET", `/api/v1/meetings/${meetingId}`);
+      if (value.process_state === "failed") throw Object.assign(new Error(`processing failed: ${value.failure_cause}`), { fatal: true });
+      return value.process_state === "completed" ? value : undefined;
+    }, 5000).catch((error) => {
+      throw error;
+    });
+    const transcript = await api("GET", `/api/v1/meetings/${meetingId}/transcript`);
+    const words = JSON.stringify(transcript).split(/\s+/).length;
+    const diarization = await api("GET", `/api/v1/meetings/${meetingId}/diarization`);
+    if (diarization.speaker_count !== EXPECTED_SPEAKERS) {
+      throw new Error(`expected ${EXPECTED_SPEAKERS} speakers, got ${diarization.speaker_count}`);
+    }
+    return { process_state: meeting.process_state, speakers: diarization.speaker_count, transcript_tokens: words };
+  });
+
+  await stage("summary with the small local model", async () => {
+    let latest = await waitFor("a summary request", 120_000, () => api("GET", `/api/v1/meetings/${meetingId}/summary-requests/latest`))
+      .catch(() => null);
+    if (!latest) latest = await api("POST", `/api/v1/meetings/${meetingId}/summary-requests`, {});
+    const final = await waitFor("the summary", 60 * 60_000, async () => {
+      const value = await api("GET", `/api/v1/meetings/${meetingId}/summary-requests/latest`);
+      return value.status === "succeeded" || value.status === "failed" ? value : undefined;
+    }, 10_000);
+    if (final.status !== "succeeded") throw new Error(`the summary failed: ${JSON.stringify(final).slice(0, 300)}`);
+    const summary = await api("GET", `/api/v1/meetings/${meetingId}/summary`);
+    if (!summary || JSON.stringify(summary).length < 200) throw new Error("the summary is empty");
+    return { characters: JSON.stringify(summary).length };
+  });
+
+  await stage("clean quit", async () => {
+    app.kill("SIGTERM");
+    await waitFor("the app to exit", 120_000, () => app.exitCode !== null || app.signalCode !== null, 1000);
+    const left = execFileSync("sh", ["-c", "pgrep -af '[/]opt/Sauri/resources/runtime' || true"]).toString().trim();
+    if (left) throw new Error(`processes left behind:\n${left}`);
+    // PostgreSQL removes its pid file only after a clean shutdown.
+    const pidFile = `${HOME}/Sauri/Database/pgdata/postmaster.pid`;
+    if (fs.existsSync(pidFile)) throw new Error("PostgreSQL did not shut down cleanly (postmaster.pid is still there)");
+    return { exit: app.exitCode ?? app.signalCode };
+  });
+}
+
+let failed = false;
+try {
+  await main();
+} catch (error) {
+  failed = true;
+  report.error = error instanceof Error ? error.message : String(error);
+  console.error(`FAILED: ${report.error}`);
+  app?.kill("SIGKILL");
+}
+report.total_seconds = Math.round((Date.now() - started) / 1000);
+report.passed = !failed;
+const text = JSON.stringify(report, null, 2);
+console.log(text);
+if (process.env.GITHUB_STEP_SUMMARY) {
+  fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Linux end-to-end (${process.env.SAURI_E2E_LABEL ?? "Ubuntu"})\n\n\`\`\`json\n${text}\n\`\`\`\n`);
+}
+process.exit(failed ? 1 : 0);
