@@ -74,6 +74,12 @@ export interface PortRange {
 }
 
 export interface UpdateStrategy {
+  /**
+   * "swap": the updater replaces the app itself after migrating the data (macOS). "installer": the verified file is
+   * the system's own installer (.deb, later the Windows .exe); Sauri stops in order, opens it and quits, and the next
+   * start migrates the data.
+   */
+  readonly install: "swap" | "installer";
   /** The release asset this platform installs: "Sauri-<v>-mac-arm64.zip", "Sauri-<v>-win-x64.exe"… */
   assetName(version: string): string;
   /** Unpacks a verified zip into the empty folder `into`; the staged app's path, or null when it cannot be unpacked. */
@@ -86,8 +92,11 @@ export interface UpdateStrategy {
   resourcesDir(appPath: string): string;
   /** Puts the staged app in place of the current one; the old one comes back when that fails. */
   swap(current: string, staged: string): Promise<void>;
-  /** True where the person installs the staged update by hand (Windows, for now): nothing is swapped in place. */
-  readonly manualInstall?: boolean;
+  /**
+   * "installer": starts the verified installer; "" when it started, or why it could not. Absent: the system opens the
+   * file (shell.openPath).
+   */
+  openInstaller?(file: string): Promise<string>;
 }
 
 export interface Platform {

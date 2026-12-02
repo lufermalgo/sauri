@@ -268,10 +268,10 @@ describe("win executables, processes and database", () => {
     ]);
   });
 
-  it("downloads the installer, which is the staged update the person runs by hand for now (D10)", async () => {
+  it("downloads the installer, which is the staged update it hands over instead of swapping (D10)", async () => {
+    expect(win.update.install).toBe("installer");
     expect(win.update.assetName("0.3.0")).toBe("Sauri-0.3.0-win-x64.exe");
     expect(win.update.bundleMarker("C:\\u\\Sauri-0.3.0-win-x64.exe")).toBe("C:\\u\\Sauri-0.3.0-win-x64.exe");
-    expect(win.update.manualInstall).toBe(true);
     await expect(win.update.swap("C:\\a", "C:\\b")).rejects.toThrow(PlatformError);
     expect(win.deletesAfterExit).toBe(true);
   });

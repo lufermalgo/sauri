@@ -206,8 +206,14 @@
     "progressLabel": "Update download",
     "upToDate": "You have the latest version.",
     "ready": "Sauri {{version}} is downloaded and checked. On restart, Sauri saves a copy of your database, prepares it for the new version and opens again. If anything fails, everything stays as it was.",
+    "ready_linux": "Sauri {{version}} is downloaded and checked. When you install it, Sauri will close and your system's installer will open and ask for your password. When it finishes, open Sauri again. Your meetings are kept.",
+    "ready_windows": "Sauri {{version}} is downloaded and checked. When you install it, Sauri will close and its installer will open. When it finishes, Sauri opens with the new version. Your meetings are kept.",
     "apply": "Restart and update to {{version}}",
+    "apply_linux": "Install Sauri {{version}}",
+    "apply_windows": "Install Sauri {{version}}",
     "applying": "Installing Sauri {{version}}. Sauri will close and open again by itself in a few seconds…",
+    "applying_linux": "Opening the installer for Sauri {{version}}. Sauri will close; when the installer finishes, open it again.",
+    "applying_windows": "Opening the installer for Sauri {{version}}. Sauri will close and open again when the installer finishes.",
     "checkFailed": "We couldn't check for updates right now. We'll try again later.",
     "errors": {
       "processing_one": "{{count}} meeting is being processed. Try again when it finishes.",
@@ -215,6 +221,7 @@
       "status_unavailable": "We couldn't check whether meetings are being processed, so we didn't update.",
       "not_writable": "Sauri can't be replaced in the folder it's in. Open the file {{path}}, drag the Sauri that appears to Applications and open it again.",
       "migration_failed": "The database couldn't be prepared for the new version. We restored the copy: you keep the current version and your data didn't change.",
+      "installer_failed": "We couldn't open your system's installer, so Sauri keeps the current version. You can install the file {{path}} yourself and open Sauri again.",
       "generic": "We couldn't install the update. You keep the current version and your data didn't change."
     }
   }

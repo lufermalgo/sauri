@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultFolders, devRuntimeDir, pgDataDir } from "./paths.ts";
 import { mac } from "./platform/mac.ts";
 import type { Platform } from "./platform/types.ts";
@@ -11,8 +11,10 @@ import { win } from "./platform/win.ts";
 import { portPlan } from "./ports.ts";
 import { engineEnv, ENGINE_NAMES, initDatabase, type ServiceContext, TCP_PG_HBA } from "./services.ts";
 import { RotatingLog } from "./supervisor.ts";
-import { appBundleOf, runUninstall, type UninstallDeps, type UninstallPlan, updateTarget } from "./uninstall.ts";
+import { appBundleOf, runUninstall, type UninstallDeps, type UninstallPlan } from "./uninstall.ts";
 import { type ApplyDeps, applyUpdate, type Staged } from "./updater.ts";
+
+vi.mock("electron", () => ({ dialog: { showMessageBox: vi.fn() } }));
 
 /** Uses POSIX paths or a shell script; the Windows CI job skips it. */
 const posixOnly = it.runIf(process.platform !== "win32");
@@ -173,18 +175,44 @@ describe("updating (D10)", () => {
     return { result, calls, zipPath, databaseDir };
   }
 
-  it("has nothing to swap on Windows: the person runs the verified installer, and no data is touched", async () => {
-    expect(updateTarget(`${LOCAL}\\Programs\\Sauri\\Sauri.exe`, true, win, WIN_ENV)).toBeNull();
-    const { result, calls, zipPath, databaseDir } = await apply(null);
-    expect(result).toEqual({ ok: false, reason: "not_writable", detail: zipPath });
-    expect(calls).toEqual([]);
-    expect(fs.existsSync(path.join(databaseDir, "backups"))).toBe(false);
+  it("never swaps on Windows: Sauri stops in order, starts the verified installer and quits, touching no data", async () => {
+    expect(win.update.install).toBe("installer");
+    const { UpdateController } = await import("./update-menu.ts");
+    const installer = path.join(dir, "0.3.0", "Sauri-0.3.0-win-x64.exe");
+    fs.mkdirSync(path.dirname(installer), { recursive: true });
+    fs.writeFileSync(installer, "MZ");
+    fs.writeFileSync(path.join(dir, "staged.json"), JSON.stringify({ version: "0.3.0", appPath: installer, zipPath: installer, sha256: "x" }));
+    const calls: string[] = [];
+    const applyDeps = deps(calls);
+    const controller = new UpdateController({
+      currentVersion: "0.2.5",
+      source: { repo: "owner/sauri", feedUrl: "http://127.0.0.1:9/feed.json", loopback: true },
+      updatesDir: dir,
+      databaseDir: () => path.join(dir, "Database"),
+      bundle: () => ({ path: `${LOCAL}\\Programs\\Sauri`, writable: true }),
+      autoCheck: () => false,
+      saveAutoCheck: () => undefined,
+      locale: () => "es",
+      deps: () => applyDeps,
+      log: () => undefined,
+      onChange: () => undefined,
+      platform: () => win,
+      openPath: async (file: string) => {
+        calls.push(`open ${path.basename(file)}`);
+        return "";
+      },
+      quit: () => void calls.push("quit"),
+    });
+    expect(controller.status()).toMatchObject({ state: "ready", version: "0.3.0" });
+    await controller.apply();
+    expect(calls).toEqual(["processing", "stop", "open Sauri-0.3.0-win-x64.exe", "quit"]);
+    expect(fs.existsSync(path.join(dir, "Database", "backups"))).toBe(false);
   });
 
   posixOnly("still swaps the .app in place and relaunches on macOS, as before", async () => {
     const app = path.join(dir, "Sauri.app");
     fs.mkdirSync(path.join(app, "Contents", "MacOS"), { recursive: true });
-    const bundle = updateTarget(path.join(app, "Contents", "MacOS", "Sauri"), true, mac);
+    const bundle = appBundleOf(path.join(app, "Contents", "MacOS", "Sauri"), true, mac);
     expect(bundle).toEqual({ path: app, writable: true });
     const { result, calls } = await apply(bundle);
     expect(result).toEqual({ ok: true, version: "0.3.0" });

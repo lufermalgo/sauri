@@ -244,11 +244,24 @@ async function installerVersion(file: string): Promise<string | null> {
   return match ? match[1] : null;
 }
 
+/** Waits for Sauri to exit, then runs the installer: it closes a Sauri it finds running, so it must not find one. */
+export function winInstallerScript(input: { pid: number; installer: string; env: NodeJS.ProcessEnv }): string {
+  if (!validPid(input.pid)) throw new PlatformError("unsafe_path", String(input.pid));
+  return crlf([
+    ...scriptHeader(input.env),
+    ...waitForPid(input.pid, input.env),
+    `set "INSTALLER=${cmdValue(input.installer)}"`,
+    'start "" "%INSTALLER%"',
+    '(goto) 2>nul & del /f /q "%~f0"',
+  ]);
+}
+
 /**
- * The verified installer is the staged update, and for now the person runs it (`manualInstall`): the per-user NSIS
- * installer replaces the app, and the next start migrates the data (migrateOnStart).
+ * The verified installer is the staged update (D10): Sauri stops in order and quits, the per-user NSIS installer
+ * replaces the app and opens it, and that start migrates the data (migrateOnStart).
  */
 const update: UpdateStrategy = {
+  install: "installer",
   assetName: (version) => `Sauri-${version}-win-x64.exe`,
   unpack: async (file) => (fs.existsSync(file) ? file : null),
   stagedVersion: installerVersion,
@@ -257,7 +270,18 @@ const update: UpdateStrategy = {
   swap: async () => {
     throw new PlatformError("unsupported_platform", "Windows installs updates with its installer");
   },
-  manualInstall: true,
+  async openInstaller(file) {
+    try {
+      const env = process.env;
+      const temp = readEnv(env, "TEMP") ?? os.tmpdir();
+      const script = w.join(temp, `sauri-install-${process.pid}.cmd`);
+      fs.writeFileSync(script, winInstallerScript({ pid: process.pid, installer: file, env }), { mode: 0o600 });
+      startAfterExit(winAfterExitLauncher(script, temp, env));
+      return "";
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  },
 };
 
 export const win: Platform = {

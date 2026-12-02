@@ -122,5 +122,6 @@ function UpdateBody({ status }: { status: UpdateStatus }) {
 export function applyError(status: UpdateStatus): string {
   if (status.error === "processing") return t("settings:updates.errors.processing", { count: status.count ?? 0 });
   if (status.error === "not_writable") return t("settings:updates.errors.not_writable", { path: status.manualZip ?? "" });
+  if (status.error === "installer_failed") return t("settings:updates.errors.installer_failed", { path: status.manualZip ?? "" });
   return (status.error && translateIfKnown(`settings:updates.errors.${status.error}`)) || t("settings:updates.errors.generic");
 }
