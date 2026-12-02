@@ -3,7 +3,8 @@
 Runnable as: python -m app.worker
 
 Connects the job queue, starts the transcription worker and keeps the
-loop running until interrupted (SIGINT/SIGTERM).
+loop running until interrupted (SIGINT/SIGTERM; on Windows Ctrl+C or the end of stdin, see
+``sauri_engine_common.portable.install_shutdown``).
 """
 
 from __future__ import annotations
@@ -11,7 +12,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-import signal
+import sys
+from pathlib import Path
 
 from app.diarization.worker import start_worker as start_diarization_worker
 from app.infra.database import create_engine, create_session_factory
@@ -25,6 +27,13 @@ from app.summaries.sweeper import run_stale_request_sweeper
 from app.summaries.worker import start_worker as start_summary_worker
 from app.thumbnails.service import run_thumbnail_sweeper
 from app.transcription.worker import start_worker as start_transcription_worker
+
+# Like engines/routing.py: the shared engine code sits next to the app without being installed.
+_ENGINE_COMMON = Path(__file__).resolve().parents[1] / "engine-common"
+if _ENGINE_COMMON.is_dir() and str(_ENGINE_COMMON) not in sys.path:
+    sys.path.append(str(_ENGINE_COMMON))
+
+from sauri_engine_common.portable import install_shutdown  # noqa: E402
 
 logging.basicConfig(
     level=logging.INFO,
@@ -114,9 +123,7 @@ async def main() -> None:
         logger.info("Shutdown signal received, closing...")
         stop_event.set()
 
-    loop = asyncio.get_running_loop()
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, _signal_handler)
+    install_shutdown(asyncio.get_running_loop(), _signal_handler)
 
     await stop_event.wait()
 

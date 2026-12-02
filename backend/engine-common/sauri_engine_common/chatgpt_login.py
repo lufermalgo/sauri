@@ -9,9 +9,9 @@ to update when it does.
 - Tokens live only in the host secret store (macOS Keychain). The refresh token and the account facts are one
   record, the access token another, so each stays well inside the Keychain command-line limit. A refreshed
   refresh token is stored BEFORE the new access token is used.
-- Refreshing is single-flight: one asyncio lock inside the process and one ``flock`` between the host service
-  and the LLM gateway, which both read the same records. A caller that waited re-reads the store and uses what
-  the winner saved. A refused refresh token clears the sign-in.
+- Refreshing is single-flight: one asyncio lock inside the process and one file lock (``portable.FileLock``)
+  between the host service and the LLM gateway, which both read the same records. A caller that waited re-reads
+  the store and uses what the winner saved. A refused refresh token clears the sign-in.
 - Every call goes through an ``AllowlistedHttp`` (``auth.openai.com`` and ``chatgpt.com`` only).
 - Nothing here returns or logs a token, a device id, a header or a provider body; failures are ``ProviderError``
   with a closed class and a short ``reason``.
@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import fcntl
 import json
 import logging
 import os
@@ -37,6 +36,7 @@ from urllib.parse import urlencode
 from sauri_engine_common.external.allowlist_http import AllowlistedHttp
 from sauri_engine_common.external.errors import ProviderError, classify
 from sauri_engine_common.external.safe_http import HttpResult, SafeHttp
+from sauri_engine_common.portable import FileLock
 from sauri_engine_common.secrets import SecretError, SecretRecord, SecretStore
 
 logger = logging.getLogger("sauri.chatgpt_login")
@@ -451,19 +451,17 @@ class ChatGptLogin:
             fd = await asyncio.to_thread(open_lock)
         except OSError:
             raise ProviderError("secret_unavailable", reason="login_lock") from None
+        lock = FileLock(fd)
         try:
             deadline = asyncio.get_running_loop().time() + LOCK_TIMEOUT_S
-            while True:
-                try:
-                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except BlockingIOError:
-                    if asyncio.get_running_loop().time() > deadline:
-                        raise ProviderError("provider_timeout", reason="login_lock") from None
-                    await asyncio.sleep(LOCK_POLL_S)
+            while not lock.try_acquire():
+                if asyncio.get_running_loop().time() > deadline:
+                    raise ProviderError("provider_timeout", reason="login_lock") from None
+                await asyncio.sleep(LOCK_POLL_S)
             yield
         finally:
-            os.close(fd)  # closing the descriptor releases the lock
+            lock.release()
+            os.close(fd)
 
     def _fresh(self, access: _Access | None, stale: str | None) -> bool:
         return access is not None and access.token != stale and access.expires_at - SKEW_S > self._clock()

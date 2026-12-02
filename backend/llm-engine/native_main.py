@@ -8,8 +8,8 @@ import logging
 import math
 import os
 import secrets
-import signal
 import socket
+import sys
 import time
 from collections.abc import AsyncIterator
 from contextlib import ExitStack, asynccontextmanager, suppress
@@ -30,6 +30,7 @@ from sauri_engine_common.keep_awake import KeepAwake, KeepAwakeError
 from sauri_engine_common.local_model_use import LocalModelError, LocalSelection, select_local_model
 from sauri_engine_common.memory import low_memory_mode
 from sauri_engine_common.offered_providers import LOCAL_SERVER_KINDS, OfferedMatrix
+from sauri_engine_common.portable import ProcessTree, child_group_kwargs
 from sauri_engine_common.route import LOCAL_KIND, ROUTE_HEADER, Route, RouteError, decode_route, validate_route
 from sauri_engine_common.secrets import SecretError, SecretRecord, SecretStore, default_secret_store
 
@@ -106,6 +107,7 @@ class LlamaServer:
         if not math.isfinite(self.request_seconds) or self.request_seconds <= 0:
             raise ValueError("SUMMARIZATION_TIMEOUT_SECONDS must be finite and positive")
         self.process: asyncio.subprocess.Process | None = None
+        self.tree: ProcessTree | None = None
         self.loaded_model: Path | None = None  # file the running llama-server was started with
         self.lock = asyncio.Lock()
         self.last_used = time.monotonic()
@@ -114,19 +116,22 @@ class LlamaServer:
         process = self.process
         if process is None:
             return
-        # The child owns a session/process group. Signal that group even if its
+        tree = self.tree or ProcessTree(process.pid)
+        # The child owns a process group (a Job Object on Windows). Signal that group even if its
         # leader has already exited, so helpers cannot survive the model server.
         with suppress(ProcessLookupError):
-            os.killpg(process.pid, signal.SIGTERM)
+            tree.terminate()
         try:
             await asyncio.wait_for(process.wait(), timeout=5)
         except TimeoutError:
             pass
         finally:
             with suppress(ProcessLookupError):
-                os.killpg(process.pid, signal.SIGKILL)
+                tree.kill()
             await process.wait()
+            tree.close()
         self.process = None
+        self.tree = None
         self.loaded_model = None
 
     def launch_args(self, model: Path, alias: str, port: int) -> list[str]:
@@ -152,15 +157,17 @@ class LlamaServer:
         # Fail before spawning or probing HTTP: an occupied port may belong to an
         # unrelated service that also returns 200 from /health.
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
-            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            if sys.platform != "win32":  # on Windows SO_REUSEADDR lets a bind steal a port that is in use
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 probe.bind(("127.0.0.1", port))
             except OSError:
                 raise HTTPException(status_code=503, detail="llm_port_busy") from None
         self.process = await asyncio.create_subprocess_exec(
             *self.launch_args(model, alias, port),
-            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL, start_new_session=True,
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL, **child_group_kwargs(),
         )
+        self.tree = ProcessTree(self.process.pid)
         self.loaded_model = model
         # No llama.cpp request/prompt diagnostics are allowed into the gateway log.
         async with asyncio.timeout(self.startup_seconds):

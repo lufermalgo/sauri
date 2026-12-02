@@ -26,7 +26,8 @@ function expressionsOnly(text: string): string {
     .replace(/"[^"\n]*"|'[^'\n]*'/g, '""');
 }
 
-const sources = walk(srcDir).map((file) => ({ file: path.relative(root, file), text: stripComments(fs.readFileSync(file, "utf-8")) }));
+// POSIX-style relative paths on every system, so the path checks below also hold on Windows.
+const sources = walk(srcDir).map((file) => ({ file: path.relative(root, file).split(path.sep).join("/"), text: stripComments(fs.readFileSync(file, "utf-8")) }));
 const TOKEN_MODULE = "src/core/local-pairing.ts";
 const FETCH_MODULE = "src/core/api/authorized-fetch.ts";
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "manifest.json"), "utf-8"));
