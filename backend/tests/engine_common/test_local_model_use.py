@@ -12,6 +12,7 @@ from sauri_engine_common.local_model_use import (
     LocalModelError,
     LocalSelection,
     legacy_path_for,
+    select_installed_whisper,
     select_local_model,
 )
 from sauri_engine_common.recommend import Catalog, Process, parse_catalog
@@ -269,3 +270,38 @@ def test_an_unreadable_or_tampered_registry_selects_nothing(tmp_path: Path) -> N
     assert select(route_header(f"local:{model_id}"), tmp_path) is None
     registry.write_text("{not json")
     assert select(route_header(f"local:{model_id}"), tmp_path) is None
+
+
+# --- local:default without the built-in large Whisper model (a computer without a usable graphics card) --------
+
+TURBO = catalog_entry("w-turbo", "transcription", "turbo.bin", BIG, engine="whisper.cpp", default=True, rank=2)
+SMALL_W = catalog_entry("w-small", "transcription", "small-w.bin", SMALL, engine="whisper.cpp", rank=1)
+OTHER = catalog_entry("w-other", "transcription", "other.bin", SMALL, engine="fluidaudio", rank=3)
+WHISPERS: Catalog = parse_catalog({"catalog_version": 1, "models": [TURBO, SMALL_W, OTHER]})
+
+
+def test_the_built_in_model_on_disk_keeps_local_default_unchanged(tmp_path: Path) -> None:
+    legacy = tmp_path / "legacy-turbo.bin"
+    legacy.write_bytes(BIG)
+    install_model(tmp_path / "models", SMALL_W, SMALL)
+    assert select_installed_whisper(legacy_default=legacy, models_dir=tmp_path / "models", catalog=WHISPERS) is None
+
+
+def test_without_the_built_in_model_the_installed_small_whisper_model_serves_local_default(tmp_path: Path) -> None:
+    final = install_model(tmp_path, SMALL_W, SMALL)
+    chosen = select_installed_whisper(legacy_default=tmp_path / "missing.bin", models_dir=tmp_path, catalog=WHISPERS)
+    assert chosen == LocalSelection("w-small", final, "whisper.cpp")
+
+
+def test_the_best_ranked_installed_whisper_model_wins_and_other_engines_never_do(tmp_path: Path) -> None:
+    install_model(tmp_path, SMALL_W, SMALL)
+    install_model(tmp_path, OTHER, SMALL)
+    turbo = install_model(tmp_path, TURBO, BIG)
+    chosen = select_installed_whisper(legacy_default=tmp_path / "missing.bin", models_dir=tmp_path, catalog=WHISPERS)
+    assert chosen is not None and chosen.model_id == "w-turbo" and chosen.path == turbo
+
+
+def test_an_unverified_whisper_file_is_never_used(tmp_path: Path) -> None:
+    (tmp_path / "small-w.bin").write_bytes(SMALL)  # no manifest: never verified
+    chosen = select_installed_whisper(legacy_default=tmp_path / "missing.bin", models_dir=tmp_path, catalog=WHISPERS)
+    assert chosen is None

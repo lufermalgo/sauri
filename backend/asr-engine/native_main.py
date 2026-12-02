@@ -68,6 +68,7 @@ from sauri_engine_common.local_model_use import (
     LocalModelError,
     LocalSelection,
     load_runtime_catalog,
+    select_installed_whisper,
     select_local_model,
     select_preferred,
 )
@@ -504,6 +505,9 @@ def _select_engine(header: str | None, language: str) -> LocalSelection | None:
     selection = select_local_model(header, process="transcription", legacy_default=ASR_MODEL_PATH)
     if selection is None:
         selection = _parakeet_default()
+    if selection is None:
+        # Without the built-in large model (a computer with no usable graphics card gets the small one).
+        selection = select_installed_whisper(legacy_default=ASR_MODEL_PATH)
     if selection is not None and selection.engine == asr_parakeet.CATALOG_ENGINE:
         if not asr_parakeet.serves_language(language):
             raise LocalModelError(422, "language_not_supported")
