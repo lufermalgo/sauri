@@ -20,6 +20,7 @@ import {
   ensureParakeetProvenance,
   ensureSecrets,
   parakeetActive,
+  activeAsrFiles,
   SECRET_NAMES,
   secretFile,
   parakeetHome,
@@ -171,6 +172,43 @@ describe("engines", () => {
       expect(asrPlan()).toBe("models_missing"); // Whisper runs with its voice detector
       fs.writeFileSync(path.join(ctx.folders.models, VAD_MODEL_FILE), "vad");
       expect(asrPlan()).toBe("starts");
+    });
+
+    describe("on a computer without a usable graphics card (the small Whisper model)", () => {
+      const SMALL = "ggml-small-q5_1.bin";
+      function catalogWithSmall() {
+        fs.mkdirSync(ctx.folders.models, { recursive: true });
+        fs.writeFileSync(
+          path.join(ctx.layout.sourceRoot, "scripts", "engines", "model-catalog.json"),
+          JSON.stringify({
+            catalog_version: 1,
+            models: [
+              { id: "whisper-large-v3-turbo-q5_0", process: "transcription", kind: "model", engine: "whisper.cpp", file: ASR_MODEL_FILE, rank: 2, default: true },
+              { id: "whisper-small-q5_1", process: "transcription", kind: "model", engine: "whisper.cpp", file: SMALL, rank: 1 },
+              { id: "silero-vad-v6.2.0", process: "transcription", kind: "auxiliary", engine: "whisper.cpp", file: VAD_MODEL_FILE, default: true },
+            ],
+          }),
+        );
+      }
+
+      it("starts with the installed small model and the voice detector, without large-v3-turbo", () => {
+        catalogWithSmall();
+        fs.writeFileSync(path.join(ctx.folders.models, VAD_MODEL_FILE), "vad");
+        expect(asrPlan()).toBe("models_missing"); // nothing installed yet
+        fs.writeFileSync(path.join(ctx.folders.models, SMALL), "small");
+        expect(asrPlan()).toBe("models_missing"); // on disk but never verified by host-engine
+        fs.writeFileSync(path.join(ctx.folders.models, `${SMALL}.manifest.json`), JSON.stringify({ status: "installed" }));
+        expect(asrPlan()).toBe("starts");
+        expect(activeAsrFiles(ctx)).toEqual([path.join(ctx.folders.models, SMALL), path.join(ctx.folders.models, VAD_MODEL_FILE)]);
+      });
+
+      it("keeps large-v3-turbo as the model whenever it is on disk, as on a Mac", () => {
+        catalogWithSmall();
+        fs.writeFileSync(path.join(ctx.folders.models, SMALL), "small");
+        fs.writeFileSync(path.join(ctx.folders.models, `${SMALL}.manifest.json`), JSON.stringify({ status: "installed" }));
+        fs.writeFileSync(path.join(ctx.folders.models, ASR_MODEL_FILE), "turbo");
+        expect(activeAsrFiles(ctx)[0]).toBe(path.join(ctx.folders.models, ASR_MODEL_FILE));
+      });
     });
 
     it("keeps an existing install with Parakeet active and Whisper still on disk working", () => {

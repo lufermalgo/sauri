@@ -549,7 +549,36 @@ export function parakeetActive(ctx: ServiceContext): boolean {
  */
 export function activeAsrFiles(ctx: ServiceContext): string[] {
   if (parakeetActive(ctx)) return [];
-  return [ASR_MODEL_FILE, VAD_MODEL_FILE].map((file) => path.join(ctx.folders.models, file));
+  return [installedWhisperFile(ctx), VAD_MODEL_FILE].map((file) => path.join(ctx.folders.models, file));
+}
+
+/**
+ * Whisper's model for `local:default`: large-v3-turbo when it is on disk (always the case on a Mac), else the
+ * best-ranked whisper.cpp model host-engine installed and verified, such as the small one a computer without a usable
+ * graphics card is offered. The ASR engine resolves it the same way (`select_installed_whisper`).
+ */
+function installedWhisperFile(ctx: ServiceContext): string {
+  if (fs.existsSync(path.join(ctx.folders.models, ASR_MODEL_FILE))) return ASR_MODEL_FILE;
+  try {
+    const catalog = JSON.parse(fs.readFileSync(enginesConfig(ctx, "model-catalog.json"), "utf8")) as {
+      models: { process: string; kind: string; engine?: string; file?: string; rank?: number; files?: unknown }[];
+    };
+    const whisper = catalog.models
+      .filter((m) => m.process === "transcription" && m.kind === "model" && m.engine === "whisper.cpp" && m.file && !m.files)
+      .sort((a, b) => (b.rank ?? 0) - (a.rank ?? 0));
+    for (const model of whisper) {
+      const file = path.join(ctx.folders.models, model.file as string);
+      try {
+        const manifest = JSON.parse(fs.readFileSync(`${file}.manifest.json`, "utf8")) as { status?: string };
+        if (manifest.status === "installed" && fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return model.file as string;
+      } catch {
+        // no manifest: never verified
+      }
+    }
+  } catch {
+    // no catalog: only the built-in model counts
+  }
+  return ASR_MODEL_FILE;
 }
 
 /** Which engines can start now, and why the others wait (models come in setup phase B). */
