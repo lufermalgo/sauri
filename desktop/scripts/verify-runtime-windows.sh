@@ -109,7 +109,22 @@ def imports(path):
         names.append(data[start:end].decode("ascii", "replace")); at += 20
     return names
 
-problems, longest, binaries = [], ("", 0), 0
+# Wheels repaired by delvewheel keep their DLLs in <package>.libs at the top of the component, added to the DLL search
+# path when the package is imported.
+vendored = {}
+components = os.path.join(root, "components")
+for component in os.listdir(components):
+    for entry in os.listdir(os.path.join(components, component)):
+        libs = os.path.join(components, component, entry)
+        if entry.endswith(".libs") and os.path.isdir(libs):
+            vendored.setdefault(component, set()).update(n.lower() for n in os.listdir(libs))
+
+def is_torch(rel):
+    """torch itself, not the array-API shims that scipy and scikit-learn carry under array_api_compat/torch."""
+    parts = rel.lower().split(os.sep)
+    return parts[0] == "components" and len(parts) > 2 and (parts[2] == "torch" or parts[2].startswith("torch-"))
+
+problems, longest, binaries, torch = [], ("", 0), 0, set()
 for dirpath, dirs, files in os.walk(root):
     for name in files:
         path = os.path.join(dirpath, name)
@@ -117,8 +132,7 @@ for dirpath, dirs, files in os.walk(root):
         # The speaker component is downloaded into %LOCALAPPDATA%\Sauri\components, not installed with the app.
         shown = ("Sauri\\" if rel.startswith("components" + os.sep + "diar" + os.sep) else prefix) + rel
         if len(shown) > longest[1]: longest = (shown, len(shown))
-        if name.lower().startswith("torch") or os.sep + "torch" + os.sep in path.lower():
-            problems.append(f"torch found: {rel}")
+        if is_torch(rel): torch.add(os.sep.join(rel.split(os.sep)[:3]))
         if not name.lower().endswith((".exe", ".dll", ".pyd")): continue
         binaries += 1
         # PostgreSQL loads pg\lib modules into postgres.exe, so they resolve against pg\bin.
@@ -131,10 +145,15 @@ for dirpath, dirs, files in os.walk(root):
             # Python extension modules find python311.dll and the DLLs folder through the interpreter.
             if name.lower().endswith(".pyd") and os.path.exists(os.path.join(root, "python", dll)): continue
             if os.path.exists(os.path.join(root, "python", "DLLs", dll)): continue
+            parts = rel.split(os.sep)
+            if parts[0] == "components" and low in vendored.get(parts[1], ()): continue
+            # numba's optional TBB threading layer; without the tbb package numba uses its own workqueue.
+            if low == "tbb12.dll" and name.lower().startswith("tbbpool"): continue
             # Vulkan and CUDA come from the graphics driver; ggml loads its backends only when they are there.
             if low in ("vulkan-1.dll", "nvcuda.dll") or (low.startswith(("cudart64_", "cublas")) and "ggml-cuda" in name):
                 continue
             problems.append(f"{rel} imports {dll}, which is neither next to it nor in Windows")
+problems += [f"torch found: {package}" for package in sorted(torch)]
 print(f"{binaries} binaries checked; longest path under %LOCALAPPDATA%: {longest[1]} characters ({longest[0]})")
 if longest[1] > budget: problems.append(f"the longest path is {longest[1]} characters (budget {budget})")
 if problems:
