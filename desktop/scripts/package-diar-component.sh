@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Turns the speaker runtime (components/diar of the runtime build) into the downloadable component of design D9:
-#   desktop/out/diar-<version>-mac-arm64.tar.gz  and  .sha256
+#   desktop/out/diar-<version>-<mac-arm64|linux-x64>.tar.gz  and  .sha256   (the platform comes from the runtime)
 # The archive is reproducible: sorted entries, fixed times and owners, normalized modes and a gzip header without a
-# timestamp, so the same tree always gives the same SHA-256. The tree is checked against desktop/runtime-manifest.json
-# before packing. The last line printed is the JSON to put in the catalog entry `diar-runtime`
-# (scripts/engines/model-catalog.json). Nothing is uploaded: publishing a release needs the owner's OK (design D13).
+# timestamp, so the same tree always gives the same SHA-256. The tree is checked before packing against
+# desktop/runtime-manifest.json (macOS) or the manifest the Linux runtime build wrote. The last line printed is the
+# JSON for the catalog (scripts/engines/model-catalog.json): the fields of `diar-runtime` on macOS, the whole
+# `diar-runtime-linux-x64` entry on Linux. Nothing is uploaded: publishing a release needs the owner's OK (design D13).
 #
 # Usage: desktop/scripts/package-diar-component.sh [--runtime DIR] [--version X.Y.Z] [--out DIR]
 set -euo pipefail
@@ -23,7 +24,7 @@ while [ $# -gt 0 ]; do
 done
 
 PYTHON="$RUNTIME/python/bin/python3"
-[ -x "$PYTHON" ] || { echo "no runtime Python at $PYTHON; run desktop/scripts/build-runtime.sh" >&2; exit 1; }
+[ -x "$PYTHON" ] || { echo "no runtime Python at $PYTHON; build the runtime first" >&2; exit 1; }
 [ -d "$RUNTIME/components/diar" ] || { echo "no components/diar in $RUNTIME" >&2; exit 1; }
 mkdir -p "$OUT"
 
@@ -35,13 +36,22 @@ import gzip, hashlib, json, os, re, sys, tarfile
 runtime, root, out, version = sys.argv[1:5]
 catalog_path = os.path.join(root, "scripts", "engines", "model-catalog.json")
 catalog = json.load(open(catalog_path, encoding="utf-8"))
-entry = next((m for m in catalog["models"] if m.get("kind") == "component" and m.get("component") == "diar"), None)
+runtime_manifest = json.load(open(os.path.join(runtime, "runtime-manifest.json"), encoding="utf-8"))
+platform = runtime_manifest["platform"]
+suffix = {"macos-arm64": "mac-arm64", "linux-x64": "linux-x64"}.get(platform)
+if suffix is None:
+    sys.exit(f"no speaker component for platform {platform}")
+entry = next((m for m in catalog["models"] if m.get("kind") == "component" and m.get("component") == "diar"
+              and platform in m.get("platforms", [platform])), None)
 version = version or (entry or {}).get("version") or ""
 if not re.fullmatch(r"\d{1,4}\.\d{1,4}\.\d{1,6}", version):
     sys.exit("give --version X.Y.Z (the catalog has no diar component yet)")
 
 base = os.path.join(runtime, "components", "diar")
-pinned = json.load(open(os.path.join(root, "desktop", "runtime-manifest.json"), encoding="utf-8"))
+# macOS pins its runtime in the repository; the Linux runtime is built in CI with the package, with its own manifest.
+pinned_path = os.path.join(root, "desktop", "runtime-manifest.json") if platform == "macos-arm64" else \
+    os.path.join(runtime, "runtime-manifest.json")
+pinned = json.load(open(pinned_path, encoding="utf-8"))
 piece = next(a for a in pinned["artifacts"] if a.get("path") == "components/diar")
 
 def file_sha(path):
@@ -65,9 +75,9 @@ for dirpath, subdirs, names in os.walk(base):
         files.append(path)
 tree = hashlib.sha256("".join(lines).encode()).hexdigest()
 if tree != piece["tree_sha256"]:
-    sys.exit(f"components/diar does not match desktop/runtime-manifest.json (tree {tree}); rebuild the runtime")
+    sys.exit(f"components/diar does not match {os.path.relpath(pinned_path, root)} (tree {tree}); rebuild the runtime")
 
-name = f"diar-{version}-mac-arm64.tar.gz"
+name = f"diar-{version}-{suffix}.tar.gz"
 target = os.path.join(out, name)
 temporary = target + ".tmp"
 FIXED_TIME = 1700000000  # any constant: the archive must not depend on when it was made
@@ -104,6 +114,16 @@ digest = file_sha(target)
 with open(target + ".sha256", "w", encoding="utf-8") as handle:
     handle.write(f"{digest}  {name}\n")
 print(f"{target}: {os.path.getsize(target)} bytes, {len(files)} files, {size} bytes unpacked", file=sys.stderr)
-print(json.dumps({"version": version, "release_tag": f"diar-{version}", "file": name,
-                  "size": os.path.getsize(target), "sha256": digest, "tree_sha256": tree, "unpacked_size": size}))
+fields = {"version": version, "release_tag": f"diar-{version}", "file": name,
+          "size": os.path.getsize(target), "sha256": digest, "tree_sha256": tree, "unpacked_size": size}
+if platform == "linux-x64":
+    # The Linux variant of `diar-runtime`: Senko's pipeline on ONNX Runtime, CPU only (backend/diar-engine/onnx_diarizer).
+    mac = next(m for m in catalog["models"] if m["id"] == "diar-runtime")
+    fields = {**{k: mac[k] for k in ("process", "kind", "engine", "component", "repo", "revision", "url_template",
+                                      "license", "rank", "status", "default")},
+              "id": "diar-runtime-linux-x64", "replaces": None, **fields, "min_ram_gib": 0, "requires": [],
+              "platforms": ["linux-x64"],
+              "attribution": "Senko's pipeline by narcotic-sh (MIT) on ONNX Runtime, with pyannote segmentation-3.0 "
+                             "(MIT) and CAM++ (Apache-2.0) exported to ONNX, packed with its Python dependencies."}
+print(json.dumps(fields))
 PY
