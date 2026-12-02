@@ -1,0 +1,9 @@
+Hola a todos. Hoy revisamos el avance del inventario de la bodega norte de Acme y los pendientes con Northwind.
+Bien. La semana pasada contamos casi cuatro mil referencias. Nos faltan las de la zona de despacho, que estaba bloqueada por la mudanza.
+¿Y cuándo crees que podemos terminar esa zona? El cliente pidió el reporte para el viernes.
+Si mañana nos prestan dos personas más, terminamos el jueves en la tarde. Sin ayuda, me temo que no llegamos.
+Listo, yo hablo con operaciones hoy mismo. Otra cosa, ¿qué pasó con las diferencias en los repuestos eléctricos?
+Encontramos el error. Había cajas registradas dos veces en el sistema. Ya corregimos ciento veinte registros y quedan unos treinta por revisar.
+Excelente trabajo. Entonces el plan es cerrar despacho el jueves, revisar los treinta registros y enviar el reporte el viernes temprano.
+De acuerdo. Yo preparo el borrador del reporte y te lo mando el jueves en la noche para que lo revises.
+Perfecto. Gracias, nos vemos mañana a la misma hora.
