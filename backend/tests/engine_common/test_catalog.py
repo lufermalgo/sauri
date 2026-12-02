@@ -60,7 +60,7 @@ def test_the_catalog_matches_engine_hashes_for_every_default_model() -> None:
     assert catalog.get("whisper-large-v3-turbo-q5_0").size == asr["model_size"]  # type: ignore[union-attr]
     assert catalog.get("silero-vad-v6.2.0").size == vad["model_size"]  # type: ignore[union-attr]
     defaults = {model.id for model in catalog.models if model.default}
-    assert defaults == {*expected, "senko-coreml", "diar-runtime"}
+    assert defaults == {*expected, "senko-coreml", "diar-runtime", "diar-runtime-linux-x64"}
 
 
 def test_parakeet_is_the_preferred_bundle_and_whisper_stays_the_process_default() -> None:
@@ -122,6 +122,23 @@ def test_each_system_gets_its_own_speaker_component() -> None:
     diar = [model for model in catalog.models if model.kind == "component" and model.component == "diar"]
     assert [m.id for m in diar if runs_on(m, "linux-x64")] == ["diar-runtime-linux-x64"]
     assert [m.id for m in diar if runs_on(m, "macos-arm64")] == ["diar-runtime"]
+
+
+def _linux_diar(raw: dict[str, Any]) -> dict[str, Any]:
+    return next(m for m in raw["models"] if m["id"] == "diar-runtime-linux-x64")
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda r: _linux_diar(r).update(platforms=["macos-arm64"]),  # both would apply on a Mac
+        lambda r: _linux_diar(r).update(platforms=["linux-x64", "macos-arm64"]),
+        lambda r: _linux_diar(r).pop("platforms"),  # an entry for every system collides with the Mac one
+    ],
+)
+def test_two_entries_of_one_component_must_name_disjoint_platforms(change: Any) -> None:
+    with pytest.raises(CatalogError, match="duplicate_component"):
+        parse_catalog(mutated(change))
 
 
 def mutated(change: Any) -> dict[str, Any]:
