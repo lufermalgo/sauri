@@ -72,6 +72,7 @@ from sauri_engine_common.local_model_use import (
     select_local_model,
     select_preferred,
 )
+from sauri_engine_common.portable import watch_stdin_for_shutdown
 from sauri_engine_common.process_group import kill_all as kill_helpers
 from sauri_engine_common.process_group import run as run_group
 from sauri_engine_common.route import ROUTE_HEADER, Route, RouteError
@@ -116,6 +117,7 @@ secret_store: SecretStore | None = None
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Check local inference assets and initialize object storage."""
     global s3_client
+    watch_stdin_for_shutdown()
     default_language()
     server_budget()
     suppress_nst()

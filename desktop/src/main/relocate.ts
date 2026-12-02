@@ -100,13 +100,14 @@ function modeOf(file: string): number {
 async function copyFile(source: string, target: string, onBytes?: (count: number) => void): Promise<void> {
   const part = `${target}${PART_SUFFIX}`;
   await pipeline(fs.createReadStream(source), counter(onBytes), fs.createWriteStream(part));
-  fs.chmodSync(part, modeOf(source));
-  const fd = fs.openSync(part, "r");
+  // Windows flushes only a handle open for writing (EPERM otherwise), and before the mode may make it read-only.
+  const fd = fs.openSync(part, "r+");
   try {
     fs.fsyncSync(fd);
   } finally {
     fs.closeSync(fd);
   }
+  fs.chmodSync(part, modeOf(source));
   fs.renameSync(part, target);
 }
 
