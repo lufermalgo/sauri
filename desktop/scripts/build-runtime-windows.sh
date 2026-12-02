@@ -71,7 +71,8 @@ COMPONENTS=(core host-engine asr-engine llm-engine)
 # ---- Helpers ------------------------------------------------------------------------------------------
 log() { printf '[build-runtime-windows %s] %s\n' "$(date +%H:%M:%S)" "$*"; }
 die() { printf '[build-runtime-windows] ERROR: %s\n' "$*" >&2; exit 1; }
-sha256_of() { sha256sum "$1" | cut -d' ' -f1; }
+# From stdin: with a Windows path (backslashes) sha256sum escapes its output with a leading backslash.
+sha256_of() { sha256sum <"$1" | cut -d' ' -f1; }
 PY="$OUT/python/python.exe"
 rpy() { "$PY" -I -B "$@"; }
 win() { cygpath -w "$1"; }
@@ -113,7 +114,7 @@ fresh_dir() { rm -rf "$1"; mkdir -p "$1"; }
 
 # ---- Pieces -------------------------------------------------------------------------------------------
 build_python() {
-  local tarball; tarball="$(fetch "$CPYTHON_URL" "$CPYTHON_SHA256")"
+  local tarball; tarball="$(fetch "$CPYTHON_URL" "$CPYTHON_SHA256")" || exit 1
   local tmp="$WORK/python-unpack"; fresh_dir "$tmp"
   tar -xzf "$tarball" -C "$tmp"
   [[ -f "$tmp/python/python.exe" ]] || die "unexpected CPython archive layout"
@@ -126,7 +127,7 @@ build_python() {
 }
 
 build_pg() {
-  local zip; zip="$(fetch "$PG_URL" "$PG_SHA256")"
+  local zip; zip="$(fetch "$PG_URL" "$PG_SHA256")" || exit 1
   local tmp="$WORK/pg-unpack"; fresh_dir "$tmp"
   unzip -q "$zip" -d "$tmp"
   local src="$tmp/pgsql"
@@ -201,7 +202,7 @@ install_cuda_toolkit() {  # prints the toolkit folder
   fresh_dir "$cuda"
   for entry in "${CUDA_ARCHIVES[@]}"; do
     local rel="${entry%% *}" sha="${entry##* }" zip tmp="$WORK/cuda-unpack"
-    zip="$(fetch "$CUDA_REDIST/$rel" "$sha")"
+    zip="$(fetch "$CUDA_REDIST/$rel" "$sha")" || exit 1
     fresh_dir "$tmp"; unzip -q "$zip" -d "$tmp"
     cp -R "$tmp"/*/. "$cuda/"
   done
@@ -210,7 +211,7 @@ install_cuda_toolkit() {  # prints the toolkit folder
 }
 
 build_cuda() {
-  local cuda; cuda="$(install_cuda_toolkit)"
+  local cuda; cuda="$(install_cuda_toolkit)" || die "CUDA Toolkit archives could not be installed"
   "$cuda/bin/nvcc.exe" --version | tail -2
   export CUDA_PATH; CUDA_PATH="$(win "$cuda")"
   fresh_dir "$CUDA_OUT"
