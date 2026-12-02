@@ -30,3 +30,18 @@ def test_other_platforms_do_not_launch_caffeinate(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(sys, "platform", "linux")
     with KeepAwake() as guard:
         assert guard.process is None
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="SetThreadExecutionState is Windows-only")
+@pytest.mark.parametrize("fail", [False, True])
+def test_windows_holds_the_request_only_inside_the_block(fail: bool) -> None:
+    guard = KeepAwake()
+    try:
+        with guard:
+            holder = guard._holder
+            assert holder is not None and holder.is_alive()
+            if fail:
+                raise ValueError("synthetic failure")
+    except ValueError:
+        assert fail
+    assert guard._holder is None and not holder.is_alive()
