@@ -34,16 +34,21 @@ $credential = New-Object System.Management.Automation.PSCredential(".\$name", $s
 if (([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   throw "the test account is an administrator"
 }
-# Start-Process -Credential passes on the administrator's environment: take this account's own folders.
-`$env:USERPROFILE = [Environment]::GetFolderPath("UserProfile")
-`$env:LOCALAPPDATA = [Environment]::GetFolderPath("LocalApplicationData")
-`$env:APPDATA = [Environment]::GetFolderPath("ApplicationData")
+# Start-Process -Credential passes on the administrator's environment: take this account's own folders (a new
+# profile may not have them yet, hence Create).
+`$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+`$profileDir = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\`$sid").ProfileImagePath
+`$env:USERPROFILE = `$profileDir
+`$env:LOCALAPPDATA = [Environment]::GetFolderPath("LocalApplicationData", "Create")
+if (-not `$env:LOCALAPPDATA) { `$env:LOCALAPPDATA = "`$profileDir\AppData\Local" }
+`$env:APPDATA = "`$profileDir\AppData\Roaming"
 `$env:TEMP = "`$env:LOCALAPPDATA\Temp"
 `$env:TMP = `$env:TEMP
 `$env:USERNAME = "$name"
+if (-not `$env:LOCALAPPDATA) { throw "no local application data folder for this account" }
 Start-Process -FilePath "$work\Sauri-setup.exe" -ArgumentList '/S' -Wait
 `$app = "`$env:LOCALAPPDATA\Programs\Sauri\Sauri.exe"
-if (-not (Test-Path `$app)) { throw "Sauri.exe is not at `$app" }
+if (-not (Test-Path `$app)) { throw "Sauri.exe is not at `$app; Programs holds: " + ((Get-ChildItem "`$env:LOCALAPPDATA\Programs" -ErrorAction SilentlyContinue).Name -join ", ") }
 New-Item -ItemType Directory -Force -Path "$work\home" | Out-Null
 `$env:SAURI_E2E_FIXTURE = "$work\two-voices-es.opus"
 `$env:SAURI_E2E_DIAR_COMPONENT = "$work\diar\diar"
