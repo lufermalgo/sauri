@@ -85,6 +85,7 @@ export const mac: Platform = {
   },
 
   ownedRoots: (paths) => [p.join(paths.home, "Library")],
+  deletableRoots: () => [],
 
   internalPaths(paths, appId) {
     const library = p.join(paths.home, "Library");

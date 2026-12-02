@@ -59,10 +59,20 @@ function isInside(child: string, parent: string): boolean {
 }
 
 /** `child` is one of the platform's owned roots or inside one of them. */
-export function withinOwnedRoots(child: string, roots: string[], api: Platform["path"] = path): boolean {
+/**
+ * Strictly inside one of `roots`, or exactly one of `deletable` (a root the platform lets go as a whole). A root itself
+ * is never accepted otherwise: on macOS that root is ~/Library.
+ */
+export function withinOwnedRoots(
+  child: string,
+  roots: string[],
+  api: Platform["path"] = path,
+  deletable: string[] = [],
+): boolean {
+  if (deletable.some((root) => api.relative(root, child) === "")) return true;
   return roots.some((root) => {
     const relative = api.relative(root, child);
-    return relative === "" || (!relative.startsWith("..") && !api.isAbsolute(relative));
+    return relative !== "" && !relative.startsWith("..") && !api.isAbsolute(relative);
   });
 }
 
@@ -144,7 +154,9 @@ export function planUninstall(opts: {
   const internal: InternalTarget[] = [];
   const refused: string[] = [];
   for (const item of internalPaths(paths, opts.appId, platform)) {
-    if (!withinOwnedRoots(item, roots, platform.path)) throw new UninstallError("outside_library", item);
+    if (!withinOwnedRoots(item, roots, platform.path, platform.deletableRoots(paths))) {
+      throw new UninstallError("outside_library", item);
+    }
     const info = fs.lstatSync(item, { throwIfNoEntry: false });
     if (!info) continue;
     if (info.isSymbolicLink()) refused.push(item);
@@ -199,7 +211,7 @@ export function afterExitSweep(
   pid: number,
   targets: string[],
   platform: Platform = currentPlatform(),
-): { command: string; args: string[] } {
+): { command: string; args: string[] } | null {
   return platform.afterExitSweep(pid, targets);
 }
 

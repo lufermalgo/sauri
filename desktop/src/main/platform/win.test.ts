@@ -2,7 +2,7 @@ import type { ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { defaultFolders, pgDataDir } from "../paths.ts";
 import { portPlan } from "../ports.ts";
 import {
@@ -96,8 +96,10 @@ describe("win app paths (design D5)", () => {
       const roots = win.ownedRoots(paths);
       const targets = [...internalPaths(paths, "com.sauri.desktop", win), ...internalPaths(paths, undefined, win)];
       expect(targets.length).toBeGreaterThan(0);
-      for (const target of targets) expect(withinOwnedRoots(target, roots, w)).toBe(true);
-      const { home: _home, dev: _dev, ...internal } = paths;
+      const deletable = win.deletableRoots(paths);
+      expect(deletable).toEqual([paths.dataDir]);
+      for (const target of targets) expect(withinOwnedRoots(target, roots, w, deletable)).toBe(true);
+      const { home: _home, dev: _dev, dataDir: _data, ...internal } = paths;
       for (const item of Object.values(internal)) expect(withinOwnedRoots(item, [roots[0]], w)).toBe(true);
     }
     const roots = win.ownedRoots(win.appPaths({ dev: false, env: PARENT }));
@@ -251,17 +253,44 @@ describe("win executables, processes and database", () => {
   });
 
   it.each([
-    ["afterExitSweep", () => win.afterExitSweep(1, ["x"])],
-    ["setLaunchAtLogin", () => win.setLaunchAtLogin(true, { setLoginItemSettings: () => undefined })],
-    ["update.assetName", () => win.update.assetName("0.3.0")],
     ["update.unpack", () => win.update.unpack("a.zip", "b")],
-    ["update.stagedVersion", () => win.update.stagedVersion("a")],
-    ["update.bundleMarker", () => win.update.bundleMarker("a")],
-    ["update.resourcesDir", () => win.update.resourcesDir("a")],
     ["update.swap", () => win.update.swap("a", "b")],
   ])("%s is not available before its unit, and never answers with a macOS value", (_name, call) => {
     expect(call).toThrow(PlatformError);
     expect(call).toThrow("not_implemented_on_windows");
+  });
+
+  // main.ts calls these at start-up and during an uninstall: they must never throw in a packaged Windows app.
+  it("registers the launch at login in the user's Run key with this Sauri.exe", () => {
+    const calls: unknown[] = [];
+    for (const on of [true, false]) win.setLaunchAtLogin(on, { setLoginItemSettings: (settings) => calls.push(settings) });
+    expect(calls).toEqual([
+      { openAtLogin: true, path: process.execPath },
+      { openAtLogin: false, path: process.execPath },
+    ]);
+  });
+
+  it("has no second sweep after exit yet, so the uninstall exits normally", () => {
+    expect(win.afterExitSweep(1234, ["C:\\x"])).toBeNull();
+  });
+
+  it("names its release asset and its staged app's files, so an update check finds nothing instead of failing", () => {
+    expect(win.update.assetName("0.3.0")).toBe("Sauri-0.3.0-win-x64.zip");
+    expect(win.update.bundleMarker("C:\\u\\app")).toBe("C:\\u\\app\\Sauri.exe");
+    expect(win.update.resourcesDir("C:\\u\\app")).toBe("C:\\u\\app\\resources");
+  });
+
+  // Windows paths only resolve on Windows, so this one runs on the Windows CI machine.
+  it.runIf(process.platform === "win32")("reads a staged app's version from resources\\build.json", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-win-staged-"));
+    try {
+      expect(await win.update.stagedVersion(dir)).toBeNull();
+      fs.mkdirSync(path.join(dir, "resources"));
+      fs.writeFileSync(path.join(dir, "resources", "build.json"), JSON.stringify({ version: "0.3.0" }));
+      expect(await win.update.stagedVersion(dir)).toBe("0.3.0");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -276,6 +305,16 @@ describe("services on Windows", () => {
       platform: win,
     };
   }
+
+  it("stops PostgreSQL with its own fast shutdown, never a kill first (Requirement 8.2)", () => {
+    const ctx = context();
+    const spec = postgresSpec(ctx);
+    expect(spec.stopCommand).toEqual({
+      command: `${RUNTIME}\\pg\\bin\\pg_ctl.exe`,
+      args: ["stop", "-D", pgDataDir(ctx.folders), "-m", "fast", "-w"],
+      env: spec.env,
+    });
+  });
 
   it("runs PostgreSQL on 127.0.0.1 at api + 6, never on a socket (D6)", () => {
     const ctx = context();
@@ -302,5 +341,27 @@ describe("services on Windows", () => {
     expect(asr.WHISPER_CLI).toBe(`${RUNTIME}\\bin\\whisper-cli.exe`);
     expect(engineEnv(ctx, "llm").SAURI_LLAMA_SERVER).toBe(`${RUNTIME}\\bin\\llama-server.exe`);
     expect(asr.SAURI_STOP_ON_STDIN_EOF).toBe("1");
+  });
+});
+
+describe("stopping a service on Windows", () => {
+  it("runs the service's stop command instead of closing its stdin when it has one", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-win-stop-"));
+    const marker = path.join(dir, "stopped");
+    try {
+      const stopCommand = { command: process.execPath, args: ["-e", `require("fs").writeFileSync(${JSON.stringify(marker)}, "ok")`], env: {} };
+      expect(win.requestStop({ pid: 1 }, { signal: "SIGINT", group: false, stopCommand })).toBe(true);
+      await vi.waitFor(() => expect(fs.existsSync(marker)).toBe(true));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("asks a Python service to stop by closing its stdin, and says so when there is no stdin to close", () => {
+    let ended = false;
+    const child = { stdin: { destroyed: false, end: () => { ended = true; } } } as unknown as ChildProcess;
+    expect(win.requestStop({ pid: 1, child }, { signal: "SIGTERM", group: true })).toBe(true);
+    expect(ended).toBe(true);
+    expect(win.requestStop({ pid: 1 }, { signal: "SIGTERM", group: true })).toBe(false);
   });
 });

@@ -201,6 +201,8 @@ describe("mac service environment", () => {
       stopTimeoutMs: 30_000,
       killGroup: false,
     });
+    // The Windows pg_ctl stop never applies here: macOS keeps signalling the postmaster.
+    expect(spec.stopCommand).toBeUndefined();
     expect(spec.env).toStrictEqual(baseEnv(context()));
   });
 

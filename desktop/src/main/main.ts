@@ -636,7 +636,7 @@ async function uninstallFlow(): Promise<void> {
   });
   // Electron may write its profile and logs again while it exits: remove them once more after the exit.
   const sweep = afterExitSweep(process.pid, internalPaths(paths, dev ? undefined : APP_ID));
-  spawn(sweep.command, sweep.args, { detached: true, stdio: "ignore" }).unref();
+  if (sweep) spawn(sweep.command, sweep.args, { detached: true, stdio: "ignore" }).unref();
   app.exit(0);
 }
 

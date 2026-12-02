@@ -4,7 +4,7 @@ import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
-import { currentPlatform, type Platform } from "./platform/index.ts";
+import { currentPlatform, type Platform, type StopCommand } from "./platform/index.ts";
 
 export const ROTATE_BYTES = 20 * 1024 * 1024;
 
@@ -71,6 +71,8 @@ export interface ServiceSpec {
   stopTimeoutMs?: number;
   /** Signal the whole process group (helpers included). PostgreSQL wants only its postmaster signalled. */
   killGroup?: boolean;
+  /** Where the platform cannot signal (Windows), the program that stops this service in order. */
+  stopCommand?: StopCommand;
 }
 
 export interface SupervisorOptions {
@@ -118,7 +120,10 @@ export async function reapStale(spec: ServiceSpec, log: RotatingLog, platform: P
     if (spec.processMarker && command.includes(spec.processMarker)) {
       log.line(`ending ${spec.name} left running by a previous session (PID ${pid})`);
       const group = spec.killGroup !== false;
-      const asked = platform.requestStop({ pid }, { signal: spec.stopSignal ?? "SIGTERM", group });
+      const asked = platform.requestStop(
+        { pid },
+        { signal: spec.stopSignal ?? "SIGTERM", group, stopCommand: spec.stopCommand },
+      );
       const until = Date.now() + (asked ? (spec.stopTimeoutMs ?? 10_000) : 0);
       while (isAlive(pid) && Date.now() < until) await sleep(100);
       if (isAlive(pid)) platform.forceStop(pid, group);
@@ -288,7 +293,8 @@ export class Supervisor extends EventEmitter {
         if (group && platform.killGroupAfterExit) platform.forceStop(pid, true);
         close();
       });
-      if (!platform.requestStop({ pid, child }, { signal: this.spec.stopSignal ?? "SIGTERM", group })) {
+      const stopCommand = this.spec.stopCommand;
+      if (!platform.requestStop({ pid, child }, { signal: this.spec.stopSignal ?? "SIGTERM", group, stopCommand })) {
         clearTimeout(force);
         platform.forceStop(pid, group);
       }

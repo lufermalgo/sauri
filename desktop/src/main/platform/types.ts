@@ -43,7 +43,14 @@ export type DatabaseTransport = { transport: "socket" } | { transport: "tcp"; po
 
 /** What `setLaunchAtLogin` needs from Electron's `app`; kept structural so this layer never imports Electron. */
 export interface LoginItems {
-  setLoginItemSettings(settings: { openAtLogin: boolean }): void;
+  setLoginItemSettings(settings: { openAtLogin: boolean; path?: string }): void;
+}
+
+/** A program that stops a service in order where a signal cannot (Windows: `pg_ctl stop -m fast`). */
+export interface StopCommand {
+  command: string;
+  args: string[];
+  env: Record<string, string>;
 }
 
 export interface UpdateStrategy {
@@ -71,8 +78,10 @@ export interface Platform {
    * isolated test run: without it the user's real home folder is used.
    */
   appPaths(opts: { dev: boolean; home?: string; env: NodeJS.ProcessEnv }): AppPaths;
-  /** Where the uninstaller may delete: every internal path must be one of these or inside one of them. */
+  /** Where the uninstaller may delete: every internal path must be strictly inside one of these… */
   ownedRoots(paths: AppPaths): string[];
+  /** …or be one of these roots itself (never on macOS, where the only root is ~/Library). */
+  deletableRoots(paths: AppPaths): string[];
   /** Everything the uninstaller removes besides the user's folders; `appId` adds what the OS keeps per app id. */
   internalPaths(paths: AppPaths, appId?: string): string[];
   /** Creates a folder only this user can read (POSIX 0700). */
@@ -98,7 +107,10 @@ export interface Platform {
    * `child` is absent for a copy left by an earlier session. False when no request could be delivered, so the caller
    * forces the stop right away instead of waiting.
    */
-  requestStop(target: { pid: number; child?: ChildProcess }, opts: { signal: NodeJS.Signals; group: boolean }): boolean;
+  requestStop(
+    target: { pid: number; child?: ChildProcess },
+    opts: { signal: NodeJS.Signals; group: boolean; stopCommand?: StopCommand },
+  ): boolean;
   /** Ends a service now: POSIX SIGKILL (to its group when `group`); Windows `taskkill /T /F`. */
   forceStop(pid: number, group: boolean): void;
   /** After a group-stopped service exits, its leftover helpers are killed by group (POSIX only: Windows PIDs recycle). */
@@ -106,8 +118,11 @@ export interface Platform {
   /** The command line of a running process, "" when it cannot be read. */
   commandLine(pid: number): Promise<string>;
 
-  /** A detached command that waits for `pid` to end, then removes `targets` again without following links. */
-  afterExitSweep(pid: number, targets: string[]): { command: string; args: string[] };
+  /**
+   * A detached command that waits for `pid` to end, then removes `targets` again without following links; null when
+   * this platform has no such second pass yet (the uninstall itself already removed them once).
+   */
+  afterExitSweep(pid: number, targets: string[]): { command: string; args: string[] } | null;
   /** Registers the installed app to open at login (the caller skips development runs). */
   setLaunchAtLogin(on: boolean, app: LoginItems): void;
   readonly update: UpdateStrategy;

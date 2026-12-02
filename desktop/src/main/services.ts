@@ -306,6 +306,10 @@ export function postgresSpec(ctx: ServiceContext): ServiceSpec {
     stopSignal: "SIGINT",
     stopTimeoutMs: 30_000,
     killGroup: false,
+    // Windows has no signals: the same fast shutdown through pg_ctl.
+    ...(platformOf(ctx).database.transport === "tcp"
+      ? { stopCommand: { command: exe(ctx, ["pg", "bin"], "pg_ctl"), args: ["stop", "-D", pgdata, "-m", "fast", "-w"], env } }
+      : {}),
   };
 }
 

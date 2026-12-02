@@ -68,13 +68,23 @@ function notYet(): never {
   throw new PlatformError("not_implemented_on_windows");
 }
 
-/** Unit W4 brings the Windows updater (design D10). */
+/**
+ * The Windows updater (design D10). Naming and reading a staged app work now, so a release check simply finds no
+ * Windows asset; unpacking and swapping arrive in W4 and are only reachable once a Windows zip is published.
+ */
 const update: UpdateStrategy = {
-  assetName: notYet,
+  assetName: (version) => `Sauri-${version}-win-x64.zip`,
   unpack: notYet,
-  stagedVersion: notYet,
-  bundleMarker: notYet,
-  resourcesDir: notYet,
+  async stagedVersion(appPath) {
+    try {
+      const build = JSON.parse(fs.readFileSync(w.join(appPath, "resources", "build.json"), "utf8")) as { version?: unknown };
+      return typeof build.version === "string" ? build.version : null;
+    } catch {
+      return null;
+    }
+  },
+  bundleMarker: (appPath) => w.join(appPath, "Sauri.exe"),
+  resourcesDir: (appPath) => w.join(appPath, "resources"),
   swap: notYet,
 };
 
@@ -107,6 +117,10 @@ export const win: Platform = {
 
   /** The data folder and the per-user install folder (NSIS, design D5). */
   ownedRoots: (paths) => [paths.dataDir, w.join(w.dirname(paths.dataDir), "Programs", "Sauri")],
+
+  /** The data folder may go as a whole, but only when it is an absolute …\Sauri (or …\Sauri-dev) folder. */
+  deletableRoots: (paths) =>
+    w.isAbsolute(paths.dataDir) && /^Sauri(-dev)?$/.test(w.basename(paths.dataDir)) ? [paths.dataDir] : [],
 
   /** Logs live inside the data folder, so it alone covers both; W4 adds what Windows keeps per app id. */
   internalPaths: (paths) => [paths.dataDir],
@@ -154,7 +168,15 @@ export const win: Platform = {
   database: { transport: "tcp", portOffset: 6 },
 
   serviceSpawn: { detached: false, windowsHide: true, stdin: "pipe" },
-  requestStop({ child }) {
+  requestStop({ child }, { stopCommand }) {
+    if (stopCommand) {
+      // PostgreSQL ignores stdin: its own fast shutdown (Requirement 8.2), never a kill first.
+      spawn(stopCommand.command, stopCommand.args, { env: stopCommand.env, stdio: "ignore", windowsHide: true }).once(
+        "error",
+        () => undefined,
+      );
+      return true;
+    }
     const stdin = child?.stdin;
     if (!stdin || stdin.destroyed) return false;
     stdin.end();
@@ -176,7 +198,11 @@ export const win: Platform = {
     });
   },
 
-  afterExitSweep: notYet,
-  setLaunchAtLogin: notYet,
+  // The second pass after exit arrives with the Windows uninstaller (W4); the first pass already ran.
+  afterExitSweep: () => null,
+  /** The user's Run key (HKCU), pointing at this Sauri.exe. */
+  setLaunchAtLogin(on, app) {
+    app.setLoginItemSettings({ openAtLogin: on, path: process.execPath });
+  },
   update,
 };
