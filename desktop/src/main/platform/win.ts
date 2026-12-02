@@ -73,6 +73,7 @@ function notYet(): never {
  * Windows asset; unpacking and swapping arrive in W4 and are only reachable once a Windows zip is published.
  */
 const update: UpdateStrategy = {
+  install: "swap",
   assetName: (version) => `Sauri-${version}-win-x64.zip`,
   unpack: notYet,
   async stagedVersion(appPath) {

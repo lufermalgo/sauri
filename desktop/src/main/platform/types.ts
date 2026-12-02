@@ -54,6 +54,12 @@ export interface StopCommand {
 }
 
 export interface UpdateStrategy {
+  /**
+   * "swap": the updater replaces the app itself after migrating the data (macOS). "installer": the verified file is
+   * the system's own installer (.deb, later the Windows .exe); Sauri stops in order, opens it and quits, and the next
+   * start migrates the data.
+   */
+  readonly install: "swap" | "installer";
   /** The release asset this platform installs: "Sauri-<v>-mac-arm64.zip", "Sauri-<v>-win-x64.zip"… */
   assetName(version: string): string;
   /** Unpacks a verified zip into the empty folder `into`; the staged app's path, or null when it cannot be unpacked. */
