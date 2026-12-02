@@ -111,9 +111,18 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      # About an hour per project: reuse it while the build script and the engine pins are the same.
+      - name: Reuse an earlier build of the same pins
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}\gpu-cuda
+          key: gpu-cuda-${{ matrix.project }}-${{ hashFiles('desktop/scripts/build-runtime-windows.sh', 'scripts/engines/engine-hashes.json') }}
       - name: Set up the MSVC environment
+        if: steps.cache.outputs.cache-hit != 'true'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
       - name: Build ggml-cuda
+        if: steps.cache.outputs.cache-hit != 'true'
         env:
           SAURI_CUDA_COMPONENT_DIR: ${{ runner.temp }}\gpu-cuda
           SAURI_CUDA_PROJECTS: ${{ matrix.project }}
