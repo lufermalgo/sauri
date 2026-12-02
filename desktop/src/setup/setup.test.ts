@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HardwareReport } from "../main/hardware.ts";
+import { hardwareReport, type SystemProbe } from "../main/setup.ts";
 import type { FolderInfo, SetupApi, SetupState, View } from "../shared/setup-api.ts";
+
+vi.mock("electron", () => ({ dialog: {}, ipcMain: { handle: vi.fn(), removeHandler: vi.fn() } }));
 
 const here = import.meta.dirname;
 const html = fs.readFileSync(path.join(here, "index.html"), "utf8");
@@ -263,3 +267,42 @@ describe("setup window files", () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*:root \{\s*--ds-duration: 0ms;\s*--ds-duration-spring: 150ms;/);
   });
 });
+
+// The hardware step built by the real IPC handler from each system's runtime manifest, then shown: what the e2e tests'
+// sauriSetup shortcut skips, and where a macOS-only manifest field once broke Windows and Linux.
+describe("hardware step for each system, from the handler", () => {
+  const GIB = 1024 ** 3;
+  const repo = path.resolve(here, "..", "..", "..");
+  const systems = [
+    ["mac", "mac", { minimum_macos: "14.0", downloadable_size_mb: 716.6 }, { arch: "arm64", macos: "15.3" }, "15.3"],
+    ["win", "windows", { minimum_windows: "10.0.19045", downloadable_size_mb: 750 }, { arch: "x64", release: "10.0.26100" }, "11 (26100)"],
+    ["linux", "linux", { minimum_glibc: "2.35", downloadable_size_mb: 720 }, { arch: "x64", glibc: "2.39" }, "Ubuntu 24.04.1 LTS"],
+  ] as const;
+
+  it.each(systems)("passes a supported %s and lets setup continue", async (system, textOs, manifest, facts, label) => {
+    const runtimeDir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "sauri-hw-"));
+    try {
+      fs.writeFileSync(path.join(runtimeDir, "runtime-manifest.json"), JSON.stringify(manifest));
+      const probe: SystemProbe = {
+        os: system,
+        arch: facts.arch,
+        release: () => ("release" in facts ? facts.release : "25.0.0"),
+        macosVersion: () => ("macos" in facts ? facts.macos : ""),
+        glibcVersion: () => ("glibc" in facts ? facts.glibc : ""),
+        distro: () => (system === "linux" ? { id: "ubuntu", versionId: "24.04", name: "Ubuntu 24.04.1 LTS" } : null),
+        totalmem: () => 32 * GIB,
+        freeBytes: () => 500e9,
+      };
+      const report = hardwareReport({ runtimeDir, sourceRoot: repo, portalDir: runtimeDir }, runtimeDir, probe);
+      expect(report).toMatchObject({ problems: [], warnings: [], macosVersion: label });
+      await open({ os: textOs }, report);
+      const rows = [...document.querySelectorAll("ul.group > li.row")];
+      expect(rows.map((row) => row.querySelector(".mark")?.getAttribute("aria-label"))).toEqual(["Correcto", "Correcto", "Correcto", "Correcto"]);
+      expect(rows[1].textContent).toContain(label);
+      expect(byId("hardware-continue")).not.toBeNull();
+    } finally {
+      fs.rmSync(runtimeDir, { recursive: true, force: true });
+    }
+  });
+});
+

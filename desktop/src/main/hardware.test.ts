@@ -134,3 +134,20 @@ describe("hardware check on Windows and Linux", () => {
     fs.rmSync(path.dirname(file), { recursive: true, force: true });
   });
 });
+
+describe("hardware check on macOS (characterization)", () => {
+  // Every answer the macOS check gave before it knew Windows and Linux, for a grid of Macs.
+  const fixture = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "hardware-mac.fixture.json"), "utf8")) as {
+    models: CatalogModel[];
+    cases: { input: { arch: string; macosVersion: string; memoryBytes: number; diskFreeBytes: number; minimumMacos: string; componentsBytes: number }; report: unknown }[];
+  };
+
+  it.each(fixture.cases.map((entry) => [`${entry.input.arch} macOS ${entry.input.macosVersion}, ${entry.input.memoryBytes / GIB} GB, ${entry.input.diskFreeBytes / 1e9} GB free`, entry] as const))(
+    "%s",
+    (_name, { input: old, report }) => {
+      const { macosVersion, minimumMacos, ...rest } = old;
+      expect(checkHardware({ ...rest, os: "mac", osVersion: macosVersion, osLabel: macosVersion, minimumOs: minimumMacos, models: fixture.models })).toEqual(report);
+    },
+  );
+});
+

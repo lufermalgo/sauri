@@ -56,18 +56,42 @@ interface RuntimeManifest {
   downloadable_size_mb?: number;
 }
 
+/** What the hardware check reads from the running system; tests stand in another one. */
+export interface SystemProbe {
+  os: HardwareOs;
+  arch: string;
+  release(): string;
+  macosVersion(): string;
+  glibcVersion(): string;
+  distro(): ReturnType<typeof linuxDistro>;
+  totalmem(): number;
+  freeBytes(dir: string): number;
+}
+
+export const liveProbe = (): SystemProbe => ({
+  os: process.platform === "win32" ? "win" : process.platform === "linux" ? "linux" : "mac",
+  arch: process.arch,
+  release: () => osModule.release(),
+  macosVersion,
+  glibcVersion,
+  distro: () => linuxDistro(),
+  totalmem: () => osModule.totalmem(),
+  freeBytes,
+});
+
 /** The system's version, its readable form and the manifest's minimum, per system. */
-function systemFacts(manifest: RuntimeManifest, os: HardwareOs): Pick<HardwareInput, "osVersion" | "osLabel" | "minimumOs" | "minimumLabel" | "distro"> {
-  if (os === "win") {
+function systemFacts(manifest: RuntimeManifest, probe: SystemProbe): Pick<HardwareInput, "osVersion" | "osLabel" | "minimumOs" | "minimumLabel" | "distro"> {
+  if (probe.os === "win") {
     const minimum = manifest.minimum_windows ?? "";
-    return { osVersion: osModule.release(), osLabel: windowsLabel(osModule.release()), minimumOs: minimum, minimumLabel: minimum && windowsLabel(minimum) };
+    return { osVersion: probe.release(), osLabel: windowsLabel(probe.release()), minimumOs: minimum, minimumLabel: minimum && windowsLabel(minimum) };
   }
-  if (os === "linux") {
-    const distro = linuxDistro();
-    const glibc = glibcVersion();
-    return { osVersion: glibc, osLabel: distro?.name || `glibc ${glibc}`, minimumOs: manifest.minimum_glibc ?? "", minimumLabel: manifest.minimum_glibc && `glibc ${manifest.minimum_glibc}`, distro: distro ?? undefined };
+  if (probe.os === "linux") {
+    const distro = probe.distro();
+    const glibc = probe.glibcVersion();
+    const minimum = manifest.minimum_glibc ?? "";
+    return { osVersion: glibc, osLabel: distro?.name || `glibc ${glibc}`, minimumOs: minimum, minimumLabel: minimum && `glibc ${minimum}`, distro: distro ?? undefined };
   }
-  const version = macosVersion();
+  const version = probe.macosVersion();
   return { osVersion: version, osLabel: version, minimumOs: manifest.minimum_macos ?? "" };
 }
 
@@ -75,18 +99,17 @@ function readJson<T>(file: string): T {
   return JSON.parse(fs.readFileSync(file, "utf8")) as T;
 }
 
-export function hardwareReport(layout: Layout, home: string): HardwareReport {
+export function hardwareReport(layout: Layout, home: string, probe: SystemProbe = liveProbe()): HardwareReport {
   const manifest = readJson<RuntimeManifest>(path.join(layout.runtimeDir, "runtime-manifest.json"));
   const catalog = readJson<{ models: CatalogModel[] }>(
     path.join(layout.sourceRoot, "scripts", "engines", "model-catalog.json"),
   );
-  const system: HardwareOs = process.platform === "win32" ? "win" : process.platform === "linux" ? "linux" : "mac";
   return checkHardware({
-    os: system,
-    arch: process.arch,
-    ...systemFacts(manifest, system),
-    memoryBytes: osModule.totalmem(),
-    diskFreeBytes: freeBytes(home),
+    os: probe.os,
+    arch: probe.arch,
+    ...systemFacts(manifest, probe),
+    memoryBytes: probe.totalmem(),
+    diskFreeBytes: probe.freeBytes(home),
     models: catalog.models,
     componentsBytes: Math.round((manifest.downloadable_size_mb ?? 0) * 1e6),
   });
