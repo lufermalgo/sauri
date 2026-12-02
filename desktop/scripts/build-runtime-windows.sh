@@ -29,6 +29,10 @@ DOWNLOADS="$WORK/downloads"
 LOCKS="$DESKTOP/requirements/windows"
 HASHES="$ROOT/scripts/engines/engine-hashes.json"
 CUDA_OUT="${SAURI_CUDA_COMPONENT_DIR:-$WORK/gpu-cuda}"
+# The runner hands Windows paths (D:\a\...); GNU tar and friends read "D:" as a remote host, so use POSIX form here.
+if command -v cygpath >/dev/null; then
+  OUT="$(cygpath -u "$OUT")"; WORK="$(cygpath -u "$WORK")"; CUDA_OUT="$(cygpath -u "$CUDA_OUT")"
+fi
 
 # ---- Pins ---------------------------------------------------------------------------------------------
 CPYTHON_VERSION="3.11.18+20261026"

@@ -21,7 +21,7 @@ permissions:
 
 concurrency:
   group: package-windows-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   VULKAN_SDK_VERSION: "1.4.363.1"

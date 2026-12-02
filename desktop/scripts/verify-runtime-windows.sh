@@ -8,7 +8,7 @@
 # the longest path inside the installed app fits the 200-character budget measured from %LOCALAPPDATA%.
 set -euo pipefail
 
-R="$(cd "${1:?usage: verify-runtime-windows.sh <runtime folder>}" && pwd)"
+R="$(cd "$(cygpath -u "${1:?usage: verify-runtime-windows.sh <runtime folder>}")" && pwd)"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PY="$R/python/python.exe"
 TMP="$(mktemp -d)"
