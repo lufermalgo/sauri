@@ -32,6 +32,7 @@ from sauri_engine_common.external.asr_common import AdapterCancelled
 from sauri_engine_common.external.errors import ProviderError
 from sauri_engine_common.keep_awake import KeepAwake, KeepAwakeError
 from sauri_engine_common.local_media import InvalidMediaPathError, local_media_path
+from sauri_engine_common.portable import watch_stdin_for_shutdown
 from sauri_engine_common.route import ROUTE_HEADER, Route, RouteError
 from sauri_engine_common.secrets import SecretStore
 
@@ -73,6 +74,7 @@ _job_lock = threading.Lock()
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     """Load the speaker pipeline and initialize MinIO without exposing credentials."""
     global diarization_pipeline, s3_client
+    watch_stdin_for_shutdown()
     try:
         with KeepAwake():
             diarization_pipeline = _load_coreml_pipeline() if USE_COREML else _load_onnx_pipeline()

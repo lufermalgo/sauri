@@ -11,6 +11,8 @@ from typing import Any
 
 from asr_config import vad_enabled
 
+RUNTIME_VOUCHED_ENV = "SAURI_ASR_RUNTIME_VOUCHED"
+
 
 def manifest_path() -> Path:
     return Path(os.environ.get(
@@ -97,11 +99,15 @@ def binary_record(cli: Path, manifest: dict[str, Any]) -> dict[str, str]:
 def vad_binary_record(cli: Path, manifest: dict[str, Any]) -> dict[str, str]:
     if not cli.is_file() or not os.access(cli, os.X_OK):
         raise ValueError("VAD executable unavailable")
+    actual = digest(cli)
+    # On Windows and Linux the desktop app vouches for its runtime's build through that runtime's own manifest
+    # (engine-hashes.json pins only the macOS build); the provenance record it wrote is still compared below.
+    if os.environ.get(RUNTIME_VOUCHED_ENV) == "1":
+        return {"vad_binary_sha256": actual, "vad_model_sha256": manifest["model_sha256"]}
     # Accepted builds: the Homebrew one and, when pinned, the desktop runtime's own build.
     accepted = {(manifest["binary_size"], manifest["binary_sha256"])}
     if "runtime_binary" in manifest:
         accepted.add((manifest["runtime_binary"]["size"], manifest["runtime_binary"]["sha256"]))
-    actual = digest(cli)
     if (cli.stat().st_size, actual) not in accepted:
         raise ValueError("VAD binary size or SHA-256 mismatch")
     return {"vad_binary_sha256": actual, "vad_model_sha256": manifest["model_sha256"]}
