@@ -20,6 +20,15 @@ await build({
   format: "esm",
   external: ["electron"],
 });
+// Windows starts PostgreSQL through this watcher, run by Sauri itself as Node (src/main/pg-watch.ts).
+await build({
+  ...common,
+  entryPoints: [path.join(root, "src/main/pg-watch-main.ts")],
+  outfile: path.join(out, "pg-watch.cjs"),
+  platform: "node",
+  target: "node22",
+  format: "cjs",
+});
 await build({
   ...common,
   entryPoints: [path.join(root, "src/setup/preload.ts")],

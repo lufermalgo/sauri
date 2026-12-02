@@ -12,6 +12,7 @@ import {
   databaseUrl,
   engineEnv,
   postgresAddressArgs,
+  PG_WATCH_SCRIPT,
   postgresSpec,
   type ServiceContext,
   startupPortsToCheck,
@@ -298,21 +299,34 @@ describe("services on Windows", () => {
     };
   }
 
-  it("stops PostgreSQL with its own fast shutdown, never a kill first (Requirement 8.2)", () => {
+  it("stops PostgreSQL with its own fast shutdown, never a kill first, and an immediate one before a kill (Requirement 8.2)", () => {
     const ctx = context();
     const spec = postgresSpec(ctx);
-    expect(spec.stopCommand).toEqual({
-      command: `${RUNTIME}\\pg\\bin\\pg_ctl.exe`,
-      args: ["stop", "-D", pgDataDir(ctx.folders), "-m", "fast", "-w"],
-      env: spec.env,
-    });
+    const { ELECTRON_RUN_AS_NODE, ...env } = spec.env;
+    expect(ELECTRON_RUN_AS_NODE).toBe("1");
+    const pgCtl = `${RUNTIME}\\pg\\bin\\pg_ctl.exe`;
+    expect(spec.stopCommand).toEqual({ command: pgCtl, args: ["stop", "-D", pgDataDir(ctx.folders), "-m", "fast", "-w"], env });
+    expect(spec.forceStopCommand).toEqual({ command: pgCtl, args: ["stop", "-D", pgDataDir(ctx.folders), "-m", "immediate", "-w"], env });
   });
 
-  it("runs PostgreSQL on 127.0.0.1 at api + 6, never on a socket (D6)", () => {
+  it("runs PostgreSQL on 127.0.0.1 at api + 6 through pg_ctl, watched by Sauri itself as Node (D6)", () => {
     const ctx = context();
     const spec = postgresSpec(ctx);
-    expect(spec.command).toBe(`${RUNTIME}\\pg\\bin\\postgres.exe`);
-    expect(spec.args).toEqual(["-D", pgDataDir(ctx.folders), "-p", "18106", "-c", "listen_addresses=127.0.0.1"]);
+    expect(spec.command).toBe(process.execPath);
+    expect(spec.args[0]).toBe(PG_WATCH_SCRIPT);
+    const logs = path.join(ctx.paths.logsDir, "postgres");
+    expect(JSON.parse(spec.args[1])).toEqual({
+      pgCtl: [`${RUNTIME}\\pg\\bin\\pg_ctl.exe`],
+      pgdata: pgDataDir(ctx.folders),
+      options: [
+        "-p 18106 -c listen_addresses=127.0.0.1",
+        "-c logging_collector=on",
+        `-c "log_directory=${logs.replace(/\\/g, "/")}"`,
+        "-c log_filename=postgresql-%a.log -c log_rotation_age=1440 -c log_rotation_size=0 -c log_truncate_on_rotation=on",
+      ].join(" "),
+      startLog: path.join(logs, "start.log"),
+    });
+    expect(spec.processMarker).toBe(pgDataDir(ctx.folders));
     expect(postgresAddressArgs(ctx)).toEqual(["-h", "127.0.0.1", "-p", "18106"]);
     expect(databaseUrl(ctx)).toBe("postgresql+asyncpg://sauri@127.0.0.1:18106/sauri");
     expect(coreEnv(ctx, { api: true }).DATABASE_URL).toBe("postgresql+asyncpg://sauri@127.0.0.1:18106/sauri");
