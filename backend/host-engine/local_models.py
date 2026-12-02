@@ -101,6 +101,7 @@ from sauri_engine_common.local_model_use import (
     read_manifest,
 )
 from sauri_engine_common.model_bundle import manifest_vouches, snapshot
+from sauri_engine_common.portable import open_nofollow
 from sauri_engine_common.recommend import (
     Catalog,
     CatalogError,
@@ -1108,7 +1109,7 @@ class LocalModelService:
         job.bytes_done = base
         if info is not None:
             await self._hash_into(part, sha, job)  # resume: re-hash what is already on disk
-        fd = os.open(part, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW, 0o600)
+        fd = open_nofollow(part, os.O_WRONLY | os.O_CREAT | os.O_APPEND)
         with os.fdopen(fd, "ab") as out:
             sink = _Sink(out, sha, job.bytes_done - base, base)
             url, policy = source or (self.policy.url_for(model, relative), self.policy)
