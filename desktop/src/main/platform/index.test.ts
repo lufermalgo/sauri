@@ -2,14 +2,13 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { portPlan, portsToCheck } from "../ports.ts";
 import { postgresPort, startupPortsToCheck } from "../services.ts";
-import { currentPlatform, mac, PlatformError, platformFor, win } from "./index.ts";
+import { currentPlatform, linux, mac, PlatformError, platformFor, win } from "./index.ts";
 
 describe("platform selection", () => {
   it.each([
     ["darwin", mac],
     ["win32", win],
-    // Linux keeps the POSIX behaviour it had before the layer until platform/linux.ts exists.
-    ["linux", mac],
+    ["linux", linux],
   ] as const)("%s", (os, expected) => {
     expect(platformFor(os)).toBe(expected);
   });

@@ -271,6 +271,10 @@ export function engineEnv(ctx: ServiceContext, name: EngineName): Record<string,
     // asr_assets.provenance_path() is <SAURI_ASR_VENV>/../asr-provenance/provenance.json.
     env.SAURI_ASR_VENV = path.join(paths.enginesDir, "asr-venv");
   }
+  if (name === "diar") {
+    // Outside macOS the speaker engine runs ONNX models that the speaker component carries (onnx_diarizer).
+    env.SAURI_DIAR_ONNX_MODELS = path.join(componentDir(ctx, name), "sauri-onnx-models");
+  }
   if (name === "llm") {
     env.SAURI_LLAMA_SERVER = exe(ctx, ["bin"], "llama-server");
     env.SAURI_LLM_MODEL_FILE = path.join(folders.models, LLM_MODEL_FILE);
