@@ -44,7 +44,14 @@ function delays(supervisor: Supervisor, count: number): Promise<number[]> {
   });
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * A probe that stops when the supervisor asks, as Sauri's services do: a POSIX signal ends it by default, while on
+ * Windows the supervisor closes its stdin (sauri_engine_common/portable.py).
+ */
+const STOPS_WHEN_ASKED = process.platform === "win32" ? 'process.stdin.on("end", () => process.exit(0)).resume();' : "";
+const SERVING = `${STOPS_WHEN_ASKED} setInterval(() => {}, 1000)`;
+
+const zCount = (file: string) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8").split("z").length - 1 : 0);
 
 describe("Supervisor", () => {
   it("restarts a crashing service with a doubling wait capped at the maximum", async () => {
@@ -76,7 +83,7 @@ describe("Supervisor", () => {
       fs.writeFileSync(${JSON.stringify(counter)}, String(n + 1));
       if (n < 3) process.exit(1);
       console.log("serving");
-      setInterval(() => {}, 1000);
+      ${SERVING};
     `;
     const supervisor = supervise(node(script), {
       initialBackoffMs: 10,
@@ -99,7 +106,7 @@ describe("Supervisor", () => {
 
   it("is ready only when its health check answers", async () => {
     let healthy = false;
-    const supervisor = supervise(node("setInterval(() => {}, 1000)", { health: async () => healthy }));
+    const supervisor = supervise(node(SERVING, { health: async () => healthy }));
     await supervisor.start();
     expect(await supervisor.waitReady(150)).toBe(false);
     healthy = true;
@@ -121,24 +128,36 @@ describe("Supervisor", () => {
     expect(supervisor.state).toBe("stopped");
   });
 
-  it("ends a copy left by a previous session only when its command line matches", async () => {
+  // start() returns once the left-behind copy was judged, and the log says when it was ended.
+  it("leaves a process with the recorded PID alone when its command line does not match", async () => {
     const marker = `sauri-stale-${process.pid}`;
     const pidFile = path.join(dir, "probe.pid");
     const stranger = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", "other"], { detached: true, stdio: "ignore" });
-    fs.writeFileSync(pidFile, `${stranger.pid}\n`);
-    const first = supervise(node("setInterval(() => {}, 1000)", { pidFile, processMarker: marker }));
-    await first.start();
-    await sleep(100);
-    expect(isAlive(stranger.pid as number)).toBe(true);
-    await first.stop();
-    process.kill(stranger.pid as number, "SIGKILL");
+    try {
+      fs.writeFileSync(pidFile, `${stranger.pid}\n`);
+      const first = supervise(node(SERVING, { pidFile, processMarker: marker }));
+      await first.start();
+      expect(fs.readFileSync(path.join(dir, "probe.log"), "utf8")).not.toContain("left running by a previous session");
+      expect(isAlive(stranger.pid as number)).toBe(true);
+    } finally {
+      process.kill(stranger.pid as number, "SIGKILL");
+    }
+  });
 
+  it("ends a copy left by a previous session when its command line matches", async () => {
+    const marker = `sauri-stale-${process.pid}`;
+    const pidFile = path.join(dir, "probe.pid");
     const stale = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", marker], { detached: true, stdio: "ignore" });
-    fs.writeFileSync(pidFile, `${stale.pid}\n`);
-    const second = supervise(node("setInterval(() => {}, 1000)", { pidFile, processMarker: marker }));
-    await second.start();
-    await sleep(100);
-    expect(isAlive(stale.pid as number)).toBe(false);
+    try {
+      fs.writeFileSync(pidFile, `${stale.pid}\n`);
+      const second = supervise(node(SERVING, { pidFile, processMarker: marker }));
+      await second.start();
+      expect(fs.readFileSync(path.join(dir, "probe.log"), "utf8")).toContain(`left running by a previous session (PID ${stale.pid})`);
+      // Windows ends it through taskkill, which returns before the process is gone.
+      await vi.waitFor(() => expect(isAlive(stale.pid as number)).toBe(false), { timeout: 3000 });
+    } finally {
+      if (isAlive(stale.pid as number)) process.kill(stale.pid as number, "SIGKILL");
+    }
   });
 
   it("recognises a copy whose command line carries the marker as an escaped Windows path (a JSON argument)", async () => {
@@ -189,11 +208,12 @@ describe("RotatingLog", () => {
   });
 
   it("rotates the log of a chatty supervised service at the limit", async () => {
-    const supervisor = supervise(node('process.stdout.write("z".repeat(400)); setInterval(() => {}, 1000)'), {
+    const supervisor = supervise(node(`process.stdout.write("z".repeat(400)); ${SERVING}`), {
       rotateBytes: 256,
     });
     await supervisor.start();
-    await sleep(300);
+    const log = path.join(dir, "probe.log");
+    await vi.waitFor(() => expect(zCount(log) + zCount(`${log}.1`)).toBe(400), { timeout: 3000 });
     await supervisor.stop();
     const total = fs.statSync(path.join(dir, "probe.log")).size + fs.statSync(path.join(dir, "probe.log.1")).size;
     expect(total).toBeGreaterThanOrEqual(400);

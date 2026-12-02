@@ -73,17 +73,20 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 describe("internal credentials", () => {
-  it("creates each secret once, private, as 32 random bytes in hex", () => {
+  it("creates each secret once, as 32 random bytes in hex", () => {
     ensureSecrets(ctx.paths);
-    expect(fs.statSync(ctx.paths.secretsDir).mode & 0o777).toBe(0o700);
     const first = SECRET_NAMES.map((name) => fs.readFileSync(secretFile(ctx.paths, name), "utf8"));
-    for (const [index, name] of SECRET_NAMES.entries()) {
-      expect(first[index]).toMatch(/^[0-9a-f]{64}\n$/);
-      expect(fs.statSync(secretFile(ctx.paths, name)).mode & 0o777).toBe(0o600);
-    }
+    for (const index of SECRET_NAMES.keys()) expect(first[index]).toMatch(/^[0-9a-f]{64}\n$/);
     expect(new Set(first).size).toBe(SECRET_NAMES.length);
     ensureSecrets(ctx.paths);
     expect(SECRET_NAMES.map((name) => fs.readFileSync(secretFile(ctx.paths, name), "utf8"))).toEqual(first);
+  });
+
+  // POSIX modes; on Windows the folder is made private with an ACL (platform/win.test.ts).
+  it.runIf(process.platform !== "win32")("keeps the secrets folder and each secret private to its owner", () => {
+    ensureSecrets(ctx.paths);
+    expect(fs.statSync(ctx.paths.secretsDir).mode & 0o777).toBe(0o700);
+    for (const name of SECRET_NAMES) expect(fs.statSync(secretFile(ctx.paths, name)).mode & 0o777).toBe(0o600);
   });
 });
 
@@ -246,7 +249,10 @@ describe("engines", () => {
     fs.mkdirSync(installed, { recursive: true });
     expect(diarComponentDir(ctx)).toBe(installed);
     const diar = enginePlans(ctx, ["diar"])[0];
-    expect(diar && "spec" in diar ? diar.spec.env.PYTHONPATH.split(":") : []).toContain(installed);
+    // Compared whole: a Windows drive letter carries the same ':' that separates the list on macOS.
+    expect(diar && "spec" in diar ? diar.spec.env.PYTHONPATH : "").toBe(
+      [path.join(ctx.layout.sourceRoot, "backend", "engine-common"), installed].join(mac.pathListSeparator),
+    );
   });
 
   it("tells the host service where components go and where they come from, loopback only on request", () => {
@@ -307,11 +313,12 @@ describe("whisper.cpp in its own folder (Windows, Linux)", () => {
   }
 
   it("points the engines at bin/whisper and bin/llama and tells the ASR engine its runtime was vouched for", () => {
+    // The macOS platform object names each program inside the host's tool folder.
     const asr = engineEnv(split(), "asr");
-    expect(asr.WHISPER_CLI).toBe(path.join(toolDir(), "whisper-cli"));
-    expect(asr.SAURI_ASR_VAD_CLI).toBe(path.join(toolDir(), "whisper-vad-speech-segments"));
+    expect(asr.WHISPER_CLI).toBe(mac.executable(toolDir(), "whisper-cli"));
+    expect(asr.SAURI_ASR_VAD_CLI).toBe(mac.executable(toolDir(), "whisper-vad-speech-segments"));
     expect(asr.SAURI_ASR_RUNTIME_VOUCHED).toBe("1");
-    expect(engineEnv(split(), "llm").SAURI_LLAMA_SERVER).toBe(path.join(ctx.layout.runtimeDir, "bin", "llama", "llama-server"));
+    expect(engineEnv(split(), "llm").SAURI_LLAMA_SERVER).toBe(mac.executable(path.join(ctx.layout.runtimeDir, "bin", "llama"), "llama-server"));
     expect(engineEnv(ctx, "asr").SAURI_ASR_RUNTIME_VOUCHED).toBeUndefined(); // macOS keeps its pins
   });
 
@@ -368,7 +375,7 @@ describe("parakeet", () => {
     for (const name of ["host", "asr"] as const) {
       expect(engineEnv(ctx, name)).toMatchObject({
         SAURI_PARAKEET_HOME: parakeetHome(ctx.paths),
-        SAURI_PARAKEET_CLI: path.join(ctx.layout.runtimeDir, "bin", "fluidaudiocli"),
+        SAURI_PARAKEET_CLI: mac.executable(path.join(ctx.layout.runtimeDir, "bin"), "fluidaudiocli"),
       });
     }
   });

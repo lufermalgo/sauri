@@ -65,7 +65,8 @@ function supervise(script: string, extra: Record<string, unknown> = {}) {
   return supervisor;
 }
 
-describe("mac supervised processes", () => {
+// Process groups, POSIX signals and /bin/ps: a Windows host has none of them.
+describe.runIf(process.platform !== "win32")("mac supervised processes", () => {
   it("spawns each service detached in its own group with stdin ignored", async () => {
     const supervisor = supervise("setInterval(() => {}, 1000)");
     await supervisor.start();
@@ -125,7 +126,8 @@ describe("mac supervised processes", () => {
   });
 });
 
-describe("mac database and bundle commands", () => {
+// The macOS platform joins with POSIX paths, so commands built inside a Windows temporary folder are not macOS's.
+describe.runIf(process.platform !== "win32")("mac database and bundle commands", () => {
   function context(home = dir) {
     const paths = appPaths({ dev: true, home });
     return {
