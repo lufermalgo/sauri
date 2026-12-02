@@ -34,6 +34,8 @@ describe("withOsForms", () => {
       "engines:local.reasons.noModelMacos", "engines:local.limits.macos", "engines:local.engineTools.diarization",
       "engines:local.chipAppleSilicon", "engines:local.chipIntelMac",
     ]);
+    // Raised only on Linux without a desktop keyring; there "llavero" is GNOME's own name for it, not the Mac Keychain.
+    macOnly.add("engines:saveErrors.keyring_unavailable");
     for (const os of ["windows", "linux"] as const) {
       for (const resources of [es, en]) {
         for (const [namespace, tree] of Object.entries(resources)) {
