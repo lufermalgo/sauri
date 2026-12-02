@@ -68,3 +68,18 @@ def test_linux_holds_a_logind_lock_and_reaps_it(
     assert guard.process.poll() is not None
     with pytest.raises(ProcessLookupError):
         os.kill(pid, 0)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="SetThreadExecutionState is Windows-only")
+@pytest.mark.parametrize("fail", [False, True])
+def test_windows_holds_the_request_only_inside_the_block(fail: bool) -> None:
+    guard = KeepAwake()
+    try:
+        with guard:
+            holder = guard._holder
+            assert holder is not None and holder.is_alive()
+            if fail:
+                raise ValueError("synthetic failure")
+    except ValueError:
+        assert fail
+    assert guard._holder is None and not holder.is_alive()

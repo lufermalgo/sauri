@@ -61,6 +61,7 @@ LOCATION_MODELS_DIR: Final = "models_dir"
 LOCATION_LEGACY: Final = "legacy"
 DEFAULT_MODEL: Final = "default"
 LOCAL_PREFIX: Final = "local:"
+WHISPER_ENGINE: Final = "whisper.cpp"
 # Route capabilities each gateway process serves.
 _CAPABILITIES: Final[dict[str, frozenset[str]]] = {
     "transcription": frozenset({"transcription"}),
@@ -231,6 +232,35 @@ def _select_custom(model_id: str, process: Process, models_dir: Path) -> LocalSe
         logger.warning("custom_model_unavailable model=%s reason=%s", model_id, error.code)
         return None
     return LocalSelection(entry.id, path, entry.engine)
+
+
+def select_installed_whisper(
+    *,
+    legacy_default: Path,
+    models_dir: Path | None = None,
+    catalog: Catalog | None = None,
+) -> LocalSelection | None:
+    """``local:default`` for Whisper when the built-in model (``legacy_default``, large-v3-turbo) is not on disk: the
+    best-ranked installed and verified whisper.cpp model of the catalog, such as the small model a computer without
+    a usable graphics card gets. ``None`` keeps the built-in model (present, or nothing better installed)."""
+    if legacy_default.is_file():
+        return None
+    try:
+        loaded = catalog or load_runtime_catalog()
+    except LocalModelError:
+        return None
+    candidates = sorted(
+        (entry for entry in loaded.models
+         if entry.process == "transcription" and entry.kind == "model" and entry.engine == WHISPER_ENGINE
+         and entry.file is not None and not entry.bundle),
+        key=lambda entry: -entry.rank,
+    )
+    for entry in candidates:
+        try:
+            return LocalSelection(entry.id, _locate(entry, models_dir or default_models_dir(), None), entry.engine)
+        except LocalModelError:
+            continue
+    return None
 
 
 def select_preferred(

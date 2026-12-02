@@ -3,7 +3,11 @@
   "help": "Sauri processes everything on this computer. Information is only sent to a provider if you choose it for a process.",
   "add": "Add provider",
   "addHint": "A cloud service or a program on your Mac.",
+  "addHint_windows": "A cloud service or a program on your computer.",
+  "addHint_linux": "A cloud service or a program on your computer.",
   "empty": "No providers linked yet: everything is processed on your Mac.",
+  "empty_windows": "No providers linked yet: everything is processed on your computer.",
+  "empty_linux": "No providers linked yet: everything is processed on your computer.",
   "addDialog": {
     "title": "Add provider",
     "close": "Close",
@@ -15,6 +19,8 @@
     "where": {
       "cloud": "In the cloud",
       "local": "On your Mac",
+      "local_windows": "On your computer",
+      "local_linux": "On your computer",
       "server": "On your server",
       "account": "With your ChatGPT account"
     }
@@ -24,6 +30,8 @@
   "retry": "Try again",
   "providersTitle": "External providers",
   "providersHelp": "Cloud services, apps on your Mac such as LM Studio or Ollama, and your own servers that Sauri calls directly. Keys are stored on this computer and are never shown again.",
+  "providersHelp_windows": "Cloud services, apps on your computer such as LM Studio or Ollama, and your own servers that Sauri calls directly. Keys are stored on this computer and are never shown again.",
+  "providersHelp_linux": "Cloud services, apps on your computer such as LM Studio or Ollama, and your own servers that Sauri calls directly. Keys are stored on this computer and are never shown again.",
   "listLabel": "Providers",
   "kinds": {
     "openai": { "label": "OpenAI", "description": "Cloud service with your API key." },
@@ -88,7 +96,10 @@
     "provider_has_no_account": "This provider does not connect with an account.",
     "provider_rate_limited": "OpenAI asked to wait a moment. Try again in a minute.",
     "provider_unavailable": "We could not reach OpenAI. Try again.",
-    "secret_unavailable": "We could not use this computer's keychain."
+    "secret_unavailable": "We could not use this computer's keychain.",
+    "secret_unavailable_windows": "We could not use this computer's secure key store.",
+    "secret_unavailable_linux": "We could not use this computer's secure key store.",
+    "keyring_unavailable": "This computer has no keyring to keep keys in, so Sauri did not save it. On Ubuntu, sign in to the desktop session (the GNOME keyring opens when you sign in) and try again, or use a provider without a key."
   },
   "genericError": "We couldn't complete the action. Try again.",
   "account": {
@@ -359,13 +370,17 @@
       "vram": "your graphics card has less memory than it needs"
     },
     "lowMemorySummary": "To keep the Mac lighter, you can also send summaries to an external service.",
+    "lowMemorySummary_windows": "To keep the computer lighter, you can also send summaries to an external service.",
+    "lowMemorySummary_linux": "To keep the computer lighter, you can also send summaries to an external service.",
     "warnings": {
       "unmeasured_proposal": "It's a proposal not yet measured with real meetings.",
       "lower_quality_expected": "Lower quality than the largest model is expected.",
       "suggest_external_provider": "If you need more quality, consider an external provider for this process.",
       "no_metal_slow": "Without Metal acceleration this process will be slow.",
       "no_gpu_slow": "Without a graphics card Sauri can use this process will be slow. You can carry on like this or use an external provider.",
-      "low_memory_slow": "With less than 16 GB of memory Sauri works, but it processes more slowly and can slow the Mac down while it works. 16 GB or more is recommended."
+      "low_memory_slow": "With less than 16 GB of memory Sauri works, but it processes more slowly and can slow the Mac down while it works. 16 GB or more is recommended.",
+      "low_memory_slow_windows": "With less than 16 GB of memory Sauri works, but it processes more slowly and can slow the computer down while it works. 16 GB or more is recommended.",
+      "low_memory_slow_linux": "With less than 16 GB of memory Sauri works, but it processes more slowly and can slow the computer down while it works. 16 GB or more is recommended."
     },
     "modelsTitle": "Installed models",
     "states": {
@@ -491,7 +506,11 @@
       "startCommand": "make engines-up",
       "desktopTitle": "The engine isn't responding",
       "desktopBody": "The {{engine}} engine isn't responding. Quit Sauri and open it again; if nothing changes, check the logs from the Sauri icon in the menu bar (Open logs).",
+      "desktopBody_windows": "The {{engine}} engine isn't responding. Quit Sauri and open it again; if nothing changes, check the logs from the Sauri icon in the system tray (Open logs).",
+      "desktopBody_linux": "The {{engine}} engine isn't responding. Quit Sauri and open it again; if nothing changes, check the logs from the Sauri icon in the system tray (Open logs).",
       "desktopHostBody": "The service that manages this computer's models isn't responding. Quit Sauri and open it again; if nothing changes, check the logs from the Sauri icon in the menu bar (Open logs).",
+      "desktopHostBody_windows": "The service that manages this computer's models isn't responding. Quit Sauri and open it again; if nothing changes, check the logs from the Sauri icon in the system tray (Open logs).",
+      "desktopHostBody_linux": "The service that manages this computer's models isn't responding. Quit Sauri and open it again; if nothing changes, check the logs from the Sauri icon in the system tray (Open logs).",
       "desktopWait": "If you just installed a model, wait a few seconds: Sauri starts the engine on its own."
     },
     "engineNames": {
@@ -558,6 +577,8 @@
         "summary": "You don't have a summary model on this computer yet"
       },
       "body": "Add one so Sauri does this work on your Mac, without sending anything out.",
+      "body_windows": "Add one so Sauri does this work on your computer, without sending anything out.",
+      "body_linux": "Add one so Sauri does this work on your computer, without sending anything out.",
       "action": "Add a model"
     },
     "add": {
