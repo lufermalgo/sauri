@@ -131,6 +131,7 @@ export function readSecret(paths: AppPaths, name: SecretName): string {
 const bin = (ctx: ServiceContext, ...parts: string[]) => path.join(ctx.layout.runtimeDir, ...parts);
 /** A runtime binary under `<runtime>/<dir…>` by its bare name (the platform adds ".exe" where needed). */
 const exe = (ctx: ServiceContext, dir: string[], name: string) => platformOf(ctx).executable(bin(ctx, ...dir), name);
+const whisperTool = (ctx: ServiceContext, name: string) => exe(ctx, platformOf(ctx).engineToolDirs?.whisper ?? ["bin"], name);
 const python = (ctx: ServiceContext) => platformOf(ctx).pythonExecutable(ctx.layout.runtimeDir);
 const backendDir = (ctx: ServiceContext) => path.join(ctx.layout.sourceRoot, "backend");
 const enginesConfig = (ctx: ServiceContext, file: string) => path.join(ctx.layout.sourceRoot, "scripts", "engines", file);
@@ -264,8 +265,10 @@ export function engineEnv(ctx: ServiceContext, name: EngineName): Record<string,
     env.SAURI_ENGINE_TOKEN_FILE = secretFile(paths, "engine_token");
   }
   if (name === "asr") {
-    env.WHISPER_CLI = exe(ctx, ["bin"], "whisper-cli");
-    env.SAURI_ASR_VAD_CLI = exe(ctx, ["bin"], "whisper-vad-speech-segments");
+    env.WHISPER_CLI = whisperTool(ctx, "whisper-cli");
+    env.SAURI_ASR_VAD_CLI = whisperTool(ctx, "whisper-vad-speech-segments");
+    // The engine then trusts this runtime's build, which ensureAsrProvenance checked against its own manifest.
+    if (platformOf(ctx).engineToolDirs) env.SAURI_ASR_RUNTIME_VOUCHED = "1";
     env.ASR_MODEL_PATH = path.join(folders.models, ASR_MODEL_FILE);
     env.SAURI_ASR_VAD_MODEL_PATH = path.join(folders.models, VAD_MODEL_FILE);
     // asr_assets.provenance_path() is <SAURI_ASR_VENV>/../asr-provenance/provenance.json.
@@ -276,7 +279,7 @@ export function engineEnv(ctx: ServiceContext, name: EngineName): Record<string,
     env.SAURI_DIAR_ONNX_MODELS = path.join(componentDir(ctx, name), "sauri-onnx-models");
   }
   if (name === "llm") {
-    env.SAURI_LLAMA_SERVER = exe(ctx, ["bin"], "llama-server");
+    env.SAURI_LLAMA_SERVER = exe(ctx, platformOf(ctx).engineToolDirs?.llama ?? ["bin"], "llama-server");
     env.SAURI_LLM_MODEL_FILE = path.join(folders.models, LLM_MODEL_FILE);
     env.SAURI_LLAMA_PORT = String(ctx.ports.llama);
   }
@@ -403,21 +406,74 @@ function matchesPin(file: string, pin: BinaryPin | undefined): boolean {
 }
 
 /**
+ * The hash of a folder as the runtime builds record it (`tree_sha256`): one `<relative path>\0<sha256>\n` line per
+ * file (`link:<target>` for a link to a file), folders in name order, files before subfolders; links to folders are
+ * not followed, as Python's `os.walk` does.
+ */
+export function treeSha256(base: string): string {
+  const lines: string[] = [];
+  const walk = (dir: string) => {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    const names = (pick: (entry: fs.Dirent) => boolean) => entries.filter(pick).map((entry) => entry.name).sort();
+    const isDir = (entry: fs.Dirent) => entry.isDirectory() || (entry.isSymbolicLink() && fs.statSync(path.join(dir, entry.name), { throwIfNoEntry: false })?.isDirectory() === true);
+    for (const name of names((entry) => !isDir(entry))) {
+      const full = path.join(dir, name);
+      const rel = path.relative(base, full).split(path.sep).join("/");
+      const info = fs.lstatSync(full);
+      lines.push(info.isSymbolicLink() ? `${rel}\0link:${fs.readlinkSync(full)}\n` : `${rel}\0${sha256(full)}\n`);
+    }
+    for (const name of names((entry) => entry.isDirectory())) walk(path.join(dir, name));
+  };
+  walk(base);
+  return createHash("sha256").update(lines.join("")).digest("hex");
+}
+
+/**
+ * Windows and Linux: whether the runtime's whisper.cpp folder is exactly what the runtime's own manifest recorded
+ * when it was built (its tree hash, or each listed binary). The package check already compared that manifest with the
+ * build; macOS keeps the stricter pins of engine-hashes.json.
+ */
+function runtimeVouchesForWhisper(ctx: ServiceContext, dir: string[]): boolean {
+  try {
+    const manifest = JSON.parse(fs.readFileSync(bin(ctx, "runtime-manifest.json"), "utf8")) as {
+      artifacts: { name: string; tree_sha256?: string; binaries?: Record<string, { sha256: string }> }[];
+    };
+    const whisper = manifest.artifacts.find((artifact) => artifact.name === "whisper.cpp");
+    if (!whisper) return false;
+    if (whisper.tree_sha256) return treeSha256(bin(ctx, ...dir)) === whisper.tree_sha256;
+    const listed = Object.entries(whisper.binaries ?? {});
+    const needed = [path.basename(whisperTool(ctx, "whisper-cli")), path.basename(whisperTool(ctx, "whisper-vad-speech-segments"))];
+    if (!needed.every((name) => listed.some(([listedName]) => listedName === name))) return false;
+    return listed.every(([name, pin]) => {
+      const file = bin(ctx, ...dir, name);
+      return fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true && sha256(file) === pin.sha256;
+    });
+  } catch {
+    return false; // no manifest, or an unreadable one: nothing is vouched for
+  }
+}
+
+/**
  * Records the runtime's whisper.cpp build as the ASR engine's verified installation, but only when both binaries
- * equal the builds pinned in engine-hashes.json. The engine still checks the record against the files at startup.
+ * equal the builds pinned in engine-hashes.json (macOS) or what the runtime's own manifest recorded (Windows, Linux).
+ * The engine still checks the record against the files at startup.
  */
 export function ensureAsrProvenance(ctx: ServiceContext): boolean {
   const hashes = JSON.parse(fs.readFileSync(enginesConfig(ctx, "engine-hashes.json"), "utf8")) as {
     asr: { model_sha256: string; runtime_binary?: BinaryPin; vad: { model_sha256: string; runtime_binary?: BinaryPin } };
   };
-  const cli = exe(ctx, ["bin"], "whisper-cli");
-  const vad = exe(ctx, ["bin"], "whisper-vad-speech-segments");
-  if (!matchesPin(cli, hashes.asr.runtime_binary) || !matchesPin(vad, hashes.asr.vad.runtime_binary)) return false;
+  const cli = whisperTool(ctx, "whisper-cli");
+  const vad = whisperTool(ctx, "whisper-vad-speech-segments");
+  const toolDir = platformOf(ctx).engineToolDirs?.whisper;
+  const vouched = toolDir
+    ? runtimeVouchesForWhisper(ctx, toolDir)
+    : matchesPin(cli, hashes.asr.runtime_binary) && matchesPin(vad, hashes.asr.vad.runtime_binary);
+  if (!vouched) return false;
   const record = {
     engine: "whisper.cpp",
-    binary_sha256: hashes.asr.runtime_binary?.sha256,
+    binary_sha256: toolDir ? sha256(cli) : hashes.asr.runtime_binary?.sha256,
     model_sha256: hashes.asr.model_sha256,
-    vad_binary_sha256: hashes.asr.vad.runtime_binary?.sha256,
+    vad_binary_sha256: toolDir ? sha256(vad) : hashes.asr.vad.runtime_binary?.sha256,
     vad_model_sha256: hashes.asr.vad.model_sha256,
   };
   const file = asrProvenanceFile(ctx.paths);
