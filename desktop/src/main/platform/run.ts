@@ -1,21 +1,23 @@
-import { spawn, type SpawnOptions } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import type { AfterExitCommand } from "./types.ts";
 
 /**
- * Starts a command that outlives this process. Always detached: on Windows a child that is not detached sits in a job
- * that is killed when Sauri exits. A hidden one also opens no window (see winAfterExitLauncher).
+ * Starts a command that outlives this process. A hidden one (Windows) is a launcher that starts the real helper and
+ * ends at once: it runs to completion here, because Node's children sit in a job that Windows kills with Sauri and a
+ * detached PowerShell has no console to run in; what the launcher starts is outside that job (winAfterExitLauncher).
  */
 export function startAfterExit(command: AfterExitCommand): void {
-  const options: SpawnOptions = command.hidden
-    ? {
-        detached: true,
-        stdio: "ignore",
-        windowsHide: true,
-        ...(command.verbatimArguments ? { windowsVerbatimArguments: true } : {}),
-        ...(command.cwd ? { cwd: command.cwd } : {}),
-      }
-    : { detached: true, stdio: "ignore" };
-  const child = spawn(command.command, command.args, options);
+  if (command.hidden) {
+    spawnSync(command.command, command.args, {
+      stdio: "ignore",
+      windowsHide: true,
+      timeout: 60_000,
+      ...(command.verbatimArguments ? { windowsVerbatimArguments: true } : {}),
+      ...(command.cwd ? { cwd: command.cwd } : {}),
+    });
+    return;
+  }
+  const child = spawn(command.command, command.args, { detached: true, stdio: "ignore" });
   child.once("error", () => undefined);
   child.unref();
 }

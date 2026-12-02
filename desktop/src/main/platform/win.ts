@@ -214,17 +214,22 @@ export function winScriptCommand(script: string, cwd: string, env: NodeJS.Proces
 const psQuote = (value: string) => `'${value.replace(/'/g, "''")}'`;
 
 /**
- * Starts a helper script that must outlive Sauri. Node puts every child it does not detach in a job that Windows
- * kills when Sauri exits, and a detached cmd.exe has no console, so each console program it runs would open a window.
- * So a detached, console-less PowerShell starts the script with a hidden console of its own and ends at once.
+ * Starts a helper script that must outlive Sauri. Node puts its children in a job that Windows kills when Sauri exits,
+ * but what they start is not in it (the job lets them break away). So a hidden PowerShell, run to completion by
+ * startAfterExit, starts the script in a console of its own that has no window (CreateNoWindow) and ends at once.
  */
 export function winAfterExitLauncher(script: string, cwd: string, env: NodeJS.ProcessEnv): AfterExitCommand {
   const inner = winScriptCommand(script, cwd, env);
   const command = [
-    `Start-Process -FilePath ${psQuote(inner.command)}`,
-    `-ArgumentList ${psQuote(inner.args.join(" "))}`,
-    `-WorkingDirectory ${psQuote(cwd)} -WindowStyle Hidden`,
-  ].join(" ");
+    "$ProgressPreference = 'SilentlyContinue'",
+    "$i = [System.Diagnostics.ProcessStartInfo]::new()",
+    `$i.FileName = ${psQuote(inner.command)}`,
+    `$i.Arguments = ${psQuote(inner.args.join(" "))}`,
+    `$i.WorkingDirectory = ${psQuote(cwd)}`,
+    "$i.UseShellExecute = $false",
+    "$i.CreateNoWindow = $true",
+    "[void][System.Diagnostics.Process]::Start($i)",
+  ].join("; ");
   return {
     command: w.join(systemRoot(env), "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
     args: ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(command, "utf16le").toString("base64")],
