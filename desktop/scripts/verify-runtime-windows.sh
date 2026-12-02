@@ -4,8 +4,9 @@
 #   verify-runtime-windows.sh <runtime folder>
 #
 # Checks: every Python component imports; PostgreSQL starts on 127.0.0.1 with a password and stops in order;
-# whisper.cpp, llama.cpp and ffmpeg run; every DLL a binary imports is in the runtime or in Windows itself; no torch;
-# the longest path inside the installed app fits the 200-character budget measured from %LOCALAPPDATA%.
+# whisper.cpp, llama.cpp and ffmpeg run; the speaker component finds the 2 voices of the synthetic recording on ONNX
+# Runtime; every DLL a binary imports is in the runtime or in Windows itself; no torch; the longest path of the
+# installed app and of the speaker component fits the 200-character budget measured from %LOCALAPPDATA%.
 set -euo pipefail
 
 R="$(cd "$(cygpath -u "${1:?usage: verify-runtime-windows.sh <runtime folder>}")" && pwd)"
@@ -23,12 +24,15 @@ BUDGET=200
 
 log "python $("$PY" -I -c 'import sys; print(sys.version.split()[0])')"
 for c in core:fastapi,sqlalchemy,asyncpg,alembic,uvicorn,argon2,jwt,aio_pika host-engine:fastapi,uvicorn,httpx \
-         asr-engine:fastapi,uvicorn,pydantic,boto3,httpx llm-engine:fastapi,uvicorn,httpx; do
+         asr-engine:fastapi,uvicorn,pydantic,boto3,httpx llm-engine:fastapi,uvicorn,httpx \
+         diar:fastapi,onnxruntime,umap,hdbscan,sklearn; do
   name="${c%%:*}"; mods="${c#*:}"
   PYTHONPATH="$(win "$R/components/$name")" PYTHONNOUSERSITE=1 PYTHONSAFEPATH=1 "$PY" -c "import $mods" \
     || die "component $name: import $mods failed"
   log "component $name: import $mods ok"
 done
+PYTHONPATH="$(win "$R/components/diar")" PYTHONNOUSERSITE=1 "$PY" -c "import torch" 2>/dev/null \
+  && die "the speaker component can import torch"
 PYTHONPATH="$(win "$R/components/core");$(win "$ROOT/backend")" PYTHONNOUSERSITE=1 "$PY" -c "import app.main, app.worker" \
   || die "the API and the worker do not import with the runtime"
 log "app.main and app.worker import"
@@ -56,6 +60,18 @@ log "ffmpeg"
 "$R/bin/ffmpeg.exe" -nostdin -v error -y -i "$(win "$TMP/a.wav")" -c:a libopus -b:a 24000 -f ogg "$(win "$TMP/a.ogg")"
 "$R/bin/ffprobe.exe" -v error -show_entries format=duration -of csv=p=0 "$(win "$TMP/a.ogg")"
 "$R/bin/ffmpeg.exe" -hide_banner -buildconf | grep -q -- '--enable-gpl' && die "ffmpeg was built with --enable-gpl"
+
+log "speakers (ONNX) on the synthetic two-voice recording"
+"$R/bin/ffmpeg.exe" -nostdin -v error -y -i "$(win "$ROOT/backend/tests/diar_engine/fixtures/two-voices-es.opus")" \
+  -ac 1 -ar 16000 -c:a pcm_s16le "$(win "$TMP/d.wav")"
+cp -r "$ROOT/backend/diar-engine/onnx_diarizer" "$TMP/onnx_diarizer"
+PYTHONPATH="$(win "$TMP");$(win "$R/components/diar")" PYTHONNOUSERSITE=1 NUMBA_CACHE_DIR="$(win "$TMP/numba")" \
+  SAURI_DIAR_ONNX_MODELS="$(win "$R/components/diar/sauri-onnx-models")" "$PY" -c "
+import sys
+from onnx_diarizer import OnnxDiarizer
+r = OnnxDiarizer(mer_cos=0.78, min_duration_on=0.0, min_duration_off=0.0, warmup=False).diarize(sys.argv[1], accurate=True)
+n = len({s['speaker'] for s in r['raw_segments']}); print('speakers:', n); sys.exit(n != 2)" "$(win "$TMP/d.wav")" \
+  || die "the speaker component did not find the 2 voices"
 
 log "torch, path length and DLL imports"
 "$PY" -I - "$(win "$R")" "$PREFIX" "$BUDGET" <<'PY'
@@ -98,7 +114,9 @@ for dirpath, dirs, files in os.walk(root):
     for name in files:
         path = os.path.join(dirpath, name)
         rel = os.path.relpath(path, root)
-        if (len(prefix) + len(rel)) > longest[1]: longest = (rel, len(prefix) + len(rel))
+        # The speaker component is downloaded into %LOCALAPPDATA%\Sauri\components, not installed with the app.
+        shown = ("Sauri\\" if rel.startswith("components" + os.sep + "diar" + os.sep) else prefix) + rel
+        if len(shown) > longest[1]: longest = (shown, len(shown))
         if name.lower().startswith("torch") or os.sep + "torch" + os.sep in path.lower():
             problems.append(f"torch found: {rel}")
         if not name.lower().endswith((".exe", ".dll", ".pyd")): continue
@@ -117,7 +135,7 @@ for dirpath, dirs, files in os.walk(root):
             if low in ("vulkan-1.dll", "nvcuda.dll") or (low.startswith(("cudart64_", "cublas")) and "ggml-cuda" in name):
                 continue
             problems.append(f"{rel} imports {dll}, which is neither next to it nor in Windows")
-print(f"{binaries} binaries checked; longest installed path: {longest[1]} characters ({prefix}{longest[0]})")
+print(f"{binaries} binaries checked; longest path under %LOCALAPPDATA%: {longest[1]} characters ({longest[0]})")
 if longest[1] > budget: problems.append(f"the longest path is {longest[1]} characters (budget {budget})")
 if problems:
     print("\n".join(problems), file=sys.stderr); sys.exit(1)
