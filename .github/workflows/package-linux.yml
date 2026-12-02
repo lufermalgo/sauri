@@ -51,6 +51,7 @@ jobs:
         run: desktop/scripts/package-linux.sh
       - name: Pack the speaker component (the future release asset; the test installs it as if downloaded)
         run: |
+          mkdir -p "$RUNNER_TEMP/diar-pkg"
           desktop/scripts/package-diar-component.sh --version 0.1.0 --out "$RUNNER_TEMP/diar-pkg" \
             | tail -1 > "$RUNNER_TEMP/diar-pkg/catalog-entry.json"
           { echo "### Catalog entry for the Linux speaker component (not added until the asset is published)"
