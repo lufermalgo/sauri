@@ -1,6 +1,6 @@
 // Windows: data under %LOCALAPPDATA%\Sauri (D5), PostgreSQL on loopback TCP (D6), services stopped through stdin
-// (D2/D3), private folders by ACL (D11), the zip updater with a helper that swaps the app after exit (D10) and the
-// uninstall's second pass. Every console program runs hidden from System32 by absolute path.
+// (D2/D3), private folders by ACL (D11), updates through the verified installer (D10) and the uninstall's second
+// pass. Every console program runs hidden from System32 by absolute path.
 import { execFile, execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -12,7 +12,6 @@ import {
   type Platform,
   PlatformError,
   type PortRange,
-  type SwapInfo,
   type UpdateStrategy,
 } from "./types.ts";
 
@@ -40,10 +39,6 @@ export const WIN_INHERITED_VARIABLES = [
 /** NSIS (electron-builder) puts this next to Sauri.exe; the updater keeps it, the uninstall runs it. */
 export const UNINSTALLER = "Uninstall Sauri.exe";
 /** The per-user uninstall entries, where NSIS records InstallLocation and DisplayVersion. */
-const UNINSTALL_KEY = "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall";
-export const SWAP_SCRIPT = "apply-update.cmd";
-export const SWAP_FAILED_FILE = "swap-failed.json";
-export const SWAP_PENDING_FILE = "swap-failed.pending.json";
 
 /** Windows variable names ignore case; a plain copy of the environment does not, so look them up by hand. */
 export function readEnv(env: NodeJS.ProcessEnv, name: string): string | undefined {
@@ -180,76 +175,6 @@ function waitForPid(pid: number, env: NodeJS.ProcessEnv): string[] {
 
 const crlf = (lines: string[]) => `${lines.join("\r\n")}\r\n`;
 
-export interface SwapScriptInput {
-  pid: number;
-  current: string;
-  staged: string;
-  updatesDir: string;
-  version: string;
-  /** The NSIS uninstall entry whose InstallLocation is `current`; null leaves DisplayVersion as it is. */
-  uninstallKey: string | null;
-  env: NodeJS.ProcessEnv;
-}
-
-/**
- * The helper that replaces the app once Sauri has exited (design D10): the running folder cannot be renamed. On a
- * failure the previous folder comes back, `swap-failed.json` tells the next start to restore the database copy, and
- * the previous Sauri opens again.
- */
-export function winSwapScript(input: SwapScriptInput): string {
-  const { pid, env } = input;
-  if (!validPid(pid)) throw new PlatformError("unsafe_path", String(pid));
-  const previous = w.join(w.dirname(input.current), `.${w.basename(input.current)}-previous`);
-  const reg = system32(env, "reg.exe");
-  const ping = `"${system32(env, "PING.EXE")}" -n 2 127.0.0.1 >nul`;
-  return crlf([
-    ...scriptHeader(env),
-    `set "CURRENT=${cmdValue(input.current)}"`,
-    `set "STAGED=${cmdValue(input.staged)}"`,
-    `set "STAGEDROOT=${cmdValue(w.dirname(input.staged))}"`,
-    `set "PREVIOUS=${cmdValue(previous)}"`,
-    `set "UPDATES=${cmdValue(input.updatesDir)}"`,
-    'set "LOG=%UPDATES%\\apply-update.log"',
-    `>"%LOG%" echo waiting for Sauri to close`,
-    ...waitForPid(pid, env),
-    'if exist "%PREVIOUS%" rmdir /s /q "%PREVIOUS%"',
-    'if exist "%PREVIOUS%" goto untouched',
-    // Sauri's helper processes may hold the folder a little longer than the main process.
-    "set /a TRIES=0",
-    ":aside",
-    'move "%CURRENT%" "%PREVIOUS%" >nul 2>&1',
-    'if not exist "%CURRENT%" if exist "%PREVIOUS%\\Sauri.exe" goto inplace',
-    "set /a TRIES+=1",
-    "if %TRIES% geq 30 goto untouched",
-    ping,
-    "goto aside",
-    ":inplace",
-    '>>"%LOG%" echo moving the new version in',
-    'move "%STAGED%" "%CURRENT%" >nul 2>&1',
-    'if not exist "%CURRENT%\\Sauri.exe" goto rollback',
-    `if exist "%PREVIOUS%\\${UNINSTALLER}" copy /y "%PREVIOUS%\\${UNINSTALLER}" "%CURRENT%\\${UNINSTALLER}" >nul`,
-    ...(input.uninstallKey
-      ? [`"${reg}" add "${cmdValue(input.uninstallKey)}" /v DisplayVersion /t REG_SZ /d "${cmdValue(input.version)}" /f >nul 2>&1`]
-      : []),
-    `del /f /q "%UPDATES%\\${SWAP_PENDING_FILE}" >nul 2>&1`,
-    'del /f /q "%UPDATES%\\staged.json" >nul 2>&1',
-    '>>"%LOG%" echo opening the new version',
-    'start "" /D "%CURRENT%" "%CURRENT%\\Sauri.exe"',
-    'rmdir /s /q "%PREVIOUS%"',
-    'rmdir /s /q "%STAGEDROOT%"',
-    '(goto) 2>nul & del /f /q "%~f0"',
-    ":rollback",
-    '>>"%LOG%" echo the new version could not be moved in, putting the previous one back',
-    'if exist "%CURRENT%" rmdir /s /q "%CURRENT%"',
-    'move "%PREVIOUS%" "%CURRENT%" >nul 2>&1',
-    ":untouched",
-    `move /y "%UPDATES%\\${SWAP_PENDING_FILE}" "%UPDATES%\\${SWAP_FAILED_FILE}" >nul 2>&1`,
-    '>>"%LOG%" echo update not applied, opening the previous version',
-    'start "" /D "%CURRENT%" "%CURRENT%\\Sauri.exe"',
-    "exit /b 1",
-  ]);
-}
-
 /**
  * The uninstall's second pass: waits for `pid`, removes each target unless it is a link or junction (its
  * attributes carry "l"; `rmdir /s` never follows one inside the tree), then runs the app's own uninstaller.
@@ -286,87 +211,53 @@ export function winScriptCommand(script: string, cwd: string, env: NodeJS.Proces
   };
 }
 
-// --- updater (D10) ---------------------------------------------------------------------------------------------
+const psQuote = (value: string) => `'${value.replace(/'/g, "''")}'`;
 
-/** PowerShell lists the per-user uninstall entries as `<key>|<InstallLocation>` lines, in UTF-8. */
-export function winUninstallEntriesQuery(env: NodeJS.ProcessEnv): { command: string; args: string[] } {
+/**
+ * Starts a helper script that must outlive Sauri. Node puts every child it does not detach in a job that Windows
+ * kills when Sauri exits, and a detached cmd.exe has no console, so each console program it runs would open a window.
+ * So a detached, console-less PowerShell starts the script with a hidden console of its own and ends at once.
+ */
+export function winAfterExitLauncher(script: string, cwd: string, env: NodeJS.ProcessEnv): AfterExitCommand {
+  const inner = winScriptCommand(script, cwd, env);
+  const command = [
+    `Start-Process -FilePath ${psQuote(inner.command)}`,
+    `-ArgumentList ${psQuote(inner.args.join(" "))}`,
+    `-WorkingDirectory ${psQuote(cwd)} -WindowStyle Hidden`,
+  ].join(" ");
   return {
     command: w.join(systemRoot(env), "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
-    args: [
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
-      `[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-ChildItem '${UNINSTALL_KEY}' | ForEach-Object { $_.Name + '|' + $_.GetValue('InstallLocation') }`,
-    ],
+    args: ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(command, "utf16le").toString("base64")],
+    hidden: true,
+    cwd,
   };
 }
 
-const normalized = (dir: string) => w.resolve(dir.trim().replace(/^"(.*)"$/, "$1")).replace(/\\+$/, "").toLowerCase();
+// --- updater (D10) ---------------------------------------------------------------------------------------------
 
-/** The uninstall entry whose InstallLocation is `installDir` (case and a trailing backslash ignored), or null. */
-export function findUninstallKey(text: string, installDir: string): string | null {
-  const wanted = normalized(installDir);
-  for (const line of text.split(/\r?\n/)) {
-    const bar = line.indexOf("|");
-    if (bar <= 0) continue;
-    const key = line.slice(0, bar).trim();
-    const location = line.slice(bar + 1);
-    if (location.trim() && /^HKEY_CURRENT_USER\\/i.test(key) && normalized(location) === wanted) return key;
-  }
-  return null;
+/** The version electron-builder writes into the installer's version resource ("0.3.0", or "0.3.0.0"), or null. */
+async function installerVersion(file: string): Promise<string | null> {
+  const powershell = w.join(systemRoot(process.env), "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  const query = `(Get-Item -LiteralPath ${psQuote(file)}).VersionInfo.ProductVersion`;
+  const result = await run(powershell, ["-NoProfile", "-NonInteractive", "-Command", query], { windowsHide: true });
+  const match = result.code === 0 ? /^(\d+\.\d+\.\d+)(?:\.0)?$/.exec(result.stdout.trim()) : null;
+  return match ? match[1] : null;
 }
 
-async function uninstallKeyOf(installDir: string, env: NodeJS.ProcessEnv): Promise<string | null> {
-  const query = winUninstallEntriesQuery(env);
-  const result = await run(query.command, query.args, { windowsHide: true });
-  return result.code === 0 ? findUninstallKey(result.stdout, installDir) : null;
-}
-
-async function readBuildVersion(appPath: string): Promise<string | null> {
-  try {
-    const build = JSON.parse(fs.readFileSync(w.join(appPath, "resources", "build.json"), "utf8")) as { version?: unknown };
-    return typeof build.version === "string" ? build.version : null;
-  } catch {
-    return null;
-  }
-}
-
+/**
+ * The verified installer is the staged update, and for now the person runs it (`manualInstall`): the per-user NSIS
+ * installer replaces the app, and the next start migrates the data (migrateOnStart).
+ */
 const update: UpdateStrategy = {
-  assetName: (version) => `Sauri-${version}-win-x64.zip`,
-  async unpack(zip, into) {
-    // electron-builder's zip holds win-unpacked's content: Sauri.exe sits at its root.
-    const tar = system32(process.env, "tar.exe");
-    if ((await run(tar, ["-xf", zip, "-C", into], { windowsHide: true })).code !== 0) return null;
-    return into;
+  assetName: (version) => `Sauri-${version}-win-x64.exe`,
+  unpack: async (file) => (fs.existsSync(file) ? file : null),
+  stagedVersion: installerVersion,
+  bundleMarker: (file) => file,
+  resourcesDir: (file) => w.join(w.dirname(file), "resources"),
+  swap: async () => {
+    throw new PlatformError("unsupported_platform", "Windows installs updates with its installer");
   },
-  stagedVersion: readBuildVersion,
-  bundleMarker: (appPath) => w.join(appPath, "Sauri.exe"),
-  resourcesDir: (appPath) => w.join(appPath, "resources"),
-  /**
-   * Starts the helper that swaps the app after this process exits. Staged apps live at `updates\<version>\app`
-   * (updater.stageRelease), so the updates folder is two levels up.
-   */
-  async swap(current, staged, info?: SwapInfo) {
-    const env = process.env;
-    const updatesDir = w.dirname(w.dirname(staged));
-    const version = info?.version ?? (await readBuildVersion(staged)) ?? "";
-    const pending = { version, backup: info?.backup ?? null };
-    const script = winSwapScript({
-      pid: process.pid,
-      current,
-      staged,
-      updatesDir,
-      version,
-      uninstallKey: await uninstallKeyOf(current, env),
-      env,
-    });
-    fs.writeFileSync(w.join(updatesDir, SWAP_PENDING_FILE), `${JSON.stringify(pending)}\n`, { mode: 0o600 });
-    fs.rmSync(w.join(updatesDir, SWAP_FAILED_FILE), { force: true });
-    const file = w.join(updatesDir, SWAP_SCRIPT);
-    fs.writeFileSync(file, script, { mode: 0o600 });
-    startAfterExit(winScriptCommand(file, updatesDir, env));
-  },
-  relaunchesItself: true,
+  manualInstall: true,
 };
 
 export const win: Platform = {
@@ -491,7 +382,7 @@ export const win: Platform = {
     const script = winSweepScript({ pid, targets, appDir: opts.appDir, env });
     const file = w.join(temp, `sauri-uninstall-${pid}.cmd`);
     fs.writeFileSync(file, script, { mode: 0o600 });
-    return winScriptCommand(file, temp, env);
+    return winAfterExitLauncher(file, temp, env);
   },
   deletesAfterExit: true,
 

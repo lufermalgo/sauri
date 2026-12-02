@@ -1,18 +1,18 @@
 // The Windows desktop integration seen from the modules that use the platform: the PostgreSQL access file, the
-// provider-key store, the development runtime, the updater's swap after exit and the uninstall's second pass.
+// provider-key store, the development runtime, updates by installer and the uninstall's second pass.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defaultFolders, devRuntimeDir, pgDataDir } from "./paths.ts";
 import { mac } from "./platform/mac.ts";
-import { type Platform, type SwapInfo } from "./platform/types.ts";
+import type { Platform } from "./platform/types.ts";
 import { win } from "./platform/win.ts";
 import { portPlan } from "./ports.ts";
 import { engineEnv, ENGINE_NAMES, initDatabase, type ServiceContext, TCP_PG_HBA } from "./services.ts";
 import { RotatingLog } from "./supervisor.ts";
-import { appBundleOf, runUninstall, type UninstallDeps, type UninstallPlan } from "./uninstall.ts";
-import { type ApplyDeps, applyUpdate, backupDir, recoverFailedSwap, type Staged } from "./updater.ts";
+import { appBundleOf, runUninstall, type UninstallDeps, type UninstallPlan, updateTarget } from "./uninstall.ts";
+import { type ApplyDeps, applyUpdate, type Staged } from "./updater.ts";
 
 /** Uses POSIX paths or a shell script; the Windows CI job skips it. */
 const posixOnly = it.runIf(process.platform !== "win32");
@@ -143,91 +143,52 @@ describe("the installed app on Windows", () => {
   });
 });
 
-describe("applying an update on Windows (D10)", () => {
-  function deps(calls: string[], swaps: SwapInfo[]): ApplyDeps {
+describe("updating (D10)", () => {
+  function deps(calls: string[]): ApplyDeps {
     return {
-      processing: async () => 0,
+      processing: async () => {
+        calls.push("processing");
+        return 0;
+      },
       stopServices: async () => void calls.push("stop"),
       startDatabase: async () => void calls.push("db-start"),
       stopDatabase: async () => void calls.push("db-stop"),
       migrate: async () => true,
       restartServices: async () => void calls.push("restart"),
-      swap: async (_current, _staged, info) => void swaps.push(info),
+      swap: async () => void calls.push("swap"),
       applied: (version) => void calls.push(`applied ${version}`),
-      relaunch: (restart) => void calls.push(restart ? "relaunch" : "quit"),
+      relaunch: () => void calls.push("relaunch"),
       log: () => undefined,
     };
   }
 
-  async function apply(platform: Platform) {
+  async function apply(bundle: { path: string; writable: boolean } | null) {
     const databaseDir = path.join(dir, "Database");
     fs.mkdirSync(path.join(databaseDir, "pgdata"), { recursive: true });
     fs.writeFileSync(path.join(databaseDir, "pgdata", "PG_VERSION"), "16\n");
-    const staged: Staged = { version: "0.3.0", appPath: path.join(dir, "updates", "0.3.0", "app"), zipPath: "z", sha256: "" };
+    const zipPath = path.join(dir, "updates", "0.3.0", "Sauri-0.3.0-win-x64.exe");
+    const staged: Staged = { version: "0.3.0", appPath: zipPath, zipPath, sha256: "" };
     const calls: string[] = [];
-    const swaps: SwapInfo[] = [];
-    const result = await applyUpdate({
-      staged,
-      bundle: { path: path.join(dir, "Programs", "Sauri"), writable: true },
-      databaseDir,
-      fromVersion: "0.2.5",
-      deps: deps(calls, swaps),
-      platform,
-    });
-    return { result, calls, swaps, databaseDir };
+    const result = await applyUpdate({ staged, bundle, databaseDir, fromVersion: "0.2.5", deps: deps(calls) });
+    return { result, calls, zipPath, databaseDir };
   }
 
-  it("migrates first, hands the swap helper the version and the database copy, then only quits", async () => {
-    const { result, calls, swaps, databaseDir } = await apply(win);
+  it("has nothing to swap on Windows: the person runs the verified installer, and no data is touched", async () => {
+    expect(updateTarget(`${LOCAL}\\Programs\\Sauri\\Sauri.exe`, true, win, WIN_ENV)).toBeNull();
+    const { result, calls, zipPath, databaseDir } = await apply(null);
+    expect(result).toEqual({ ok: false, reason: "not_writable", detail: zipPath });
+    expect(calls).toEqual([]);
+    expect(fs.existsSync(path.join(databaseDir, "backups"))).toBe(false);
+  });
+
+  posixOnly("still swaps the .app in place and relaunches on macOS, as before", async () => {
+    const app = path.join(dir, "Sauri.app");
+    fs.mkdirSync(path.join(app, "Contents", "MacOS"), { recursive: true });
+    const bundle = updateTarget(path.join(app, "Contents", "MacOS", "Sauri"), true, mac);
+    expect(bundle).toEqual({ path: app, writable: true });
+    const { result, calls } = await apply(bundle);
     expect(result).toEqual({ ok: true, version: "0.3.0" });
-    expect(swaps).toEqual([{ version: "0.3.0", backup: backupDir(databaseDir, "0.2.5") }]);
-    expect(calls).toEqual(["stop", "db-start", "db-stop", "applied 0.3.0", "quit"]);
-  });
-
-  it("relaunches itself on macOS", async () => {
-    expect((await apply(mac)).calls.at(-1)).toBe("relaunch");
-  });
-});
-
-describe("a swap that failed after exit", () => {
-  function database(): { databaseDir: string; backup: string; updatesDir: string } {
-    const databaseDir = path.join(dir, "Database");
-    const backup = backupDir(databaseDir, "0.2.5");
-    fs.mkdirSync(path.join(databaseDir, "pgdata"), { recursive: true });
-    fs.writeFileSync(path.join(databaseDir, "pgdata", "PG_VERSION"), "migrated for 0.3.0\n");
-    fs.mkdirSync(backup, { recursive: true });
-    fs.writeFileSync(path.join(backup, "PG_VERSION"), "as 0.2.5 left it\n");
-    const updatesDir = path.join(dir, "updates");
-    fs.mkdirSync(updatesDir);
-    return { databaseDir, backup, updatesDir };
-  }
-
-  it("restores pgdata from the copy made before the migration and forgets the report", () => {
-    const { databaseDir, backup, updatesDir } = database();
-    fs.writeFileSync(path.join(updatesDir, "swap-failed.json"), JSON.stringify({ version: "0.3.0", backup }));
-    const lines: string[] = [];
-    expect(recoverFailedSwap({ updatesDir, databaseDir, log: (line) => lines.push(line) })).toEqual({ version: "0.3.0", restored: true });
-    expect(fs.readFileSync(path.join(databaseDir, "pgdata", "PG_VERSION"), "utf8")).toBe("as 0.2.5 left it\n");
-    expect(fs.existsSync(path.join(updatesDir, "swap-failed.json"))).toBe(false);
-    expect(fs.existsSync(backup)).toBe(true);
-    expect(lines[0]).toContain("0.3.0 was not applied");
-  });
-
-  it("restores nothing from a folder outside <database>/backups", () => {
-    const { databaseDir, updatesDir } = database();
-    const elsewhere = path.join(dir, "pgdata-elsewhere");
-    fs.mkdirSync(elsewhere);
-    for (const backup of [elsewhere, path.join(databaseDir, "backups", "..", "pgdata"), 42]) {
-      fs.writeFileSync(path.join(updatesDir, "swap-failed.json"), JSON.stringify({ version: "0.3.0", backup }));
-      expect(recoverFailedSwap({ updatesDir, databaseDir, log: () => undefined })).toEqual({ version: "0.3.0", restored: false });
-    }
-    expect(fs.readFileSync(path.join(databaseDir, "pgdata", "PG_VERSION"), "utf8")).toBe("migrated for 0.3.0\n");
-  });
-
-  it("does nothing when no swap failed", () => {
-    const { databaseDir, updatesDir } = database();
-    expect(recoverFailedSwap({ updatesDir, databaseDir, log: () => undefined })).toBeNull();
-    expect(recoverFailedSwap({ updatesDir: path.join(dir, "none"), databaseDir, log: () => undefined })).toBeNull();
+    expect(calls).toEqual(["processing", "stop", "db-start", "db-stop", "swap", "applied 0.3.0", "relaunch"]);
   });
 });
 

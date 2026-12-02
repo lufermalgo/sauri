@@ -55,19 +55,11 @@ export interface StopCommand {
   env: Record<string, string>;
 }
 
-/** What a swap that finishes after this process exits needs to report a failure (Windows, design D10). */
-export interface SwapInfo {
-  /** The version being installed. */
-  version: string;
-  /** The pgdata copy made before the migration; restored on the next start when the swap fails. */
-  backup: string;
-}
-
 /** A detached command that runs after this process exits (the uninstall's second pass). */
 export interface AfterExitCommand {
   command: string;
   args: string[];
-  /** Windows: started hidden and not detached, so the console programs it runs never open a window. */
+  /** Windows: started detached and with no window (see winAfterExitLauncher). */
   hidden?: boolean;
   /** Windows: `args` are already quoted for cmd.exe and pass as they are. */
   verbatimArguments?: boolean;
@@ -82,7 +74,7 @@ export interface PortRange {
 }
 
 export interface UpdateStrategy {
-  /** The release asset this platform installs: "Sauri-<v>-mac-arm64.zip", "Sauri-<v>-win-x64.zip"… */
+  /** The release asset this platform installs: "Sauri-<v>-mac-arm64.zip", "Sauri-<v>-win-x64.exe"… */
   assetName(version: string): string;
   /** Unpacks a verified zip into the empty folder `into`; the staged app's path, or null when it cannot be unpacked. */
   unpack(zip: string, into: string): Promise<string | null>;
@@ -92,13 +84,10 @@ export interface UpdateStrategy {
   bundleMarker(appPath: string): string;
   /** Where an app carries its runtime, sources and portal (`Contents/Resources` on macOS). */
   resourcesDir(appPath: string): string;
-  /**
-   * Puts the staged app in place of the current one; the old one comes back when that fails. Where the running app
-   * cannot be replaced (`relaunchesItself`), it only starts a helper that does it once this process has exited.
-   */
-  swap(current: string, staged: string, info?: SwapInfo): Promise<void>;
-  /** True when the swap's helper opens the new version itself, so the app only quits (absent: false). */
-  readonly relaunchesItself?: boolean;
+  /** Puts the staged app in place of the current one; the old one comes back when that fails. */
+  swap(current: string, staged: string): Promise<void>;
+  /** True where the person installs the staged update by hand (Windows, for now): nothing is swapped in place. */
+  readonly manualInstall?: boolean;
 }
 
 export interface Platform {

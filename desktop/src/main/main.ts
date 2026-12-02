@@ -42,7 +42,7 @@ import {
 } from "./services.ts";
 import { releaseSource } from "./releases.ts";
 import { UpdateController } from "./update-menu.ts";
-import { type ApplyDeps, migrateOnStart, recoverFailedSwap, swapBundle } from "./updater.ts";
+import { type ApplyDeps, migrateOnStart, swapBundle } from "./updater.ts";
 import { SetupController } from "./setup.ts";
 import { fetchLocalStatus } from "./status.ts";
 import { RotatingLog } from "./supervisor.ts";
@@ -50,6 +50,7 @@ import { SauriTray, trayStatus } from "./tray.ts";
 import {
   afterExitSweep,
   appBundleOf,
+  updateTarget,
   type FolderTarget,
   internalPaths,
   planUninstall,
@@ -304,15 +305,14 @@ function updateDeps(): Omit<ApplyDeps, "log"> {
     swap: swapBundle,
     applied: (version) => {
       update({ appVersionOfData: version });
-      // On Windows the swap helper still needs the staged app there; it cleans up after itself.
-      if (!platform.update.relaunchesItself) fs.rmSync(paths.updatesDir, { recursive: true, force: true });
+      fs.rmSync(paths.updatesDir, { recursive: true, force: true });
     },
-    relaunch: (restart) => {
+    relaunch: () => {
       quitting = true;
       updater?.stop();
       tray?.destroy();
       log.close();
-      if (restart) app.relaunch({ execPath: process.execPath, args: process.argv.slice(1) });
+      app.relaunch({ execPath: process.execPath, args: process.argv.slice(1) });
       app.exit(0);
     },
   };
@@ -325,7 +325,7 @@ function createUpdater(): UpdateController {
     source: app.isPackaged ? releaseSource() : null,
     updatesDir: paths.updatesDir,
     databaseDir: () => config.paths?.database ?? null,
-    bundle: () => appBundleOf(process.execPath, app.isPackaged),
+    bundle: () => updateTarget(process.execPath, app.isPackaged),
     autoCheck: () => config.autoUpdate,
     saveAutoCheck: (on) => update({ autoUpdate: on }),
     locale,
@@ -458,20 +458,6 @@ async function startServices(): Promise<void> {
   }
   const busy = await unavailablePorts(startupPortsToCheck(ports), platform);
   if (busy.length > 0) return showError(t(locale(), "error.ports", { ports: busy.join(", ") }));
-  if (!core?.databaseRunning) {
-    // Windows: an update swapped after the last exit did not go in; its data migration is undone before anything starts.
-    const failedSwap = recoverFailedSwap({ updatesDir: paths.updatesDir, databaseDir: folders.database, log: (line) => log.line(line) });
-    // Without a copy to restore, the startup migration below reports the problem instead.
-    if (failedSwap?.restored) {
-      update({ appVersionOfData: app.getVersion() });
-      void dialog.showMessageBox({
-        type: "warning",
-        message: t(locale(), "update.failed.title"),
-        detail: t(locale(), "update.failed.generic"),
-        buttons: [t(locale(), "update.ok")],
-      });
-    }
-  }
   try {
     checkDatabaseAddress(paths);
   } catch (error) {
