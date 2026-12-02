@@ -277,6 +277,19 @@ def install_shutdown(loop: asyncio.AbstractEventLoop, callback: Callable[[], Non
         _watch_stdin(from_thread)
 
 
+_watching_for_uvicorn = False
+
+
+def watch_stdin_for_shutdown() -> None:
+    """For a uvicorn service: with ``SAURI_STOP_ON_STDIN_EOF=1``, the end of ``stdin`` stops it as Ctrl+C would,
+    through uvicorn's own orderly shutdown. Call it from the app's lifespan; later calls do nothing."""
+    global _watching_for_uvicorn
+    if _watching_for_uvicorn or os.environ.get(STOP_ON_STDIN_EOF_ENV) != "1":
+        return
+    _watching_for_uvicorn = True
+    _watch_stdin(lambda: signal.raise_signal(signal.SIGINT))
+
+
 def _watch_stdin(on_eof: Callable[[], None]) -> None:
     stream = sys.stdin.buffer if sys.stdin is not None else None
 

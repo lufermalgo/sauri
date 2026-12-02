@@ -370,8 +370,12 @@ def test_default_store_is_the_file_store_when_forced_or_off_macos(
     store = default_secret_store()
     assert isinstance(store, FileSecretStore) and store.root == tmp_path / ".config" / "sauri" / "secrets"
     monkeypatch.delenv("SAURI_SECRET_STORE")
+    # Windows gets DPAPI (a file store that encrypts); any other system without a keyring gets plain private files.
     monkeypatch.setattr(sys, "platform", "win32")
-    assert isinstance(default_secret_store(), FileSecretStore)
+    assert isinstance(default_secret_store(), secrets_module.DpapiSecretStore)
+    monkeypatch.setattr(sys, "platform", "freebsd")
+    store = default_secret_store()
+    assert type(store) is FileSecretStore
 
 
 @KEYCHAIN_FAKE
@@ -488,3 +492,43 @@ def test_linux_uses_the_keyring_when_it_answers_and_never_plain_files(
     assert isinstance(default_secret_store(), NoKeyringSecretStore)
     monkeypatch.setenv("SAURI_SECRET_STORE", "secret-service")
     assert isinstance(default_secret_store(), SecretServiceStore)
+
+
+# --- Windows: DPAPI (Windows/Linux spec, Requirement 10.1; design D11) ------------------------------------------
+
+WINDOWS_ONLY = pytest.mark.skipif(sys.platform != "win32", reason="DPAPI exists only on Windows")
+
+
+def test_the_desktop_app_can_place_the_file_store_in_its_own_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SAURI_SECRETS_DIR", str(tmp_path / "app" / "secrets"))
+    assert FileSecretStore().root == tmp_path / "app" / "secrets"
+
+
+@WINDOWS_ONLY
+@SLOW
+@given(st.text(min_size=1, max_size=16 * 1024).map(lambda text: "KEY-" + text))
+def test_property_11_dpapi_round_trips_keys_up_to_16_kib_and_never_stores_them_in_clear(key: str) -> None:
+    with tempfile.TemporaryDirectory() as folder:
+        store = secrets_module.DpapiSecretStore(Path(folder) / "secrets")
+        record = SecretRecord(key=key, origin=ORIGIN)
+        store.put(REF, record)
+        assert store.get(REF) == record
+        (path,) = (Path(folder) / "secrets").iterdir()
+        stored = path.read_bytes()
+        assert key.encode() not in stored and ORIGIN.encode() not in stored
+
+
+@WINDOWS_ONLY
+def test_a_dpapi_file_copied_into_the_plain_store_does_not_open(tmp_path: Path) -> None:
+    secrets_module.DpapiSecretStore(tmp_path).put(REF, SecretRecord(key="k" * 20, origin=ORIGIN))
+    with pytest.raises(SecretUnavailableError):
+        FileSecretStore(tmp_path).get(REF)
+
+
+@WINDOWS_ONLY
+def test_default_store_on_windows_is_dpapi(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("SAURI_SECRET_STORE", raising=False)
+    monkeypatch.setenv("SAURI_SECRETS_DIR", str(tmp_path))
+    assert isinstance(default_secret_store(), secrets_module.DpapiSecretStore)

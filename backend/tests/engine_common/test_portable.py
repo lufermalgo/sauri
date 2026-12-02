@@ -321,3 +321,39 @@ async def test_install_shutdown_in_process_keeps_the_callback_on_the_loop_thread
     finally:
         for sig in (signal.SIGINT, signal.SIGTERM):
             loop.remove_signal_handler(sig)
+
+
+UVICORN_APP = """
+    from contextlib import asynccontextmanager
+    from fastapi import FastAPI
+    from sauri_engine_common.portable import watch_stdin_for_shutdown
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        watch_stdin_for_shutdown()
+        print("serving", flush=True)
+        yield
+        print("stopped in order", flush=True)
+
+    app = FastAPI(lifespan=lifespan)
+"""
+
+
+def test_a_uvicorn_service_stops_in_order_when_stdin_ends(tmp_path: Path) -> None:
+    (tmp_path / "stdin_app.py").write_text(textwrap.dedent(UVICORN_APP))
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(ENGINE_COMMON), str(tmp_path)]),
+           portable.STOP_ON_STDIN_EOF_ENV: "1"}
+    child = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "stdin_app:app", "--host", "127.0.0.1", "--port", "0"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
+    )
+    assert child.stdout is not None and child.stdin is not None
+    lines: list[str] = []
+    for line in child.stdout:
+        lines.append(line)
+        if "serving" in line:
+            break
+    child.stdin.close()
+    assert child.wait(timeout=30) == 0
+    lines += child.stdout.readlines()
+    assert any("stopped in order" in line for line in lines), "".join(lines)
