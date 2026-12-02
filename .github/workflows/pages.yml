@@ -25,6 +25,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The Spanish and English pages each carry the release config; publishing two different versions is refused.
+      - name: Check that both pages offer the same release
+        run: |
+          block() { sed -n '/<script id="sauri-release"/,/<\/script>/p' "$1"; }
+          test -n "$(block landing/index.html)"
+          diff <(block landing/index.html) <(block landing/en/index.html)
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -134,7 +134,9 @@ checked against the upstream file before it is merged.
 
 ## 6. Update the landing
 
-The release config is a JSON block at the top of `landing/index.html` (`<script id="sauri-release">`):
+The release config is a JSON block at the top of `landing/index.html` (`<script id="sauri-release">`). The English
+page `landing/en/index.html` carries the same block: edit both the same way (the Landing workflow refuses to publish
+when they differ).
 
 | Field | Value |
 |---|---|
@@ -143,16 +145,18 @@ The release config is a JSON block at the top of `landing/index.html` (`<script 
 | `fileSize` | the `.dmg` size as Finder shows it, e.g. `272 MB` |
 | `sha256` | the hex from `Sauri-<v>-mac-arm64.dmg.sha256` |
 
-Leave a value empty rather than guessing; the page hides what is empty. When `styles.css`, `tokens.css`, `release.js`
-or `motion.js` change, bump their `?v=` value in `index.html`, `privacidad.html` and `404.html`. Merge to `main`; the
+Leave a value empty rather than guessing; the page hides what is empty. When `styles.css`, `tokens.css`, `release.js`,
+`motion.js` or `lang.js` change, bump their `?v=` value in `index.html`, `en/index.html`, `privacidad.html` and
+`404.html`. Merge to `main`; the
 Pages workflow deploys. Then check that every link answers 200:
 
 ```bash
 base=https://lufermalgo.github.io/sauri/
-{ echo "$base"; echo "${base}sitemap.xml"
+{ echo "$base"; echo "${base}en/"; echo "${base}sitemap.xml"
   for p in index.html privacidad.html; do
     grep -oE '(href|src)="[^"#:]+"' "landing/$p" | sed -E "s|^[a-z]+=\"([^\"]+)\"$|$base\1|"; done
-  grep -ohE 'https://(lufermalgo\.github\.io|github\.com/lufermalgo)/[^"]+' landing/index.html
+  grep -oE '(href|src)="[^"#:]+"' landing/en/index.html | sed -E "s|^[a-z]+=\"([^\"]+)\"$|${base}en/\1|"
+  grep -ohE 'https://(lufermalgo\.github\.io|github\.com/lufermalgo)/[^"]+' landing/index.html landing/en/index.html
 } | sort -u | while read -r u; do printf '%s %s\n' "$(curl -s -o /dev/null -L -w '%{http_code}' "$u")" "$u"; done
 ```
 

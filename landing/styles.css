@@ -194,6 +194,32 @@ code { font-family: var(--lp-font-mono); font-size: 0.88em; padding: 2px 6px; bo
 .icon-link:hover { color: var(--ds-fg); background: var(--ds-fill); }
 .icon--filled { fill: currentColor; stroke: none; }
 
+/* Language: an ES | EN switch in the header and a one-line hint for visitors whose browser prefers the other page */
+.lang-switch {
+  display: inline-flex; align-items: center; gap: 2px; padding: 3px; flex: none;
+  border: 1px solid var(--ds-border); border-radius: var(--lp-pill); background: var(--ds-surface);
+}
+.lang-switch a {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; padding: 0 8px;
+  border-radius: var(--lp-pill); color: var(--ds-fg-muted); font-size: var(--lp-text-sm); font-weight: 600; letter-spacing: 0.02em;
+  text-decoration: none; transition: background-color 180ms var(--lp-ease), color 180ms var(--lp-ease);
+}
+.lang-switch a:hover { color: var(--ds-fg); background: var(--ds-fill); }
+.lang-switch a[aria-current="page"] { color: var(--ds-accent-soft-fg); background: var(--ds-accent-soft); }
+/* On a narrow phone the GitHub icon makes room for the switch; GitHub stays linked in the footer. */
+@media (max-width: 419px) { .site-header__actions .icon-link { display: none; } }
+.lang-hint {
+  display: flex; align-items: center; justify-content: center; gap: var(--lp-3); padding: 6px var(--lp-gutter);
+  background: var(--ds-accent-soft); color: var(--ds-accent-soft-fg); font-size: var(--lp-text-sm); text-align: center;
+}
+.lang-hint p { margin: 0; }
+.lang-hint a { color: inherit; font-weight: 600; white-space: nowrap; }
+.lang-hint__close {
+  display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: none;
+  border: 0; border-radius: var(--lp-pill); background: transparent; color: inherit; cursor: pointer;
+}
+.lang-hint__close:hover { background: var(--ds-fill); }
+
 /* Hero */
 .hero { position: relative; isolation: isolate; padding-top: clamp(48px, 7vw, 88px); overflow: hidden; }
 .hero::before {

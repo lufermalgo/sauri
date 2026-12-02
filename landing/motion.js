@@ -6,6 +6,9 @@
 // 3. The header menu marks the section being read.
 (function () {
   var reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var en = document.documentElement.lang === "en";
+  var playLabel = en ? "Play animation" : "Reproducir animación";
+  var pauseLabel = en ? "Pause animation" : "Pausar animación";
 
   document.querySelectorAll("video.motion").forEach(function (video) {
     var scope = video.closest(".showcase__media") || video.parentElement;
@@ -15,7 +18,7 @@
     function sync() {
       if (!toggle) return;
       toggle.hidden = false;
-      toggle.textContent = paused ? "Reproducir animación" : "Pausar animación";
+      toggle.textContent = paused ? playLabel : pauseLabel;
       toggle.setAttribute("aria-pressed", String(paused));
     }
 
