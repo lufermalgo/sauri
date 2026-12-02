@@ -1,6 +1,6 @@
 // One supervised child process: spawn, readiness through its health check, restart with a growing wait
 // (1 s to 30 s) after a crash, and a log rotated at 20 MB. Follows APX's core-process.ts.
-import { type ChildProcess, execFile, spawn } from "node:child_process";
+import { type ChildProcess, execFile, spawn, spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
@@ -73,6 +73,15 @@ export interface ServiceSpec {
   killGroup?: boolean;
   /** Where the platform cannot signal (Windows), the program that stops this service in order. */
   stopCommand?: StopCommand;
+  /** Run before a forced stop: what ends a server the service started outside its own process tree (Windows). */
+  forceStopCommand?: StopCommand;
+}
+
+/** A forced stop: the service's own last resort first, then the process (tree). */
+function forceStopService(spec: ServiceSpec, pid: number, group: boolean, platform: Platform): void {
+  const last = spec.forceStopCommand;
+  if (last) spawnSync(last.command, last.args, { env: last.env, stdio: "ignore", windowsHide: true, timeout: 30_000 });
+  platform.forceStop(pid, group);
 }
 
 export interface SupervisorOptions {
@@ -126,7 +135,7 @@ export async function reapStale(spec: ServiceSpec, log: RotatingLog, platform: P
       );
       const until = Date.now() + (asked ? (spec.stopTimeoutMs ?? 10_000) : 0);
       while (isAlive(pid) && Date.now() < until) await sleep(100);
-      if (isAlive(pid)) platform.forceStop(pid, group);
+      if (isAlive(pid)) forceStopService(spec, pid, group, platform);
     }
   }
   fs.rmSync(spec.pidFile, { force: true });
@@ -286,7 +295,7 @@ export class Supervisor extends EventEmitter {
       const pid = child.pid;
       const group = this.spec.killGroup !== false;
       const platform = this.platform;
-      const force = setTimeout(() => platform.forceStop(pid, group), this.spec.stopTimeoutMs ?? 10_000);
+      const force = setTimeout(() => forceStopService(this.spec, pid, group, platform), this.spec.stopTimeoutMs ?? 10_000);
       child.once("exit", () => {
         clearTimeout(force);
         // Helpers in the service's group must not outlive it.
@@ -296,7 +305,7 @@ export class Supervisor extends EventEmitter {
       const stopCommand = this.spec.stopCommand;
       if (!platform.requestStop({ pid, child }, { signal: this.spec.stopSignal ?? "SIGTERM", group, stopCommand })) {
         clearTimeout(force);
-        platform.forceStop(pid, group);
+        forceStopService(this.spec, pid, group, platform);
       }
     });
     return this.stopping;

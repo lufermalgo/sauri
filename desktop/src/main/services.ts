@@ -297,14 +297,15 @@ function postgresListenArgs(ctx: ServiceContext): string[] {
   return ["-k", ctx.paths.runDir, "-p", port, "-c", "listen_addresses=", "-c", "unix_socket_permissions=0700"];
 }
 
+/** Where the PostgreSQL watcher is (dist/pg-watch.cjs, next to the bundled main process). */
+export const PG_WATCH_SCRIPT = path.join(import.meta.dirname, "pg-watch.cjs");
+
 export function postgresSpec(ctx: ServiceContext): ServiceSpec {
   const pgdata = pgDataDir(ctx.folders);
   const listen = postgresListenArgs(ctx);
   const env = baseEnv(ctx);
-  return {
+  const common = {
     name: "postgres",
-    command: exe(ctx, ["pg", "bin"], "postgres"),
-    args: ["-D", pgdata, ...listen],
     env,
     logFile: path.join(ctx.paths.logsDir, "postgres.log"),
     pidFile: path.join(ctx.paths.runDir, "postgres.pid"),
@@ -316,14 +317,35 @@ export function postgresSpec(ctx: ServiceContext): ServiceSpec {
         env,
         platformOf(ctx),
       ),
-    // SIGINT is PostgreSQL's fast shutdown; only the postmaster is signalled.
-    stopSignal: "SIGINT",
     stopTimeoutMs: 30_000,
     killGroup: false,
-    // Windows has no signals: the same fast shutdown through pg_ctl.
-    ...(platformOf(ctx).database.transport === "tcp"
-      ? { stopCommand: { command: exe(ctx, ["pg", "bin"], "pg_ctl"), args: ["stop", "-D", pgdata, "-m", "fast", "-w"], env } }
-      : {}),
+  };
+  if (platformOf(ctx).database.transport !== "tcp") {
+    // SIGINT is PostgreSQL's fast shutdown; only the postmaster is signalled.
+    return { ...common, command: exe(ctx, ["pg", "bin"], "postgres"), args: ["-D", pgdata, ...listen], stopSignal: "SIGINT" };
+  }
+  // Windows: PostgreSQL will not run under an elevated token, and only pg_ctl drops it; pg_ctl exits once the server
+  // is up, so the supervised process is a watcher that starts the server through it and waits for it (pg-watch.ts).
+  const pgCtl = exe(ctx, ["pg", "bin"], "pg_ctl");
+  const serverLogs = path.join(ctx.paths.logsDir, "postgres");
+  const options = [
+    ...listen,
+    // The server's own log, rotated daily over a week, under Sauri's logs (one file per weekday, overwritten).
+    "-c", "logging_collector=on",
+    "-c", `"log_directory=${serverLogs.replace(/\\/g, "/")}"`,
+    "-c", "log_filename=postgresql-%a.log",
+    "-c", "log_rotation_age=1440",
+    "-c", "log_rotation_size=0",
+    "-c", "log_truncate_on_rotation=on",
+  ].join(" ");
+  const config = { pgCtl: [pgCtl], pgdata, options, startLog: path.join(serverLogs, "start.log") };
+  return {
+    ...common,
+    command: process.execPath,
+    args: [PG_WATCH_SCRIPT, JSON.stringify(config)],
+    env: { ...env, ELECTRON_RUN_AS_NODE: "1" },
+    stopCommand: { command: pgCtl, args: ["stop", "-D", pgdata, "-m", "fast", "-w"], env },
+    forceStopCommand: { command: pgCtl, args: ["stop", "-D", pgdata, "-m", "immediate", "-w"], env },
   };
 }
 
