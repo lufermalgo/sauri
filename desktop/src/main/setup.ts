@@ -1,14 +1,25 @@
 // Setup phase A (Requirement 6): hardware, name and folders, then initdb + bootstrap of the local user. Each answer
 // is saved at once, so a setup interrupted at any point resumes at the pending step.
 import fs from "node:fs";
-import os from "node:os";
+import osModule from "node:os";
 import path from "node:path";
 import { type BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain } from "electron";
 import { currentTextOs, type Locale, type MessageKey, t } from "../i18n.ts";
 import { CHANNELS, type FinishResult, type SetupState, validateName, type View } from "../shared/setup-api.ts";
 import { type AppConfig, setupFolders } from "./config.ts";
 import { inspectFolders, prepareFolders } from "./folders.ts";
-import { type CatalogModel, checkHardware, freeBytes, type HardwareReport, macosVersion } from "./hardware.ts";
+import {
+  type CatalogModel,
+  checkHardware,
+  freeBytes,
+  glibcVersion,
+  type HardwareInput,
+  type HardwareOs,
+  type HardwareReport,
+  linuxDistro,
+  macosVersion,
+  windowsLabel,
+} from "./hardware.ts";
 import { type AppPaths, FOLDER_KINDS, type FolderKind, type UserFolders } from "./paths.ts";
 import {
   bootstrapLocalUser,
@@ -39,27 +50,68 @@ export interface SetupDeps {
 }
 
 interface RuntimeManifest {
-  minimum_macos: string;
-  downloadable_size_mb: number;
+  minimum_macos?: string;
+  minimum_windows?: string;
+  minimum_glibc?: string;
+  downloadable_size_mb?: number;
+}
+
+/** What the hardware check reads from the running system; tests stand in another one. */
+export interface SystemProbe {
+  os: HardwareOs;
+  arch: string;
+  release(): string;
+  macosVersion(): string;
+  glibcVersion(): string;
+  distro(): ReturnType<typeof linuxDistro>;
+  totalmem(): number;
+  freeBytes(dir: string): number;
+}
+
+export const liveProbe = (): SystemProbe => ({
+  os: process.platform === "win32" ? "win" : process.platform === "linux" ? "linux" : "mac",
+  arch: process.arch,
+  release: () => osModule.release(),
+  macosVersion,
+  glibcVersion,
+  distro: () => linuxDistro(),
+  totalmem: () => osModule.totalmem(),
+  freeBytes,
+});
+
+/** The system's version, its readable form and the manifest's minimum, per system. */
+function systemFacts(manifest: RuntimeManifest, probe: SystemProbe): Pick<HardwareInput, "osVersion" | "osLabel" | "minimumOs" | "minimumLabel" | "distro"> {
+  if (probe.os === "win") {
+    const minimum = manifest.minimum_windows ?? "";
+    return { osVersion: probe.release(), osLabel: windowsLabel(probe.release()), minimumOs: minimum, minimumLabel: minimum && windowsLabel(minimum) };
+  }
+  if (probe.os === "linux") {
+    const distro = probe.distro();
+    const glibc = probe.glibcVersion();
+    const minimum = manifest.minimum_glibc ?? "";
+    return { osVersion: glibc, osLabel: distro?.name || `glibc ${glibc}`, minimumOs: minimum, minimumLabel: minimum && `glibc ${minimum}`, distro: distro ?? undefined };
+  }
+  const version = probe.macosVersion();
+  return { osVersion: version, osLabel: version, minimumOs: manifest.minimum_macos ?? "" };
 }
 
 function readJson<T>(file: string): T {
   return JSON.parse(fs.readFileSync(file, "utf8")) as T;
 }
 
-export function hardwareReport(layout: Layout, home: string): HardwareReport {
+export function hardwareReport(layout: Layout, home: string, probe: SystemProbe = liveProbe()): HardwareReport {
   const manifest = readJson<RuntimeManifest>(path.join(layout.runtimeDir, "runtime-manifest.json"));
   const catalog = readJson<{ models: CatalogModel[] }>(
     path.join(layout.sourceRoot, "scripts", "engines", "model-catalog.json"),
   );
   return checkHardware({
-    arch: process.arch,
-    macosVersion: macosVersion(),
-    memoryBytes: os.totalmem(),
-    diskFreeBytes: freeBytes(home),
-    minimumMacos: manifest.minimum_macos,
+    os: probe.os,
+    arch: probe.arch,
+    ...systemFacts(manifest, probe),
+    memoryBytes: probe.totalmem(),
+    diskFreeBytes: probe.freeBytes(home),
     models: catalog.models,
-    componentsBytes: Math.round(manifest.downloadable_size_mb * 1e6),
+    componentsBytes: Math.round((manifest.downloadable_size_mb ?? 0) * 1e6),
   });
 }
 
