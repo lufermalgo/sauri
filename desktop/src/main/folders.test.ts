@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { inspectFolder, inspectFolders, prepareFolders } from "./folders.ts";
 import {
   appPaths,
@@ -14,6 +14,12 @@ import {
   type UserFolders,
   writeMarker,
 } from "./paths.ts";
+
+// These cases pin macOS behaviour: the default platform is macOS on any host (Linux CI included).
+vi.mock("./platform/index.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./platform/index.ts")>();
+  return { ...actual, currentPlatform: () => actual.mac };
+});
 
 let dir: string;
 const INSTALL = "11111111-2222-4333-8444-555555555555";

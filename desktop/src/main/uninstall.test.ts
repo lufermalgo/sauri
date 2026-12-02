@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appPaths, type AppPaths, defaultFolders, type UserFolders, writeMarker } from "./paths.ts";
 import {
   afterExitSweep,
@@ -19,6 +19,12 @@ import {
   withinOwnedRoots,
 } from "./uninstall.ts";
 import { mac, type Platform, win } from "./platform/index.ts";
+
+// These cases pin macOS behaviour: the default platform is macOS on any host (Linux CI included).
+vi.mock("./platform/index.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./platform/index.ts")>();
+  return { ...actual, currentPlatform: () => actual.mac };
+});
 
 const INSTALL = "11111111-2222-4333-8444-555555555555";
 const APP_ID = "com.sauri.desktop";
