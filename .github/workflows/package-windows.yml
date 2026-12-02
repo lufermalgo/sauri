@@ -19,10 +19,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: package-windows-${{ github.ref }}
-  cancel-in-progress: false
-
 env:
   VULKAN_SDK_VERSION: "1.4.363.1"
   VULKAN_SDK_SHA256: "c02932bd9a968b22d404536108adaacac908c081cd6b0113f5bfefc523dd0a6a"
