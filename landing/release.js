@@ -4,6 +4,13 @@
 // placeholder one they are disabled and read «Disponible pronto». The extension becomes «Agregar a Chrome»
 // only with a real store URL. The checksum, version and file size are shown only when set and well formed.
 (function () {
+  // The page's language (<html lang>) picks the words this script writes: index.html is Spanish, en/index.html English.
+  var en = document.documentElement.lang === "en";
+  var words = en
+    ? { started: "Your download has started. When it finishes, follow the ", guide: "steps to open it the first time",
+        installHref: "#install", version: "Version ", versionLower: "version ", macos: "macOS 14 or later", soon: "Coming soon" }
+    : { started: "Tu descarga empezó. Cuando termine, sigue los ", guide: "pasos para abrirla la primera vez",
+        installHref: "#instalar", version: "Versión ", versionLower: "versión ", macos: "macOS 14 o posterior", soon: "Disponible pronto" };
   var config = {};
   try {
     var block = document.getElementById("sauri-release");
@@ -56,23 +63,23 @@
         var note = group && group.querySelector("[data-download-note]");
         if (!note) return;
         note.innerHTML = "";
-        note.append("Tu descarga empezó. Cuando termine, sigue los ");
+        note.append(words.started);
         var guide = document.createElement("a");
-        guide.href = "#instalar";
-        guide.textContent = "pasos para abrirla la primera vez";
+        guide.href = words.installHref;
+        guide.textContent = words.guide;
         note.append(guide, ".");
       });
     });
 
-    var meta = version ? "Versión " + version : "";
+    var meta = version ? words.version + version : "";
     if (fileSize) meta += meta ? " (" + fileSize + ")" : fileSize;
-    meta += (meta ? " · " : "") + "macOS 14 o posterior";
+    meta += (meta ? " · " : "") + words.macos;
     each("[data-release-meta]", function (node) {
       node.textContent = meta;
       node.hidden = false;
     });
     each("[data-release-file]", function (node) {
-      var file = [version ? "versión " + version : "", fileSize].filter(Boolean).join(", ");
+      var file = [version ? words.versionLower + version : "", fileSize].filter(Boolean).join(", ");
       if (!file) return;
       node.textContent = ", " + file;
       node.hidden = false;
@@ -86,7 +93,7 @@
       link.removeAttribute("href");
       link.setAttribute("aria-disabled", "true");
       var label = link.querySelector("[data-label]");
-      if (label) label.textContent = "Disponible pronto";
+      if (label) label.textContent = words.soon;
     });
     show("[data-download-badge]", false);
     show("[data-download-badge-pending]", true);
