@@ -14,15 +14,17 @@ def test_low_memory_is_a_known_memory_below_16_gib_on_a_mac(gib: float, low: boo
 
 
 @pytest.mark.parametrize("system", ["Windows", "Linux"])
-@pytest.mark.parametrize(("gib", "low"), [(0, False), (8, True), (15.4, True), (15.6, False), (16, False)])
+@pytest.mark.parametrize(
+    ("gib", "low"), [(0, False), (8, True), (15.2, True), (15.3, False), (15.6, False), (16, False)]
+)
 def test_a_pc_sold_with_16_gb_is_not_low_memory(system: str, gib: float, low: bool) -> None:
     assert memory.is_low_memory(gib, system) is low
 
 
-def test_a_mac_keeps_no_margin_and_a_pc_half_a_gib() -> None:
+def test_a_mac_keeps_no_margin_and_a_pc_three_quarters_of_a_gib() -> None:
     assert memory.meets_memory(15.9, 16, "Darwin") is False
-    assert memory.meets_memory(15.5, 16, "Windows") is True
-    assert memory.meets_memory(15.49, 16, "Linux") is False
+    assert memory.meets_memory(15.25, 16, "Windows") is True
+    assert memory.meets_memory(15.24, 16, "Linux") is False
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="GlobalMemoryStatusEx is Windows'")

@@ -117,11 +117,21 @@ describe("hardware check on Windows and Linux", () => {
     expect(mint.warnings).toEqual([{ code: "os_untested", name: "Linux Mint 22" }]);
   });
 
-  it("counts a PC sold with 16 GB as 16 GB though it reports a little less, and keeps no margin on a Mac", () => {
-    const pc = checkHardware(windows({ memoryBytes: 15.6 * GIB }));
-    expect(pc.warnings).toEqual([]);
-    expect(pc.neededBytes).toBe(checkHardware(windows()).neededBytes);
-    expect(checkHardware(windows({ memoryBytes: 15.4 * GIB })).warnings).toContainEqual({ code: "memory_lighter", gib: 15.4, needed: 16, missing: 1 });
+  it.each([
+    ["Windows", 7.7, ["memory_lighter"]],
+    ["Windows", 15.3, []],
+    ["Windows", 15.6, []],
+    ["Windows", 31.6, []],
+    ["Linux", 7.7, ["memory_lighter"]],
+    ["Linux", 15.3, []],
+    ["Linux", 31.6, []],
+    ["Windows", 15.2, ["memory_lighter"]],
+  ] as const)("plans a %s PC that reports %s GiB as the size it was sold with", (system, gib, codes) => {
+    const machine = system === "Windows" ? windows({ memoryBytes: gib * GIB }) : linux({ memoryBytes: gib * GIB });
+    expect(checkHardware(machine).warnings.map((warning) => warning.code)).toEqual(codes);
+  });
+
+  it("keeps no margin on a Mac", () => {
     expect(checkHardware(input({ memoryBytes: 15.9 * GIB })).warnings).toContainEqual({ code: "memory_lighter", gib: 15.9, needed: 16, missing: 1 });
   });
 

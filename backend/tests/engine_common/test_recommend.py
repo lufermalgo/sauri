@@ -231,11 +231,17 @@ def test_more_card_memory_never_gives_a_smaller_summary_model(memory: float, vra
 
 
 @pytest.mark.parametrize("system", ["Windows", "Linux"])
-@pytest.mark.parametrize(("gib", "summary"), [(15.6, "qwen3.5-9b-q4_k_m"), (15.4, "qwen3.5-4b-q4_k_m")])
-def test_a_pc_sold_with_16_gb_gets_the_16_gb_models_though_it_reports_a_little_less(
-    system: str, gib: float, summary: str
-) -> None:
+@pytest.mark.parametrize(
+    ("gib", "summary", "low"),
+    [
+        (7.7, "qwen3.5-4b-q4_k_m", True),  # sold as 8 GB
+        (15.3, "qwen3.5-9b-q4_k_m", False),  # 16 GB with integrated graphics keeping some
+        (15.6, "qwen3.5-9b-q4_k_m", False),  # 16 GB
+        (15.2, "qwen3.5-4b-q4_k_m", True),  # below the margin
+        (31.6, "qwen3.5-9b-q4_k_m", False),  # 32 GB
+    ],
+)
+def test_a_pc_gets_the_models_of_the_memory_it_was_sold_with(system: str, gib: float, summary: str, low: bool) -> None:
     result = recommend(pc(gib, "cuda", 12, system), CATALOG)
     assert result["summary"].model_id == summary
-    assert ("low_memory_slow" in result["summary"].warnings) is (gib < 15.5)
-
+    assert ("low_memory_slow" in result["summary"].warnings) is low

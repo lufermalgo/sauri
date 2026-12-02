@@ -6,7 +6,7 @@ import os from "node:os";
 
 const GIB = 1024 ** 3;
 /** A PC sold with 16 GB reports a little less: within this much, memory counts as the figure (engine-common memory.py). */
-const MEMORY_TOLERANCE_GIB = 0.5;
+const MEMORY_TOLERANCE_GIB = 0.75;
 /** A Mac reports its exact size and keeps no margin, so its answers stay as they were. */
 const meetsMemory = (gib: number, needed: number, os: HardwareOs) => gib + (os === "mac" ? 0 : MEMORY_TOLERANCE_GIB) >= needed;
 /** Free space reserved on top of the downloads, like host-engine's 120 % rule. */

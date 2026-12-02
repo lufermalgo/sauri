@@ -16,10 +16,10 @@ SYSCTL: Final = "/usr/sbin/sysctl"
 GIB: Final = 1024**3
 # Below this much memory the low-memory mode applies; 16 GiB and up keep the normal behavior (the 9B needs 16).
 LOW_MEMORY_BELOW_GIB: Final = 16
-# A PC sold with 16 GB reports a little less (firmware and graphics keep some): within this much of a figure, the
-# memory counts as that figure. A Mac reports its exact size and keeps no margin, so its answers stay as they were.
-# desktop/src/main/hardware.ts uses the same rule.
-MEMORY_TOLERANCE_GIB: Final = 0.5
+# A PC sold with 16 GB reports a little less (firmware and integrated graphics keep some, down to about 15.3 GiB):
+# within this much of a figure, the memory counts as that figure. A Mac reports its exact size and keeps no margin,
+# so its answers stay as they were. desktop/src/main/hardware.ts uses the same rule and value.
+MEMORY_TOLERANCE_GIB: Final = 0.75
 _SYSCTL_TIMEOUT_S: Final = 2.0
 
 
