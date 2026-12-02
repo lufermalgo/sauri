@@ -194,11 +194,11 @@ export function UploadView({ onUploaded, onBack }: UploadViewProps) {
             onError={() => setError(t("upload:errors.unreadableRecording"))}
           />
           <div className="upload-actions">
-            <Button variant="ghost" size="sm" onClick={() => selectFile(undefined)} disabled={uploading}>
+            <Button variant="ghost" size="sm" className="ui-button--capsule" onClick={() => selectFile(undefined)} disabled={uploading}>
               {t("upload:remove")}
             </Button>
             {!canRetry && (
-              <Button variant="primary" size="sm" onClick={submitUpload} disabled={!recording.data || uploading}>
+              <Button variant="primary" size="sm" className="ui-button--capsule" onClick={submitUpload} disabled={!recording.data || uploading}>
                 {uploading ? t("upload:uploading") : t("upload:submit")}
               </Button>
             )}

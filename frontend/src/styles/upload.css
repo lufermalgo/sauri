@@ -128,8 +128,8 @@
 
 .upload-file-size {
   margin: 0;
-  font-family: var(--ds-font-mono);
   font-size: var(--ds-text-xs);
+  font-variant-numeric: tabular-nums;
   color: var(--ds-fg-muted);
 }
 
