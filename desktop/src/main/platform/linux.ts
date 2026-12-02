@@ -111,6 +111,7 @@ export const linux: Platform = {
 
   pythonExecutable: (runtimeDir) => p.join(runtimeDir, "python", "bin", "python3"),
   executable: (dir, name) => p.join(dir, name),
+  engineToolDirs: { whisper: ["bin", "whisper"], llama: ["bin", "llama"] },
 
   baseEnv({ runtimeDir, home, cacheDir, env }) {
     const out: Record<string, string> = {
