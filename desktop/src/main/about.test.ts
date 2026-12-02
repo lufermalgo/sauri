@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import en from "../locales/en.json";
 import es from "../locales/es.json";
+import { setTextOs } from "../i18n.ts";
 import { aboutView, formatUptime, isRepositoryUrl, REPOSITORY_URL } from "./about.ts";
 import type { ServiceSummary } from "./services.ts";
 
@@ -103,6 +104,28 @@ describe("aboutView", () => {
     expect(view.repository.url).toBe("https://github.com/lufermalgo/sauri");
     expect(view.repository.text).toBe("github.com/lufermalgo/sauri");
     expect(isRepositoryUrl(view.repository.url)).toBe(true);
+  });
+
+  it("names Windows and the computer instead of macOS and the Mac on Windows", () => {
+    setTextOs("windows");
+    try {
+      const view = aboutView("es", { ...INPUT, system: { version: "10.0.22631", arch: "x64" } });
+      expect(view.tagline).toBe("Graba, transcribe y resume tus reuniones. Todo se procesa en tu equipo.");
+      expect(view.details[2]).toEqual({ label: "Sistema", value: "Windows 10.0.22631 · x64" });
+    } finally {
+      setTextOs("mac");
+    }
+  });
+
+  it("names Linux on Linux", () => {
+    setTextOs("linux");
+    try {
+      const view = aboutView("en", { ...INPUT, system: { version: "6.8.0", arch: "x64" } });
+      expect(view.tagline).toBe("Records, transcribes and summarizes your meetings. Everything is processed on your computer.");
+      expect(view.details[2]).toEqual({ label: "System", value: "Linux 6.8.0 · x64" });
+    } finally {
+      setTextOs("mac");
+    }
   });
 });
 

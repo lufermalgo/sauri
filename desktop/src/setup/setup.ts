@@ -1,5 +1,5 @@
 // Setup window: hardware check, name and folders (phase A), then the startup progress and any startup error.
-import { formatGigabytes, type Locale, type MessageKey, t } from "../i18n.ts";
+import { formatGigabytes, type Locale, type MessageKey, setTextOs, t } from "../i18n.ts";
 import type { HardwareReport } from "../main/hardware.ts";
 import { FOLDER_KINDS, type UserFolders } from "../shared/folders.ts";
 import type { FolderInfo, SetupApi, SetupState, View } from "../shared/setup-api.ts";
@@ -322,6 +322,7 @@ api.onView((view) => {
 
 async function start(): Promise<void> {
   state = await api.state();
+  setTextOs(state.os);
   document.documentElement.lang = state.locale;
   if (state.mode === "startup" || state.view) {
     current = state.view ?? { view: "progress", key: "startup.title" };
