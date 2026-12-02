@@ -1,6 +1,7 @@
 // The contract between the portal window (the web portal, untrusted for Node access), its preload and the main
 // process. The portal declares the same shape in `frontend/src/desktop-bridge.ts`.
 import { FOLDER_KINDS, type FolderKind } from "./folders.ts";
+import type { OsFamily } from "./os.ts";
 
 export interface FolderUsage {
   kind: FolderKind;
@@ -170,6 +171,8 @@ export function windowStateOf(value: unknown): WindowState | null {
 export interface PortalDesktopApi {
   /** Known when the preload runs, so the portal's first paint already has the right top bar. */
   titleBar: TitleBar;
+  /** Which system the portal's texts name (Finder or File Explorer, the menu bar or the tray). */
+  os: OsFamily;
   /** `sidebar` when the window draws the native sidebar material under a transparent page. */
   vibrancy?: "sidebar";
   getWindowState(): Promise<WindowState>;

@@ -20,6 +20,8 @@
   "settingsHelp": "If you do not see the icon, open <code>chrome://settings/content/microphone</code> and look for “Sauri” in the list.",
   "retry": "Try again",
   "systemHelp": "If macOS blocks Chrome, you will also see the message “Permission denied by system”: fix it in System Settings → Privacy → Microphone.",
+  "systemHelp_windows": "If Windows blocks Chrome, you will also see the message “Permission denied by system”: fix it in Settings → Privacy & security → Microphone (just “Privacy” on Windows 10) by turning on access for desktop apps.",
+  "systemHelp_linux": "If Linux blocks Chrome, you will also see the message “Permission denied by system”: check in Settings → Privacy → Microphone that microphone access is on.",
   "deviceError": "Could not access the microphone. Check that it is connected and try again.",
   "closeError": "Could not close this tab. You can close it and go back to the panel."
 }

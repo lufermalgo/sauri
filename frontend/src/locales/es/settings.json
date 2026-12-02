@@ -73,6 +73,8 @@
     "intro": "Estas son las carpetas donde Sauri guarda tus datos. Puedes moverlas a otro disco: Sauri copia todo, comprueba la copia y solo entonces empieza a usar la nueva carpeta.",
     "browserOnly": "Abre la app Sauri para cambiar carpetas.",
     "browserOnlyHelp": "Este navegador no tiene acceso a las carpetas de tu Mac. Desde la app Sauri puedes ver cuánto ocupa cada una y moverla.",
+    "browserOnlyHelp_windows": "Este navegador no tiene acceso a las carpetas de tu equipo. Desde la app Sauri puedes ver cuánto ocupa cada una y moverla.",
+    "browserOnlyHelp_linux": "Este navegador no tiene acceso a las carpetas de tu equipo. Desde la app Sauri puedes ver cuánto ocupa cada una y moverla.",
     "loading": "Midiendo las carpetas…",
     "loadError": "No pude leer las carpetas.",
     "retry": "Reintentar",
@@ -87,7 +89,9 @@
       },
       "models": {
         "label": "Modelos",
-        "hint": "Modelos de IA instalados en este Mac."
+        "hint": "Modelos de IA instalados en este Mac.",
+        "hint_windows": "Modelos de IA instalados en este equipo.",
+        "hint_linux": "Modelos de IA instalados en este equipo."
       }
     },
     "used": "Ocupa {{size}}",
@@ -105,7 +109,9 @@
       "restarting": "Volviendo a poner en marcha Sauri…",
       "restartingDatabase": "Reiniciando la base de datos…",
       "confirm_trash": "Responde en la ventana que se abrió: ¿quieres mover la carpeta anterior a la Papelera?",
+      "confirm_trash_windows": "Responde en la ventana que se abrió: ¿quieres mover la carpeta anterior a la Papelera de reciclaje?",
       "trashing": "Moviendo la carpeta anterior a la Papelera…",
+      "trashing_windows": "Moviendo la carpeta anterior a la Papelera de reciclaje…",
       "bytes": "{{done}} de {{total}}",
       "label": "Avance del cambio de la carpeta de {{kind}}",
       "lessThanMinute": "Falta menos de un minuto para terminar la copia.",
@@ -115,6 +121,7 @@
     },
     "moved": "Listo: {{kind}} ahora está en {{path}}. La carpeta anterior sigue intacta.",
     "movedTrashed": "Listo: {{kind}} ahora está en {{path}}. La carpeta anterior se movió a la Papelera.",
+    "movedTrashed_windows": "Listo: {{kind}} ahora está en {{path}}. La carpeta anterior se movió a la Papelera de reciclaje.",
     "errors": {
       "processing_one": "Hay {{count}} reunión procesándose. Espera a que termine para cambiar carpetas.",
       "processing_other": "Hay {{count}} reuniones procesándose. Espera a que terminen para cambiar carpetas.",

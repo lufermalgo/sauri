@@ -1,5 +1,6 @@
 // The contract between the setup window (renderer), its preload and the main process.
 import type { Locale, MessageKey } from "../i18n.ts";
+import type { OsFamily } from "./os.ts";
 import type { HardwareReport } from "../main/hardware.ts";
 import type { FolderKind, UserFolders } from "./folders.ts";
 
@@ -17,6 +18,8 @@ export interface SetupState {
   mode: "setup" | "startup";
   step: "identity" | "folders";
   locale: Locale;
+  /** Which system the texts name (File Explorer, the Recycle Bin…). */
+  os: OsFamily;
   name: string;
   folders: UserFolders;
   /** The last progress or error view, for a window that loads after it was sent. */
