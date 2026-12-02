@@ -310,10 +310,15 @@ jobs:
 
   # A different, clean image from the one that built the package: what a person's Windows would get.
   e2e:
-    name: End to end on a clean Windows (CPU only)
+    name: End to end on a clean Windows (CPU only, ${{ matrix.account }} account)
     needs: package
     runs-on: windows-2025
     timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        # The runner's own account is an elevated administrator; most people use Windows as a standard user.
+        account: [administrator, standard]
     defaults:
       run:
         shell: bash
@@ -333,6 +338,7 @@ jobs:
           ls -l
           sha256sum -c ./*.sha256
       - name: Install silently, as a person's double click would (per user, no elevation)
+        if: matrix.account == 'administrator'
         shell: pwsh
         run: |
           $installer = Get-ChildItem "$env:RUNNER_TEMP\pkg\Sauri-*-win-x64.exe" | Select-Object -First 1
@@ -353,6 +359,7 @@ jobs:
         with:
           node-version: 22
       - name: Process the synthetic recording end to end on the CPU, quit and uninstall
+        if: matrix.account == 'administrator'
         env:
           SAURI_E2E_FIXTURE: ${{ github.workspace }}\backend\tests\diar_engine\fixtures\two-voices-es.opus
           SAURI_E2E_DIAR_COMPONENT: ${{ runner.temp }}\diar\diar
@@ -361,14 +368,25 @@ jobs:
         run: |
           mkdir -p "$(cygpath -u "$SAURI_E2E_HOME")"
           node desktop/scripts/e2e-windows.mjs
+      - name: Install, process the synthetic recording, quit and uninstall as a standard user
+        if: matrix.account == 'standard'
+        shell: pwsh
+        run: |
+          $installer = (Get-ChildItem "$env:RUNNER_TEMP\pkg\Sauri-*-win-x64.exe" | Select-Object -First 1).FullName
+          & desktop/scripts/e2e-windows-as-user.ps1 -Installer $installer -DiarComponent "$env:RUNNER_TEMP\diar\diar" `
+            -Fixture backend/tests/diar_engine/fixtures/two-voices-es.opus -E2EScript desktop/scripts/e2e-windows.mjs
+          exit $LASTEXITCODE
       - name: "Keep the app's logs (synthetic audio only, no meeting content)"
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-logs-windows
+          name: e2e-logs-windows-${{ matrix.account }}
           path: |
             ${{ runner.temp }}\e2e-home\app.log
             ${{ runner.temp }}\e2e-home\AppData\Local\Sauri\logs
+            C:\sauri-e2e-user\*.log
+            C:\sauri-e2e-user\home\app.log
+            C:\sauri-e2e-user\home\AppData\Local\Sauri\logs
           retention-days: 7
 
   cuda:
