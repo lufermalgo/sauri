@@ -18,8 +18,9 @@ const DIAR = must("SAURI_E2E_DIAR_COMPONENT");
 const HOME = must("SAURI_E2E_HOME");
 const API = "http://127.0.0.1:41750";
 const DEVTOOLS_PORT = 9333;
-const MODELS = ["whisper-large-v3-turbo-q5_0", "silero-vad-v6.2.0", "qwen3.5-4b-q4_k_m"];
+// The small summary model (Requirement 17.4); transcription uses what the app recommends for this CPU-only machine.
 const SUMMARY_MODEL = "qwen3.5-4b-q4_k_m";
+const VAD_MODEL = "silero-vad-v6.2.0";
 const EXPECTED_SPEAKERS = 2;
 
 const report = { stages: {}, started: new Date().toISOString() };
@@ -151,10 +152,13 @@ async function main() {
   await stage("install the local models", async () => {
     // The welcome page installs what it recommends on its own; wait for that job before asking for more.
     await waitFor("the welcome page's install", 40 * 60_000, async () => !(await api("GET", "/api/v1/engines/local/models")).active_job, 5000);
+    const listing = await api("GET", "/api/v1/engines/local/models");
+    const transcription = listing.models.find((model) => model.process === "transcription" && model.recommended && model.kind === "model");
+    if (!transcription) throw new Error("the app recommends no transcription model for this machine");
     const sizes = {};
-    for (const id of MODELS) sizes[id] = await installModel(id);
+    for (const id of [transcription.id, VAD_MODEL, SUMMARY_MODEL]) sizes[id] = await installModel(id);
     await api("PUT", "/api/v1/engines/processes/summary", { provider_id: null, model: `local:${SUMMARY_MODEL}`, local_fallback: true });
-    return sizes;
+    return { recommended_transcription: transcription.id, installs: sizes };
   });
 
   await stage("engines running", async () => {
