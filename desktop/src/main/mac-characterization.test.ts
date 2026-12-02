@@ -19,6 +19,12 @@ import {
 import { afterExitSweep, internalPaths, planUninstall, UninstallError } from "./uninstall.ts";
 import { zipName } from "./updater.ts";
 
+// These cases pin macOS behaviour: the default platform is macOS on any host (Linux CI included).
+vi.mock("./platform/index.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./platform/index.ts")>();
+  return { ...actual, currentPlatform: () => actual.mac };
+});
+
 const HOME = "/Users/ana";
 const DATA = `${HOME}/Library/Application Support/Sauri`;
 const RESOURCES = "/Applications/Sauri.app/Contents/Resources";
