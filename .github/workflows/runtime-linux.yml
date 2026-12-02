@@ -28,7 +28,6 @@ jobs:
     timeout-minutes: 240
     env:
       SAURI_RUNTIME_DIR: ${{ github.workspace }}/desktop/runtime
-      SAURI_RUNTIME_WORK: ${{ runner.temp }}/runtime-work
       SAURI_GGML_CUDA: ${{ inputs.cuda && '1' || '0' }}
     steps:
       - name: Check out repository
@@ -37,6 +36,7 @@ jobs:
           persist-credentials: false
       - name: Install build tools
         run: |
+          echo "SAURI_RUNTIME_WORK=$RUNNER_TEMP/runtime-work" >> "$GITHUB_ENV"
           sudo apt-get update -q
           sudo apt-get install -y -q build-essential cmake pkg-config nasm bison flex zlib1g-dev \
             libvulkan-dev glslc
