@@ -120,6 +120,26 @@ async def test_concurrent_writes_publish_only_complete_objects(tmp_path: Path) -
     assert not list(tmp_path.rglob("*.part"))
 
 
+async def test_a_save_waits_for_a_reader_that_still_holds_the_previous_file(monkeypatch, tmp_path: Path) -> None:
+    store = FilesystemObjectStore(tmp_path)
+    await store.save(KEY, b"old")
+    reader = store.local_path(KEY).open("rb")
+    pauses = []
+
+    def pause(seconds: float) -> None:
+        # The reader lets go only once the store has backed off, so nothing depends on timing.
+        pauses.append(seconds)
+        reader.close()
+
+    monkeypatch.setattr("app.infra.object_store_fs._pause", pause, raising=False)
+    try:
+        await store.save(KEY, b"new")
+    finally:
+        reader.close()
+    assert await store.get(KEY) == b"new"
+    assert not list(tmp_path.rglob("*.part"))
+
+
 async def test_bounded_reads_enforce_size_and_deadline(tmp_path: Path) -> None:
     store = FilesystemObjectStore(tmp_path)
     await store.save(KEY, b"1234")
