@@ -220,6 +220,7 @@
       "processing_other": "Hay {{count}} reuniones procesándose. Cuando terminen, vuelve a intentarlo.",
       "status_unavailable": "No pudimos comprobar si hay reuniones procesándose, así que no actualizamos.",
       "not_writable": "Sauri no puede reemplazarse en la carpeta donde está. Abre el archivo {{path}}, arrastra la Sauri que aparece a Aplicaciones y ábrela otra vez.",
+      "not_writable_linux": "Sauri no puede reemplazarse en la carpeta donde está. La versión nueva está en {{path}}: cópiala donde guardas tus aplicaciones, permite ejecutarla como programa y ábrela.",
       "migration_failed": "La base de datos no se pudo preparar para la versión nueva. Restauramos la copia: sigues con la versión actual y tus datos no cambiaron.",
       "installer_failed": "No pudimos abrir el instalador de tu sistema, así que Sauri sigue con la versión actual. Puedes instalar el archivo {{path}} tú mismo y abrir Sauri otra vez.",
       "generic": "No pudimos instalar la actualización. Sigues con la versión actual y tus datos no cambiaron."

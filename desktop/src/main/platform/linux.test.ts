@@ -6,7 +6,7 @@ import { defaultFolders } from "../paths.ts";
 import { portPlan } from "../ports.ts";
 import { apiSpec, databaseUrl, engineEnv, postgresSpec, type ServiceContext } from "../services.ts";
 import { internalPaths, withinOwnedRoots } from "../uninstall.ts";
-import { AUTOSTART_FILE, autostartEntry, linux, xdgBases } from "./linux.ts";
+import { AUTOSTART_FILE, autostartEntry, linux, linuxUpdate, xdgBases } from "./linux.ts";
 import { PlatformError } from "./types.ts";
 
 const p = path.posix;
@@ -156,8 +156,8 @@ describe("linux open at login", () => {
 });
 
 describe("linux updates", () => {
-  it("names the .deb and never swaps an app in place", () => {
-    expect(linux.update.assetName("0.3.0")).toBe("Sauri-0.3.0-linux-amd64.deb");
-    expect(() => linux.update.swap("/opt/Sauri", "/tmp/staged")).toThrow(PlatformError);
+  it("installed from the .deb, names the .deb and never swaps an app in place", () => {
+    expect(linuxUpdate({}).assetName("0.3.0")).toBe("Sauri-0.3.0-linux-amd64.deb");
+    expect(() => linuxUpdate({}).swap("/opt/Sauri", "/tmp/staged")).toThrow(PlatformError);
   });
 });

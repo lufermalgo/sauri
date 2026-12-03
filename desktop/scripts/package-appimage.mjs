@@ -80,7 +80,8 @@ function addSecretTool(runtime) {
   }
 }
 
-function desktopEntry(synopsis) {
+/** The menu entry; X-AppImage-Version is what the updater reads from a staged AppImage (platform/linux.ts). */
+export function desktopEntry(synopsis, version) {
   return [
     "[Desktop Entry]",
     "Type=Application",
@@ -91,6 +92,7 @@ function desktopEntry(synopsis) {
     "Terminal=false",
     "Categories=Office;",
     "StartupWMClass=Sauri",
+    `X-AppImage-Version=${version}`,
     "",
   ].join("\n");
 }
@@ -117,7 +119,7 @@ async function main() {
     const appDir = path.join(work, "Sauri.AppDir");
     run("cp", ["-a", UNPACKED, appDir]);
     fs.writeFileSync(path.join(appDir, "AppRun"), appRunScript(), { mode: 0o755 });
-    fs.writeFileSync(path.join(appDir, "sauri.desktop"), desktopEntry(linux.synopsis), { mode: 0o644 });
+    fs.writeFileSync(path.join(appDir, "sauri.desktop"), desktopEntry(linux.synopsis, version), { mode: 0o644 });
     fs.copyFileSync(path.join(DESKTOP, linux.icon), path.join(appDir, "sauri.png"));
     fs.symlinkSync("sauri.png", path.join(appDir, ".DirIcon"));
     fs.mkdirSync(path.join(appDir, "usr", "lib"), { recursive: true });

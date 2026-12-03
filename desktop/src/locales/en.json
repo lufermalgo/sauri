@@ -213,7 +213,7 @@
   "update.failed.processing_other": "{count} meetings are being processed. Try again when they finish.",
   "update.failed.not_writable": "Sauri can't be replaced in the folder it's in. Open the file {path}, drag the Sauri that appears to Applications and open it again.",
   "update.failed.not_writable.windows": "Sauri can't be replaced in the folder it's in. Open the file {path}, follow the steps to install the new version and open Sauri again.",
-  "update.failed.not_writable.linux": "Sauri can't be replaced in the folder it's in. Install the file {path} and open Sauri again.",
+  "update.failed.not_writable.linux": "Sauri can't replace itself in the folder it's in. The new version is at {path}: copy it to where you keep your apps, allow it to run as a program and open it.",
   "update.failed.migration_failed": "The database couldn't be prepared for the new version. We restored the copy: you keep the current version and your data didn't change.",
   "update.failed.generic": "We couldn't install the update. You keep the current version and your data didn't change.",
   "error.migration": "We couldn't prepare the database for this version of Sauri ({code}). Nothing was started; open the logs for the details.",

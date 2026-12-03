@@ -17,8 +17,12 @@
 //                              which port in its window and its log, then quit leaving nothing behind
 //                              session-stop: once the services run, every Sauri process gets SIGTERM at once, the
 //                              AppImage's FUSE server too, as a logout or shutdown does; the database must stop cleanly
+//                              update: a loopback release feed offers SAURI_E2E_UPDATE (a newer AppImage with its
+//                              .sha256); the app downloads it, replaces its own file and opens again as that version
 import { execFileSync, spawn, spawnSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
 import net from "node:net";
 import path from "node:path";
 import { coverage } from "./e2e-coverage.mjs";
@@ -83,8 +87,17 @@ async function waitFor(what, timeoutMs, probe, everyMs = 2000) {
 // --- the setup window, through the DevTools protocol ---------------------------------------------------------------
 
 async function evaluateInSetup(expression) {
+  return evaluateIn((target) => target.url.startsWith("file:") && target.url.includes("setup"), expression);
+}
+
+/** The portal window: the page the app loads from its own API. */
+async function evaluateInPortal(expression) {
+  return evaluateIn((target) => target.url.startsWith(`${API}/`), expression);
+}
+
+async function evaluateIn(match, expression) {
   const targets = await (await fetch(`http://127.0.0.1:${DEVTOOLS_PORT}/json/list`)).json();
-  const setup = targets.find((target) => target.type === "page" && target.url.startsWith("file:") && target.url.includes("setup"));
+  const setup = targets.find((target) => target.type === "page" && match(target));
   if (!setup) return undefined;
   const socket = new WebSocket(setup.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
@@ -142,6 +155,7 @@ async function installModel(id) {
 async function main() {
   const log = fs.openSync(path.join(HOME, "app.log"), "a");
   scriptTurns = fs.readFileSync(SCRIPT, "utf8").split("\n").map((line) => line.trim()).filter(Boolean);
+  if (CASE === "update") await serveUpdate();
   if (CASE === "busy-port") {
     const holder = net.createServer();
     await new Promise((resolve, reject) => holder.once("error", reject).listen(API_PORT, "127.0.0.1", resolve));
@@ -207,6 +221,41 @@ async function main() {
       return { screen: shown.slice(0, 160), logged };
     });
     await cleanQuit();
+    return;
+  }
+
+  if (CASE === "update") {
+    await stage("update itself from the release feed", async () => {
+      const next = update.version;
+      const previous = path.join(path.dirname(APP), `.${path.basename(APP)}-previous`);
+      await waitFor("the portal", 120_000, () => evaluateInPortal("typeof window.sauriDesktop?.updates === 'object'"));
+      const ready = await waitFor(`the download of ${next}`, 20 * 60_000, () => evaluateInPortal(`(async () => {
+        const updates = window.sauriDesktop.updates;
+        let status = await updates.status();
+        if (status.state === "idle" || status.state === "up_to_date" || status.state === "error") status = await updates.check();
+        return status.state === "ready" ? status : status.state === "error" ? { failed: status.error } : null;
+      })()`), 5000);
+      if (ready.failed) throw Object.assign(new Error(`the update could not be downloaded: ${ready.failed}`), { fatal: true });
+      if (ready.version !== next) throw new Error(`the app offers ${ready.version}, not ${next}`);
+      // The apply call does not answer: the app stops, migrates, swaps its file and opens again.
+      evaluateInPortal("window.sauriDesktop.updates.apply()").catch(() => undefined);
+      await until("the old version to exit", 300_000, () => app.exitCode !== null || app.signalCode !== null);
+      await until(`the API to answer as ${next}`, 300_000, async () => (await (await fetch(`${API}/health`)).json()).version === next);
+      await until("the previous AppImage to be removed once the new one started", 120_000, () => !fs.existsSync(previous));
+      const swapped = crypto.createHash("sha256").update(fs.readFileSync(APP)).digest("hex");
+      if (swapped !== update.sha256) throw new Error("the AppImage file is not the downloaded one");
+      return { version: next, file: path.basename(APP) };
+    });
+    await stage("clean quit of the new version", async () => {
+      // The relaunched app is not this script's child: the quit goes to its main process, as a logout's would.
+      const main = sauriProcesses().find(({ line }) => line.split(" ")[0].endsWith("/sauri") && !line.includes("--type="));
+      if (!main) throw new Error("the new version's main process was not found");
+      process.kill(main.pid, "SIGTERM");
+      await until("every Sauri process to exit", 120_000, () => !sauriProcesses().length);
+      if (fs.existsSync(`${HOME}/Sauri/Database/pgdata/postmaster.pid`)) {
+        throw new Error("PostgreSQL did not shut down cleanly (postmaster.pid is still there)");
+      }
+    });
     return;
   }
 
@@ -365,6 +414,46 @@ async function cleanQuit() {
     if (fs.existsSync(pidFile)) throw new Error("PostgreSQL did not shut down cleanly (postmaster.pid is still there)");
     return { exit: app.exitCode ?? app.signalCode };
   });
+}
+
+/** A test release feed on loopback offering SAURI_E2E_UPDATE, as GitHub's Releases API and downloads would. */
+const update = { version: "", sha256: "" };
+async function serveUpdate() {
+  const file = must("SAURI_E2E_UPDATE");
+  const name = path.basename(file);
+  update.version = /^Sauri-(.+)-linux-x86_64\.AppImage$/.exec(name)?.[1] ?? "";
+  update.sha256 = fs.readFileSync(`${file}.sha256`, "utf8").split(/\s+/)[0];
+  const server = http.createServer((request, response) => {
+    const url = request.url ?? "";
+    if (url === "/feed.json") {
+      const asset = (asset, size) => ({ name: asset, size, browser_download_url: `${base}/lufermalgo/sauri/releases/download/v${update.version}/${asset}` });
+      const body = JSON.stringify([{ tag_name: `v${update.version}`, draft: false, prerelease: false, assets: [
+        asset(name, fs.statSync(file).size), asset(`${name}.sha256`, fs.statSync(`${file}.sha256`).size)] }]);
+      return void response.writeHead(200, { "Content-Type": "application/json" }).end(body);
+    }
+    const wanted = url.endsWith(".sha256") ? `${file}.sha256` : url.endsWith(name) ? file : null;
+    if (!wanted) return void response.writeHead(404).end();
+    response.writeHead(200, { "Content-Length": fs.statSync(wanted).size });
+    fs.createReadStream(wanted).pipe(response);
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  server.unref();
+  const base = `http://127.0.0.1:${server.address().port}`;
+  Object.assign(process.env, { SAURI_ALLOW_LOOPBACK_DOWNLOADS: "1", SAURI_UPDATE_FEED_URL: `${base}/feed.json` });
+}
+
+/** Waits for a state without tying it to the first process (which an update or a stop ends on purpose). */
+async function until(what, timeoutMs, probe) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      if (await probe()) return;
+    } catch {
+      // not yet
+    }
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+    await sleep(1000);
+  }
 }
 
 /** The running Sauri processes (the app, Chrome's helpers, the services, the AppImage's FUSE server), from /proc. */

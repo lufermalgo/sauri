@@ -1,5 +1,6 @@
 // Linux (unit L3): XDG folders, process groups and a private PostgreSQL socket as on macOS, an XDG autostart entry
-// for open-at-login. Updates come as a .deb that the system installer installs (Requirement 12.2), never a swap.
+// for open-at-login. Installed from the .deb, updates come as a .deb that the system installer installs (Requirement
+// 12.2); run as an AppImage, the AppImage replaces its own file (design-linux-appimage §2).
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -56,12 +57,31 @@ function notOnLinux(): never {
   throw new PlatformError("not_implemented_on_linux");
 }
 
+/** The file to start Sauri again: an AppImage runs from a mount that changes on every start, so it is $APPIMAGE. */
+export function launcher(execPath: string, env: NodeJS.ProcessEnv): string {
+  return appImageFile(env) ?? execPath;
+}
+
+/** The AppImage this process runs from, or null when it was not started as one (the .deb, development). */
+export function appImageFile(env: NodeJS.ProcessEnv): string | null {
+  const file = env.APPIMAGE;
+  return file && p.isAbsolute(file) ? file : null;
+}
+
+/** Where the replaced AppImage waits until the new one has started: `.<name>-previous` beside it. */
+export function previousAppImage(file: string): string {
+  return p.join(p.dirname(file), `.${p.basename(file)}-previous`);
+}
+
+/** The verified AppImage inside a staged update, next to the copy it was extracted to (`squashfs-root`). */
+const STAGED_APPIMAGE = "Sauri.AppImage";
+
 /**
  * A new version arrives as a .deb (Requirement 12.2): downloaded and checked against its .sha256 like on macOS, then
  * kept as it is. /opt/Sauri belongs to root, so the updater never swaps it: Sauri stops, opens the verified file with
  * the system installer (which asks for the password) and quits; the next start migrates the data (migrateOnStart).
  */
-const update: UpdateStrategy = {
+export const debUpdate: UpdateStrategy = {
   install: "installer",
   assetName: (version) => `Sauri-${version}-linux-amd64.deb`,
   // Nothing to unpack: the verified .deb is what the person installs.
@@ -75,6 +95,87 @@ const update: UpdateStrategy = {
   resourcesDir: (appPath) => p.join(appPath, "resources"),
   swap: notOnLinux,
 };
+
+/**
+ * An AppImage is one file its owner may replace without root. The verified file is extracted under updates/<v>/app so
+ * the new core can migrate the data first (as on macOS); then it is written beside $APPIMAGE, synced and renamed over
+ * it in one step. The old file stays as `.<name>-previous` until the new version has started (`settle`).
+ */
+export const appImageUpdate: UpdateStrategy = {
+  install: "swap",
+  assetName: (version) => `Sauri-${version}-linux-x86_64.AppImage`,
+  async unpack(file, into) {
+    const staged = p.join(into, STAGED_APPIMAGE);
+    try {
+      fs.copyFileSync(file, staged);
+      fs.chmodSync(staged, 0o755);
+    } catch {
+      return null;
+    }
+    // The verified file's own static runtime extracts it; nothing of this process's AppImage leaks into it.
+    const env = { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: process.env.HOME ?? into };
+    const result = await run(staged, ["--appimage-extract"], { cwd: into, env });
+    return result.code === 0 && fs.existsSync(p.join(into, "squashfs-root", "AppRun")) ? into : null;
+  },
+  async stagedVersion(appPath) {
+    try {
+      const entry = fs.readFileSync(p.join(appPath, "squashfs-root", "sauri.desktop"), "utf8");
+      return /^X-AppImage-Version=(.+)$/m.exec(entry)?.[1].trim() || null;
+    } catch {
+      return null;
+    }
+  },
+  bundleMarker: (appPath) => p.join(appPath, STAGED_APPIMAGE),
+  resourcesDir: (appPath) => p.join(appPath, "squashfs-root", "resources"),
+  async swap(current, staged) {
+    const incoming = p.join(p.dirname(current), `.${p.basename(current)}-${process.pid}.new`);
+    const previous = previousAppImage(current);
+    try {
+      fs.copyFileSync(p.join(staged, STAGED_APPIMAGE), incoming);
+      fs.chmodSync(incoming, 0o755);
+      const fd = fs.openSync(incoming, "r");
+      try {
+        fs.fsyncSync(fd);
+      } finally {
+        fs.closeSync(fd);
+      }
+      fs.rmSync(previous, { force: true });
+      // The old file is kept by a second name; renaming the new one over $APPIMAGE swaps them in one step.
+      try {
+        fs.linkSync(current, previous);
+      } catch {
+        fs.copyFileSync(current, previous);
+      }
+      fs.renameSync(incoming, current);
+    } catch (error) {
+      fs.rmSync(incoming, { force: true });
+      if (!fs.existsSync(current) && fs.existsSync(previous)) fs.renameSync(previous, current);
+      throw new PlatformError("copy_failed", error instanceof Error ? error.message : String(error));
+    }
+    syncDir(p.dirname(current));
+  },
+  settle(current) {
+    fs.rmSync(previousAppImage(current), { force: true });
+  },
+};
+
+function syncDir(dir: string): void {
+  try {
+    const fd = fs.openSync(dir, "r");
+    try {
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    // Best effort: the rename itself is already atomic.
+  }
+}
+
+/** The strategy for how this process was started: the AppImage replaces itself, the .deb goes to the installer. */
+export function linuxUpdate(env: NodeJS.ProcessEnv): UpdateStrategy {
+  return appImageFile(env) ? appImageUpdate : debUpdate;
+}
 
 export const linux: Platform = {
   id: "linux",
@@ -172,9 +273,14 @@ export const linux: Platform = {
       return;
     }
     fs.mkdirSync(p.dirname(file), { recursive: true });
-    // An AppImage runs from a mount that changes on every start: the file to start is $APPIMAGE.
-    fs.writeFileSync(file, autostartEntry(process.env.APPIMAGE || process.execPath), { mode: 0o644 });
+    fs.writeFileSync(file, autostartEntry(launcher(process.execPath, process.env)), { mode: 0o644 });
   },
 
-  update,
+  /** An AppImage is its own file, which its owner may replace; the .deb's /opt/Sauri is not Sauri's to move. */
+  installedApp: (_execPath, env) => appImageFile(env),
+  relaunchPath: (execPath, env) => launcher(execPath, env),
+
+  get update() {
+    return linuxUpdate(process.env);
+  },
 };
