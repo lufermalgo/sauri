@@ -20,25 +20,35 @@
   -->
   <script id="sauri-release" type="application/json">
     {
-      "version": "0.2.6",
-      "downloadUrl": "https://github.com/lufermalgo/sauri/releases/download/v0.2.6/Sauri-0.2.6-mac-arm64.dmg",
+      "version": "0.2.7",
+      "downloadUrl": "https://github.com/lufermalgo/sauri/releases/download/v0.2.7/Sauri-0.2.7-mac-arm64.dmg",
       "fileSize": "272 MB",
-      "sha256": "dbdb8ba211fd828653b1761c04d29e5363cfeefdcf262e47b0c09f778819bbc3",
+      "sha256": "b26584563568f1a9855c87b6ae253b9fecdb5762154d496235feea199e083094",
       "releasesUrl": "https://github.com/lufermalgo/sauri/releases",
       "chromeWebStoreUrl": "https://chromewebstore.google.com/detail/sauri/inebachhkahcdepkbdkhchnpahladpnk",
-      "windows": { "version": "", "downloadUrl": "", "fileSize": "", "sha256": "" },
+      "windows": {
+        "version": "0.2.7",
+        "downloadUrl": "https://github.com/lufermalgo/sauri/releases/download/v0.2.7/Sauri-0.2.7-win-x64.exe",
+        "fileSize": "263 MB",
+        "sha256": "1c34aaa2b7b39d47b3a668446aef696176426066239fb333980df7d7e8e64853"
+      },
       "linux": {
-        "version": "0.2.6",
-        "downloadUrl": "https://github.com/lufermalgo/sauri/releases/download/v0.2.6/Sauri-0.2.6-linux-amd64.deb",
+        "version": "0.2.7",
+        "downloadUrl": "https://github.com/lufermalgo/sauri/releases/download/v0.2.7/Sauri-0.2.7-linux-amd64.deb",
         "fileSize": "256 MB",
-        "sha256": "265f0a37a2f57c8b4212780102070dcd6e2a7264bb0edee5007c74d3c758e8f2",
-        "appImage": { "version": "", "downloadUrl": "", "fileSize": "", "sha256": "" }
+        "sha256": "1b9f2899ec9eaa2f1f7c62a23cdc625ac72da7cd8906c616fbae01c4d1a80761",
+        "appImage": {
+          "version": "0.2.7",
+          "downloadUrl": "https://github.com/lufermalgo/sauri/releases/download/v0.2.7/Sauri-0.2.7-linux-x86_64.AppImage",
+          "fileSize": "271 MB",
+          "sha256": "40349453a8f81878136d25c943f63bbf49d5a179baea2ce002a9f1b670df5180"
+        }
       }
     }
   </script>
   <script>document.documentElement.classList.add("js");</script>
   <title>Sauri · Tus reuniones, transcritas y resumidas en tu equipo</title>
-  <meta name="description" content="Sauri graba tus reuniones desde una pestaña de Chrome, reconoce quién habló y te deja un resumen en borrador para revisar. Todo se procesa en tu equipo. Para Mac con chip de Apple y Linux.">
+  <meta name="description" content="Sauri graba tus reuniones desde una pestaña de Chrome, reconoce quién habló y te deja un resumen en borrador para revisar. Todo se procesa en tu equipo. Para Mac con chip de Apple, Windows y Linux.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#faf9fe" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#161223" media="(prefers-color-scheme: dark)">
@@ -75,7 +85,7 @@
       "image": "https://lufermalgo.github.io/sauri/assets/og-image.png",
       "screenshot": "https://lufermalgo.github.io/sauri/assets/meeting-detail.png",
       "applicationCategory": "BusinessApplication",
-      "operatingSystem": "macOS (Apple silicon), Linux (Ubuntu)",
+      "operatingSystem": "macOS (Apple silicon), Windows 10/11 (x64), Linux (x64)",
       "inLanguage": ["es", "en"],
       "isAccessibleForFree": true,
       "license": "https://www.apache.org/licenses/LICENSE-2.0",
@@ -449,7 +459,7 @@
               <p class="product__meta">AppImage para Linux de 64 bits<span data-appimage-file hidden></span>.</p>
             </div>
               <div class="notice" data-platform-ready>
-                <p><strong>Versión de prueba.</strong> La probamos de principio a fin en equipos con Ubuntu 22.04 y 24.04 recién instalados, sin tarjeta gráfica. Todavía no la hemos probado en un escritorio de uso diario ni con tarjeta gráfica. Si algo falla, <a href="https://github.com/lufermalgo/sauri/issues">cuéntanos</a>.</p>
+                <p><strong>Versión de prueba.</strong> La probamos de principio a fin en equipos recién instalados, sin tarjeta gráfica: el .deb en Ubuntu 22.04 y 24.04, y el AppImage en Fedora, Debian 12, Arch y openSUSE. Todavía no la hemos probado en un escritorio de uso diario ni con tarjeta gráfica. Si algo falla, <a href="https://github.com/lufermalgo/sauri/issues">cuéntanos</a>.</p>
               </div>
               <div class="notice" data-platform-soon hidden>
                 <p><strong>La versión para Linux llega pronto.</strong> Cuando la publiquemos, aquí aparecerá el botón para descargarla, con su tamaño y su huella.</p>
@@ -868,7 +878,7 @@
             <li class="install__safe install__safe--warn reveal">
               <span class="icon-tile icon-tile--warn"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-hourglass"/></svg></span>
               <h4>Versión de prueba</h4>
-              <p>La probamos de principio a fin en equipos con Ubuntu 22.04 y 24.04 recién instalados, sin tarjeta gráfica. Todavía no la hemos probado en un escritorio de uso diario ni con tarjeta gráfica. Si algo falla en tu equipo, cuéntanos: es lo que más nos ayuda.</p>
+              <p>La probamos de principio a fin en equipos recién instalados, sin tarjeta gráfica: el .deb en Ubuntu 22.04 y 24.04, y el AppImage en Fedora, Debian 12, Arch y openSUSE. Todavía no la hemos probado en un escritorio de uso diario ni con tarjeta gráfica. Si algo falla en tu equipo, cuéntanos: es lo que más nos ayuda.</p>
             </li>
             <li class="install__safe reveal">
               <span class="icon-tile icon-tile--spark"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-shield-check"/></svg></span>
@@ -949,7 +959,7 @@
           </details>
           <details>
             <summary>¿Qué necesito para usarla?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
-            <p>Depende de tu sistema. En Mac, un Mac con chip de Apple (M1 o posterior) y macOS 14 Sonoma o posterior. En Linux, Ubuntu 22.04 o 24.04 de 64 bits, en versión de prueba. La versión para Windows 10 y 11 llega pronto. En todos, Google Chrome para grabar. Los detalles de cada sistema están en <a href="#descargar">Descargar</a>.</p>
+            <p>Depende de tu sistema. En Mac, un Mac con chip de Apple (M1 o posterior) y macOS 14 Sonoma o posterior. En Windows, Windows 10 22H2 o Windows 11 de 64 bits, en versión de prueba. En Linux, Ubuntu 22.04 o 24.04 de 64 bits, u otra distribución reciente de 64 bits con el AppImage, también en versión de prueba. En todos, Google Chrome para grabar. Los detalles de cada sistema están en <a href="#descargar">Descargar</a>.</p>
           </details>
           <details>
             <summary>¿Necesito una tarjeta gráfica? ¿Cuánto tarda en procesar una reunión?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
