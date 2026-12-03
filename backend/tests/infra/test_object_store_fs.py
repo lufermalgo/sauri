@@ -140,6 +140,31 @@ async def test_a_save_waits_for_a_reader_that_still_holds_the_previous_file(monk
     assert not list(tmp_path.rglob("*.part"))
 
 
+@pytest.mark.parametrize(("winerror", "attempts"), [(5, 6), (32, 6), (None, 1)])
+async def test_a_target_that_stays_busy_fails_the_save_and_keeps_the_previous_file(
+    monkeypatch, tmp_path: Path, winerror: int | None, attempts: int,
+) -> None:
+    store = FilesystemObjectStore(tmp_path)
+    await store.save(KEY, b"old")
+    calls, pauses = [], []
+
+    def replace(source, destination):
+        calls.append(destination)
+        error = PermissionError(13, "busy")
+        if winerror is not None:
+            error.winerror = winerror
+        raise error
+
+    monkeypatch.setattr("app.infra.object_store_fs.os.replace", replace)
+    monkeypatch.setattr("app.infra.object_store_fs._pause", pauses.append)
+    with pytest.raises(PermissionError, match="busy"):
+        await store.save(KEY, b"new")
+    assert len(calls) == attempts
+    assert pauses == [0.05 * 2**n for n in range(attempts - 1)]
+    assert await store.get(KEY) == b"old"
+    assert not list(tmp_path.rglob("*.part"))
+
+
 async def test_bounded_reads_enforce_size_and_deadline(tmp_path: Path) -> None:
     store = FilesystemObjectStore(tmp_path)
     await store.save(KEY, b"1234")
