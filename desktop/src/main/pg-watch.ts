@@ -183,8 +183,21 @@ export function prepareStartLog(file: string): string {
 }
 
 /**
- * Whether the database is ready for the app's other services. `isReady` asks the server itself (pg_isready).
+ * Whether the database is ready for the app's other services: the supervised watcher (its PID in `pidFile`) has
+ * reported its own start in `readyFile`, and the server answers (`isReady`, pg_isready). pg_isready alone also
+ * answers for a server a crash left behind, which this watcher is about to stop in order; a ready file a crashed
+ * watcher left names another PID.
  */
-export function databaseReadiness(isReady: () => Promise<boolean>, _files: { readyFile: string; pidFile: string }): () => Promise<boolean> {
-  return isReady;
+export function databaseReadiness(isReady: () => Promise<boolean>, files: { readyFile: string; pidFile: string }): () => Promise<boolean> {
+  const pidIn = (file: string) => {
+    try {
+      return Number.parseInt(fs.readFileSync(file, "utf8"), 10);
+    } catch {
+      return Number.NaN;
+    }
+  };
+  return async () => {
+    const watcher = pidIn(files.pidFile);
+    return Number.isInteger(watcher) && watcher > 0 && pidIn(files.readyFile) === watcher && (await isReady());
+  };
 }

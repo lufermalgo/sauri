@@ -77,14 +77,19 @@ describe("hidden console programs (Requirement 8.5)", () => {
       return undefined;
     }) as never);
     const paths = win.appPaths({ dev: false, env: { USERPROFILE: "C:\\Users\\ana", LOCALAPPDATA: "C:\\Users\\ana\\AppData\\Local" } });
+    // The supervised watcher (its PID) has reported its own start: only then does pg_isready decide.
+    const runDir = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-win-run-"));
+    fs.writeFileSync(path.join(runDir, "postgres.pid"), "4242\n");
+    fs.writeFileSync(path.join(runDir, "postgres.ready"), "4242\n");
     const ctx = {
       layout: { runtimeDir: "C:\\rt", sourceRoot: "C:\\src", portalDir: "C:\\portal" },
-      paths,
+      paths: { ...paths, runDir },
       folders: defaultFolders(paths),
       ports: portPlan(18100),
       platform: win,
     };
     expect(await postgresSpec(ctx).health?.()).toBe(true);
+    fs.rmSync(runDir, { recursive: true, force: true });
     expect(execFileMock.mock.calls[0][0]).toBe("C:\\rt\\pg\\bin\\pg_isready.exe");
     expect(execFileMock.mock.calls[0][2]).toMatchObject({ timeout: 3000, windowsHide: true });
     await commandHealth("pg_isready", [], {}, mac);
