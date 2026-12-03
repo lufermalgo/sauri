@@ -171,8 +171,11 @@ export interface Platform {
   readonly deletesAfterExit?: boolean;
   /** The installed app's folder for this executable, or null; absent where the app is a macOS-style bundle. */
   installedApp?(execPath: string, env: NodeJS.ProcessEnv): string | null;
-  /** What to start to open Sauri again after an update (absent: the running executable). */
-  relaunchPath?(execPath: string, env: NodeJS.ProcessEnv): string;
+  /**
+   * A detached command that opens Sauri again once `pid` has exited, for an app Electron's own relaunch cannot
+   * restart (an AppImage, whose mount goes away with the old process); null or absent: `app.relaunch`.
+   */
+  relaunchCommand?(pid: number, args: string[], env: NodeJS.ProcessEnv): AfterExitCommand | null;
   /** Ports the system reserves, where no service can listen (absent: none). */
   excludedPortRanges?(): Promise<PortRange[]>;
   /** Extra environment of the host and LLM engines: where provider keys are kept (absent: none). */

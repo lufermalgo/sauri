@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { run } from "./run.ts";
-import { type AppPaths, type Platform, PlatformError, type UpdateStrategy } from "./types.ts";
+import { type AfterExitCommand, type AppPaths, type Platform, PlatformError, type UpdateStrategy } from "./types.ts";
 
 const p = path.posix;
 
@@ -74,6 +74,36 @@ export function appImageFile(env: NodeJS.ProcessEnv): string | null {
   } catch {
     return null;
   }
+}
+
+/** Variables the AppImage's runtime and AppRun set for the old mount; the new start sets its own. */
+const APPIMAGE_VARIABLES = ["APPDIR", "APPIMAGE", "ARGV0", "OWD"];
+const APPIMAGE_PATH_LISTS = ["PATH", "LD_LIBRARY_PATH", "XDG_DATA_DIRS", "GSETTINGS_SCHEMA_DIR"];
+
+/**
+ * Opens the AppImage again after an update. Electron's relaunch helper runs from the old mount, which goes away with
+ * the old process, so the system's own shell waits for `pid` to exit and starts $APPIMAGE, without the old mount's
+ * paths. Null when this process is not an AppImage.
+ */
+export function appImageRelaunch(pid: number, args: string[], env: NodeJS.ProcessEnv): AfterExitCommand | null {
+  const file = appImageFile(env);
+  if (!file) return null;
+  const mount = env.APPDIR;
+  // env takes its -u options before any NAME=value.
+  const unset: string[] = APPIMAGE_VARIABLES.flatMap((name) => ["-u", name]);
+  const assigned: string[] = [];
+  for (const name of APPIMAGE_PATH_LISTS) {
+    const value = env[name];
+    if (value === undefined || !mount) continue;
+    const kept = value.split(":").filter((entry) => entry && entry !== mount && !entry.startsWith(`${mount}/`));
+    if (kept.length) assigned.push(`${name}=${kept.join(":")}`);
+    else unset.push("-u", name);
+  }
+  const script = 'pid="$1"; shift; while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done; exec "$@"';
+  return {
+    command: "/usr/bin/env",
+    args: [...unset, ...assigned, "/bin/sh", "-c", script, "sauri-relaunch", String(pid), file, ...args],
+  };
 }
 
 /** Where the replaced AppImage waits until the new one has started: `.<name>-previous` beside it. */
@@ -286,7 +316,7 @@ export const linux: Platform = {
 
   /** An AppImage is its own file, which its owner may replace; the .deb's /opt/Sauri is not Sauri's to move. */
   installedApp: (_execPath, env) => appImageFile(env),
-  relaunchPath: (execPath, env) => launcher(execPath, env),
+  relaunchCommand: appImageRelaunch,
 
   get update() {
     return linuxUpdate(process.env);

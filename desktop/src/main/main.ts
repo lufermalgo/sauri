@@ -309,7 +309,9 @@ function updateDeps(): Omit<ApplyDeps, "log"> {
       updater?.stop();
       tray?.destroy();
       log.close();
-      app.relaunch({ execPath: platform.relaunchPath?.(process.execPath, process.env) ?? process.execPath, args: process.argv.slice(1) });
+      const command = platform.relaunchCommand?.(process.pid, process.argv.slice(1), process.env);
+      if (command) startAfterExit(command);
+      else app.relaunch({ execPath: process.execPath, args: process.argv.slice(1) });
       app.exit(0);
     },
   };

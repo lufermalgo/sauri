@@ -1,5 +1,6 @@
 // The AppImage updater (design-linux-appimage §2): the verified AppImage is extracted so the new core can migrate the
 // data, then renamed over $APPIMAGE in one step; the old file waits as `.<name>-previous` until the new one started.
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
@@ -8,7 +9,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { linux } from "./platform/index.ts";
-import { appImageFile, appImageUpdate, launcher, linuxUpdate, previousAppImage } from "./platform/linux.ts";
+import { appImageFile, appImageRelaunch, appImageUpdate, launcher, linuxUpdate, previousAppImage } from "./platform/linux.ts";
+import { startAfterExit } from "./platform/run.ts";
 import { PlatformError } from "./platform/types.ts";
 import type { ReleaseSource } from "./releases.ts";
 import { appBundleOf } from "./uninstall.ts";
@@ -92,10 +94,30 @@ describe.runIf(process.platform !== "win32")("which Linux update applies", () =>
     const env = { APPIMAGE: path.join(dir, "Sauri.AppImage") };
     fs.writeFileSync(env.APPIMAGE, "app");
     expect(launcher("/tmp/.mount_SauriAb12/sauri", env)).toBe(env.APPIMAGE);
-    expect(linux.relaunchPath?.("/tmp/.mount_SauriAb12/sauri", env)).toBe(env.APPIMAGE);
     expect(linux.installedApp?.("/tmp/.mount_SauriAb12/sauri", env)).toBe(env.APPIMAGE);
-    expect(linux.relaunchPath?.("/opt/Sauri/sauri", {})).toBe("/opt/Sauri/sauri");
     expect(linux.installedApp?.("/opt/Sauri/sauri", {})).toBeNull();
+    expect(linux.relaunchCommand?.(1, [], {})).toBeNull(); // the .deb: Electron's own relaunch
+  });
+
+  it("opens the AppImage again once the old process has exited, without the old mount's paths", async () => {
+    const mount = "/tmp/.mount_SauriAb12";
+    const record = path.join(dir, "started.txt");
+    const appImage = path.join(dir, "Sauri.AppImage");
+    fs.writeFileSync(appImage, `#!/bin/sh\n{ echo "args:$*"; echo "APPDIR:\${APPDIR:-}"; echo "PATH:$PATH"; } > "${record}"\n`, { mode: 0o755 });
+    const old = spawn("sleep", ["1"]);
+    const command = appImageRelaunch(old.pid as number, ["--flag"], {
+      APPIMAGE: appImage, APPDIR: mount, ARGV0: "Sauri", PATH: `${mount}:${mount}/usr/sbin:/usr/bin:/bin`,
+      LD_LIBRARY_PATH: `${mount}/usr/lib`,
+    });
+    expect(command).not.toBeNull();
+    expect(startAfterExit(command as NonNullable<typeof command>)).toBe("");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(fs.existsSync(record)).toBe(false); // the old process is still running
+    await new Promise((resolve) => old.once("exit", resolve));
+    const deadline = Date.now() + 5000;
+    while (!fs.existsSync(record) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(fs.readFileSync(record, "utf8").split("\n")).toEqual(["args:--flag", "APPDIR:", "PATH:/usr/bin:/bin", ""]);
   });
 });
 

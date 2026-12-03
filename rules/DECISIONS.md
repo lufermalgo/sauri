@@ -94,5 +94,6 @@ Run extracted (no FUSE), the runtime stays as the parent, waits and passes no si
 them there: it passes a stop on and stops Sauri when the runtime goes away.
 *Updates:* the `.deb` goes to the system installer; an AppImage (`$APPIMAGE` set) replaces its own file. The verified
 AppImage is extracted so the new core migrates the data first, then renamed over `$APPIMAGE` in one step, and Sauri
-starts again through `$APPIMAGE`. The old file stays as `.<name>-previous` until the new version's services start.
+starts again through `$APPIMAGE` from the system's `/bin/sh`, which waits for the old process to exit: Electron's
+relaunch helper runs from the old mount, which goes away with the old process. The old file stays as `.<name>-previous` until the new version's services start.
 Not writable (an AppImage in `/opt`): Sauri says where the new file is, as for the `.deb`.
