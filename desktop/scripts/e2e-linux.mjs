@@ -13,8 +13,13 @@
 //                              without it the app downloads the published one, as a person's install does
 //   SAURI_E2E_HOME             an empty folder used as the app's home (SAURI_DESKTOP_HOME)
 //   SAURI_E2E_SCRIPT           the dialogue's script, one turn per line: the transcript must cover it
+//   SAURI_E2E_CASE             busy-port: another program holds the API port before Sauri opens; the app must say
+//                              which port in its window and its log, then quit leaving nothing behind
+//                              session-stop: once the services run, every Sauri process gets SIGTERM at once, the
+//                              AppImage's FUSE server too, as a logout or shutdown does; the database must stop cleanly
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import net from "node:net";
 import path from "node:path";
 import { coverage } from "./e2e-coverage.mjs";
 
@@ -24,11 +29,13 @@ const DIAR = process.env.SAURI_E2E_DIAR_COMPONENT;
 const DIAR_COMPONENT = "diar-runtime-linux-x64";
 const HOME = must("SAURI_E2E_HOME");
 const SCRIPT = must("SAURI_E2E_SCRIPT");
+const CASE = process.env.SAURI_E2E_CASE ?? "pipeline";
 const RUNTIME = process.env.SAURI_E2E_RUNTIME ?? path.join(path.dirname(APP), "resources", "runtime");
 // whisper-small reaches 0.96 on this dialogue (numbers come out as digits); a lost turn, start or end falls far below.
 const MIN_COVERAGE = 0.85;
 const MIN_TURN_COVERAGE = 0.6;
-const API = "http://127.0.0.1:41750";
+const API_PORT = 41750;
+const API = `http://127.0.0.1:${API_PORT}`;
 const DEVTOOLS_PORT = 9333;
 // The small summary model (Requirement 17.4); transcription uses what the app recommends for this CPU-only machine.
 const SUMMARY_MODEL = "qwen3.5-4b-q4_k_m";
@@ -135,6 +142,11 @@ async function installModel(id) {
 async function main() {
   const log = fs.openSync(path.join(HOME, "app.log"), "a");
   scriptTurns = fs.readFileSync(SCRIPT, "utf8").split("\n").map((line) => line.trim()).filter(Boolean);
+  if (CASE === "busy-port") {
+    const holder = net.createServer();
+    await new Promise((resolve, reject) => holder.once("error", reject).listen(API_PORT, "127.0.0.1", resolve));
+    holder.unref();
+  }
 
   await stage("start the installed app", async () => {
     // No --no-sandbox: Ubuntu 24.04 must run Chrome's sandbox through the package's AppArmor profile (Req. 11.6).
@@ -177,10 +189,49 @@ async function main() {
       return await sauriSetup.finish(${JSON.stringify(folders)});
     })()`);
     if (!result?.ok) throw new Error(`setup did not finish: ${JSON.stringify(result)}`);
+    if (CASE === "busy-port") return;
     const tokenFile = path.join(HOME, ".config", "sauri", "secrets", "local_token");
     token = await waitFor("the local token", 60_000, () => fs.readFileSync(tokenFile, "utf8").trim() || undefined);
     await waitFor("the API", 120_000, async () => (await fetch(`${API}/health`)).ok);
   });
+
+  if (CASE === "busy-port") {
+    await stage("the app names the busy port", async () => {
+      const shown = await waitFor("the error screen", 120_000, () => evaluateInSetup(
+        `document.body.innerText.includes("${API_PORT}") ? document.body.innerText.trim() : null`));
+      const logs = path.join(HOME, ".local", "state", "sauri", "logs");
+      const logged = await waitFor("the log line", 30_000, () => fs.readdirSync(logs, { recursive: true })
+        .map((name) => path.join(logs, String(name)))
+        .filter((file) => fs.statSync(file).isFile())
+        .some((file) => new RegExp(`startup stopped: .*${API_PORT}`).test(fs.readFileSync(file, "utf8"))));
+      return { screen: shown.slice(0, 160), logged };
+    });
+    await cleanQuit();
+    return;
+  }
+
+  if (CASE === "session-stop") {
+    await stage("a session stop signals every process at once", async () => {
+      const signalled = sauriProcesses();
+      for (const { pid } of signalled) {
+        try {
+          process.kill(pid, "SIGTERM");
+        } catch {
+          // already gone
+        }
+      }
+      const deadline = Date.now() + 120_000;
+      while (signalled.some(({ pid }) => fs.existsSync(`/proc/${pid}`)) && Date.now() < deadline) await sleep(1000);
+      const left = sauriProcesses().map(({ line }) => line);
+      if (left.length) throw new Error(`processes left behind:\n${left.join("\n")}`);
+      if (fs.existsSync(`${HOME}/Sauri/Database/pgdata/postmaster.pid`)) {
+        throw new Error("PostgreSQL did not shut down cleanly (postmaster.pid is still there)");
+      }
+      if (fs.readFileSync("/proc/mounts", "utf8").includes("/.mount_Sauri")) throw new Error("the AppImage is still mounted");
+      return { signalled: signalled.length, fuse_server: signalled.some(({ line }) => / -o ro,offset=/.test(line)) };
+    });
+    return;
+  }
 
   if (DIAR) {
     await stage("place an unpublished speaker component", async () => {
@@ -280,16 +331,7 @@ async function main() {
     return { characters: JSON.stringify(summary).length };
   });
 
-  await stage("clean quit", async () => {
-    app.kill("SIGTERM");
-    await waitFor("the app to exit", 120_000, () => app.exitCode !== null || app.signalCode !== null, 1000);
-    const left = execFileSync("sh", ["-c", "pgrep -af '[r]esources/runtime/' || true"]).toString().trim();
-    if (left) throw new Error(`processes left behind:\n${left}`);
-    // PostgreSQL removes its pid file only after a clean shutdown.
-    const pidFile = `${HOME}/Sauri/Database/pgdata/postmaster.pid`;
-    if (fs.existsSync(pidFile)) throw new Error("PostgreSQL did not shut down cleanly (postmaster.pid is still there)");
-    return { exit: app.exitCode ?? app.signalCode };
-  });
+  await cleanQuit();
 
   await stage("engine evidence (the runtime's own tools on the same audio)", async () => {
     // What the app's transcription used underneath: the CPU backend ggml picked and the VAD segments it cut on.
@@ -307,9 +349,27 @@ async function main() {
   });
 }
 
-/** Command lines of the running Sauri processes (the app, Chrome's helpers, the services), from /proc. */
-function sauriCommandLines() {
-  const lines = [];
+async function cleanQuit() {
+  await stage("clean quit", async () => {
+    // The process that was started: for an extracted AppImage, the runtime, which must still stop Sauri cleanly.
+    app.kill("SIGTERM");
+    await waitFor("the app to exit", 120_000, () => app.exitCode !== null || app.signalCode !== null, 1000);
+    // An extracted AppImage's runtime exits first; Sauri then stops its services, which must all be gone in time.
+    const remaining = () => execFileSync("sh", ["-c", "pgrep -af '[r]esources/runtime/' || true"]).toString().trim();
+    const deadline = Date.now() + 120_000;
+    while (remaining() && Date.now() < deadline) await sleep(1000);
+    const left = remaining();
+    if (left) throw new Error(`processes left behind:\n${left}`);
+    // PostgreSQL removes its pid file only after a clean shutdown.
+    const pidFile = `${HOME}/Sauri/Database/pgdata/postmaster.pid`;
+    if (fs.existsSync(pidFile)) throw new Error("PostgreSQL did not shut down cleanly (postmaster.pid is still there)");
+    return { exit: app.exitCode ?? app.signalCode };
+  });
+}
+
+/** The running Sauri processes (the app, Chrome's helpers, the services, the AppImage's FUSE server), from /proc. */
+function sauriProcesses() {
+  const found = [];
   for (const pid of fs.readdirSync("/proc").filter((entry) => /^\d+$/.test(entry))) {
     let line;
     try {
@@ -317,9 +377,13 @@ function sauriCommandLines() {
     } catch {
       continue;
     }
-    if (/sauri/i.test(line) && !line.includes("e2e-linux.mjs")) lines.push(line);
+    if (/sauri/i.test(line) && !line.includes("e2e-linux.mjs")) found.push({ pid: Number(pid), line });
   }
-  return lines;
+  return found;
+}
+
+function sauriCommandLines() {
+  return sauriProcesses().map(({ line }) => line);
 }
 
 function spawnText(command, args) {
