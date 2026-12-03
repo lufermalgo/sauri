@@ -12,6 +12,11 @@ on:
     paths:
       - ".github/workflows/package-windows.yml"
       - "desktop/scripts/*windows*"
+      - "desktop/scripts/stage.mjs"
+      - "desktop/scripts/verify-package.mjs"
+      - "desktop/electron-builder.json"
+      - "backend/diar-engine/requirements-native-onnx.txt"
+      - "backend/diar-engine/onnx_diarizer/**"
       - "desktop/requirements/windows/**"
       - "desktop/requirements/core.txt"
       - "scripts/engines/engine-hashes.json"
@@ -24,6 +29,61 @@ env:
   VULKAN_SDK_SHA256: "c02932bd9a968b22d404536108adaacac908c081cd6b0113f5bfefc523dd0a6a"
 
 jobs:
+  # The two ONNX speaker models need torch to export, so they are made once on Linux (as build-runtime-linux.sh does)
+  # and checked against their pins here and again when the Windows runtime takes them.
+  diar-models:
+    name: Speaker models (ONNX export)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Reuse an earlier export of the same pins
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: diar-models
+          key: diar-models-${{ hashFiles('backend/diar-engine/onnx_diarizer/models.json', 'backend/diar-engine/tools/export_onnx.py', 'backend/diar-engine/tools/requirements-export.txt', 'backend/diar-engine/requirements-native.txt') }}
+      - name: Set up Python
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.11"
+      - name: Export with a throwaway torch (never part of the runtime)
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          commit="$(grep -Eo 'senko\.git@[0-9a-f]{40}' backend/diar-engine/requirements-native.txt | cut -d@ -f2)"
+          src="$RUNNER_TEMP/senko"
+          git init -q "$src"
+          git -C "$src" remote add origin https://github.com/narcotic-sh/senko.git
+          git -C "$src" fetch -q --depth 1 origin "$commit"
+          git -C "$src" checkout -q --detach FETCH_HEAD
+          test "$(git -C "$src" rev-parse HEAD)" = "$commit"
+          python -m venv "$RUNNER_TEMP/export"
+          "$RUNNER_TEMP/export/bin/pip" install -q --extra-index-url https://download.pytorch.org/whl/cpu \
+            -r backend/diar-engine/tools/requirements-export.txt
+          "$RUNNER_TEMP/export/bin/python" backend/diar-engine/tools/export_onnx.py --senko-src "$src" --out diar-models
+      - name: Check both models against their pins
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, sys
+          pins = json.load(open("backend/diar-engine/onnx_diarizer/models.json"))
+          for key in ("segmentation", "embedding"):
+              name = pins[key]["file"]
+              with open(os.path.join("diar-models", name), "rb") as f:
+                  digest = hashlib.sha256(f.read()).hexdigest()
+              print(name, digest)
+              if digest != pins[key]["sha256"]:
+                  sys.exit(f"{name}: exported {digest}, pinned {pins[key]['sha256']}")
+          PY
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diar-models
+          path: diar-models
+          retention-days: 7
+
   ffmpeg:
     name: ffmpeg for Windows (cross-compiled)
     runs-on: ubuntu-22.04
@@ -53,7 +113,7 @@ jobs:
 
   runtime:
     name: Runtime (CPU and Vulkan)
-    needs: ffmpeg
+    needs: [ffmpeg, diar-models]
     runs-on: windows-2022
     defaults:
       run:
@@ -63,16 +123,34 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+      # About 17 minutes: reuse it while every pin, lock and build script is the same. It is checked either way; the
+      # check is in the key because it runs before the cache is saved and must leave the runtime as built.
+      - name: Reuse an earlier build of the same pins
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}\runtime
+          key: runtime-windows-x64-${{ hashFiles('desktop/scripts/build-runtime-windows.sh', 'desktop/scripts/verify-runtime-windows.sh', 'desktop/scripts/build-ffmpeg-windows.sh', 'desktop/requirements/windows/**', 'desktop/requirements/core.txt', 'scripts/engines/engine-hashes.json', 'backend/diar-engine/onnx_diarizer/models.json') }}
       - name: Download ffmpeg
+        if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ffmpeg-windows
           path: ffmpeg-windows
+      - name: Download the speaker models
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: diar-models
+          path: diar-models
       - name: Set up uv
+        if: steps.cache.outputs.cache-hit != 'true'
         uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
       - name: Set up the MSVC environment
+        if: steps.cache.outputs.cache-hit != 'true'
         uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
       - name: Install the Vulkan SDK (pinned)
+        if: steps.cache.outputs.cache-hit != 'true'
         run: |
           installer="$RUNNER_TEMP/vulkansdk.exe"
           curl --proto '=https' --fail --location --silent --show-error -o "$installer" \
@@ -82,9 +160,11 @@ jobs:
           "$installer" --root "$root" --accept-licenses --default-answer --confirm-command install
           echo "VULKAN_SDK=$root" >> "$GITHUB_ENV"
       - name: Build the runtime
+        if: steps.cache.outputs.cache-hit != 'true'
         env:
           SAURI_RUNTIME_DIR: ${{ runner.temp }}\runtime
           FFMPEG_DIR: ${{ github.workspace }}\ffmpeg-windows
+          SAURI_DIAR_MODELS_DIR: ${{ github.workspace }}\diar-models
         run: bash desktop/scripts/build-runtime-windows.sh
       - name: Check the runtime
         run: bash desktop/scripts/verify-runtime-windows.sh "$RUNNER_TEMP/runtime"
@@ -93,6 +173,239 @@ jobs:
         with:
           name: runtime-windows-x64
           path: ${{ runner.temp }}\runtime
+          # Python packages ship dotfiles too; leaving them out would change the runtime its manifest pins.
+          include-hidden-files: true
+          retention-days: 7
+
+  package:
+    name: Installer
+    needs: [runtime, diar-models]
+    runs-on: windows-2022
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Download the runtime
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: runtime-windows-x64
+          path: ${{ runner.temp }}\runtime
+      # An artifact can lose files on the way (hidden ones, for example): the runtime must still be what its manifest pins.
+      - name: Check the runtime arrived whole
+        run: |
+          rt="$(cygpath -u "$RUNNER_TEMP")/runtime"
+          "$rt/python/python.exe" -I -B - "$(cygpath -w "$rt")" <<'PY'
+          import hashlib, json, os, sys
+          root = sys.argv[1]
+          def tree(base):
+              lines = []
+              for dirpath, dirs, names in os.walk(base):
+                  dirs.sort()
+                  for name in sorted(names):
+                      path = os.path.join(dirpath, name)
+                      with open(path, "rb") as handle:
+                          digest = hashlib.sha256(handle.read()).hexdigest()
+                      lines.append(f"{os.path.relpath(path, base).replace(os.sep, '/')}\0{digest}\n")
+              return hashlib.sha256("".join(lines).encode()).hexdigest()
+          manifest = json.load(open(os.path.join(root, "runtime-manifest.json"), encoding="utf-8"))
+          changed = [a["path"] for a in manifest["artifacts"] if "tree_sha256" in a and tree(os.path.join(root, a["path"])) != a["tree_sha256"]]
+          if changed:
+              sys.exit("not as the manifest pins it: " + ", ".join(changed))
+          PY
+      - name: Build the installer
+        run: bash desktop/scripts/package-windows.sh "$RUNNER_TEMP/runtime"
+      # The future release asset of the speaker component (same name, tag and catalog entry shape as Linux's
+      # package-diar-component.sh); the end-to-end test places it as if downloaded.
+      - name: Pack the speaker component
+        env:
+          DIAR_VERSION: "0.1.0"
+        run: |
+          out="$(cygpath -u "$GITHUB_WORKSPACE")/desktop/out"
+          "$(cygpath -u "$RUNNER_TEMP")/runtime/python/python.exe" -I -B - "$(cygpath -w "$RUNNER_TEMP/runtime")" \
+            "$(cygpath -w "$GITHUB_WORKSPACE")" "$(cygpath -w "$out")" "$DIAR_VERSION" <<'PY' | tee "$out/diar-windows-x64.catalog.json"
+          import gzip, hashlib, json, os, sys, tarfile
+          runtime, root, out, version = sys.argv[1:5]
+          base = os.path.join(runtime, "components", "diar")
+          manifest = json.load(open(os.path.join(runtime, "runtime-manifest.json"), encoding="utf-8"))
+          piece = next(a for a in manifest["artifacts"] if a.get("path") == "components/diar")
+          def sha(path):
+              digest = hashlib.sha256()
+              with open(path, "rb") as handle:
+                  for block in iter(lambda: handle.read(1 << 20), b""):
+                      digest.update(block)
+              return digest.hexdigest()
+          # Same walk and line format as host-engine's check after unpacking: forward slashes on every system.
+          lines, files, dirs, size = [], [], [], 0
+          for dirpath, subdirs, names in os.walk(base):
+              subdirs.sort()
+              dirs.append(dirpath)
+              for name in sorted(names):
+                  path = os.path.join(dirpath, name)
+                  rel = os.path.relpath(path, base).replace(os.sep, "/")
+                  size += os.path.getsize(path)
+                  lines.append(f"{rel}\0{sha(path)}\n")
+                  files.append(path)
+          tree = hashlib.sha256("".join(lines).encode()).hexdigest()
+          if tree != piece["tree_sha256"]:
+              sys.exit(f"components/diar does not match the runtime manifest (tree {tree})")
+          name = f"diar-{version}-windows-x64.tar.gz"
+          target = os.path.join(out, name)
+          def arcname(path):
+              return "diar" if path == base else "diar/" + os.path.relpath(path, base).replace(os.sep, "/")
+          # Reproducible: sorted entries, fixed times, owners and modes, and a gzip header without a timestamp.
+          entries = sorted([(d, True) for d in dirs] + [(f, False) for f in files], key=lambda e: arcname(e[0]).split("/"))
+          with open(target, "wb") as raw, gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=6) as gz, \
+                  tarfile.open(fileobj=gz, mode="w", format=tarfile.PAX_FORMAT) as tar:
+              for path, is_dir in entries:
+                  item = tarfile.TarInfo(arcname(path))
+                  item.uid = item.gid = 0
+                  item.uname = item.gname = ""
+                  item.mtime = 1700000000
+                  if is_dir:
+                      item.type, item.mode = tarfile.DIRTYPE, 0o755
+                      tar.addfile(item)
+                  else:
+                      item.size, item.mode = os.path.getsize(path), 0o644
+                      with open(path, "rb") as handle:
+                          tar.addfile(item, handle)
+          digest = sha(target)
+          with open(target + ".sha256", "w", encoding="utf-8", newline="\n") as handle:
+              handle.write(f"{digest}  {name}\n")
+          catalog = json.load(open(os.path.join(root, "scripts", "engines", "model-catalog.json"), encoding="utf-8"))
+          mac = next(m for m in catalog["models"] if m["id"] == "diar-runtime")
+          print(json.dumps({
+              **{k: mac[k] for k in ("process", "kind", "engine", "component", "repo", "revision", "url_template",
+                                     "license", "rank", "status", "default")},
+              "id": "diar-runtime-windows-x64", "replaces": None, "version": version, "release_tag": f"diar-{version}",
+              "file": name, "size": os.path.getsize(target), "sha256": digest, "tree_sha256": tree,
+              "unpacked_size": size, "min_ram_gib": 0, "requires": [], "platforms": ["windows-x64"],
+              "attribution": "Senko's pipeline by narcotic-sh (MIT) on ONNX Runtime, with pyannote segmentation-3.0 "
+                             "(MIT) and CAM++ (Apache-2.0) exported to ONNX, packed with its Python dependencies."}))
+          PY
+          { echo '### Speaker component catalog entry (add it only after the asset is published)'; echo '```json'
+            cat "$out/diar-windows-x64.catalog.json"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          ls -l "$out"
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sauri-windows-x64
+          path: |
+            desktop/out/Sauri-*-win-x64.exe
+            desktop/out/*.sha256
+            desktop/out/diar-*-windows-x64.tar.gz
+            desktop/out/diar-windows-x64.catalog.json
+          retention-days: 7
+
+  # A different, clean image from the one that built the package: what a person's Windows would get.
+  e2e:
+    name: End to end on a clean Windows (CPU only, ${{ matrix.account }} account)
+    needs: package
+    runs-on: windows-2025
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        # The runner's own account is an elevated administrator; most people use Windows as a standard user.
+        account: [administrator, standard]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out repository (test script and fixture only)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Download the package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sauri-windows-x64
+          path: ${{ runner.temp }}\pkg
+      - name: Check the hashes
+        run: |
+          cd "$(cygpath -u "$RUNNER_TEMP")/pkg"
+          ls -l
+          sha256sum -c ./*.sha256
+      - name: Install silently, as a person's double click would (per user, no elevation)
+        if: matrix.account == 'administrator'
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem "$env:RUNNER_TEMP\pkg\Sauri-*-win-x64.exe" | Select-Object -First 1
+          Start-Process -FilePath $installer.FullName -ArgumentList '/S' -Wait
+          $app = "$env:LOCALAPPDATA\Programs\Sauri\Sauri.exe"
+          if (-not (Test-Path $app)) { throw "Sauri.exe is not at $app" }
+          # A silent install must not start Sauri: the test starts it with its own home.
+          Start-Sleep -Seconds 5
+          if (Get-Process -Name Sauri -ErrorAction SilentlyContinue) { throw "the silent install started Sauri" }
+          netsh int ipv4 show excludedportrange protocol=tcp
+      - name: Unpack the speaker component
+        run: |
+          mkdir -p "$(cygpath -u "$RUNNER_TEMP")/diar"
+          cd "$(cygpath -u "$RUNNER_TEMP")/diar"
+          tar -xzf ../pkg/diar-*-windows-x64.tar.gz
+      - name: Set up Node.js (test script only)
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      # The speaker engine's start outside the app, from Node with a stdin pipe held open as the app holds it, three
+      # ways: no stdin watcher, the watcher the engines use (sauri_engine_common), and the former blocking read.
+      # Python stacks every minute; Node ends a variant still running after 4 minutes.
+      - name: Check the PostgreSQL watcher on real PostgreSQL
+        timeout-minutes: 15
+        if: matrix.account == 'administrator'
+        shell: pwsh
+        run: node desktop/scripts/pg-watch-windows-check.mjs "$env:LOCALAPPDATA\Programs\Sauri\resources\runtime"
+      # Runs even when the watcher check failed, so one failure never hides the other's result.
+      - name: Process the synthetic recording end to end on the CPU, quit and uninstall
+        timeout-minutes: 120
+        if: ${{ !cancelled() && matrix.account == 'administrator' }}
+        env:
+          SAURI_E2E_FIXTURE: ${{ github.workspace }}\backend\tests\diar_engine\fixtures\two-voices-es.opus
+          SAURI_E2E_DIAR_COMPONENT: ${{ runner.temp }}\diar\diar
+          SAURI_E2E_HOME: ${{ runner.temp }}\e2e-home
+          SAURI_E2E_LABEL: windows-2025
+        run: |
+          mkdir -p "$(cygpath -u "$SAURI_E2E_HOME")"
+          node desktop/scripts/e2e-windows.mjs
+      - name: Install, process the synthetic recording, quit and uninstall as a standard user
+        timeout-minutes: 130
+        if: matrix.account == 'standard'
+        shell: pwsh
+        run: |
+          $installer = (Get-ChildItem "$env:RUNNER_TEMP\pkg\Sauri-*-win-x64.exe" | Select-Object -First 1).FullName
+          & desktop/scripts/e2e-windows-as-user.ps1 -Installer $installer -DiarComponent "$env:RUNNER_TEMP\diar\diar" `
+            -Fixture backend/tests/diar_engine/fixtures/two-voices-es.opus -E2EScript desktop/scripts/e2e-windows.mjs
+          exit $LASTEXITCODE
+      # One artifact per drive: upload-artifact needs one folder above every path it keeps.
+      - name: "Keep the app's logs (synthetic audio only, no meeting content)"
+        if: failure() && matrix.account == 'administrator'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-logs-windows-administrator
+          path: |
+            ${{ runner.temp }}\e2e-home\app.log
+            ${{ runner.temp }}\e2e-home\AppData\Local\Sauri\logs
+          retention-days: 7
+      - name: "Keep the app's logs of the standard account (synthetic audio only, no meeting content)"
+        if: failure() && matrix.account == 'standard'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-logs-windows-standard
+          path: |
+            C:\sauri-e2e-user\*.log
+            C:\sauri-e2e-user\home\app.log
+            C:\sauri-e2e-user\home\AppData\Local\Sauri\logs
           retention-days: 7
 
   cuda:

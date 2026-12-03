@@ -484,3 +484,18 @@ def test_a_component_the_runtime_carries_counts_as_installed_and_is_not_ours_to_
     carried = view(client)
     assert carried["state"] == "installed" and carried["location"] == "legacy"
     assert post(client, f"/v1/local/models/{COMPONENT_ID}/install").json()["error"]["code"] == "already_installed"
+
+
+def test_tree_digest_names_nested_files_with_forward_slashes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A component's tree digest is the same on Windows, where ``relpath`` joins with backslashes."""
+    (tmp_path / "lib" / "pkg").mkdir(parents=True)
+    (tmp_path / "lib" / "pkg" / "mod.py").write_bytes(b"x = 1\n")
+    (tmp_path / "top.txt").write_bytes(b"top\n")
+    top, mod = hashlib.sha256(b"top\n").hexdigest(), hashlib.sha256(b"x = 1\n").hexdigest()
+    lines = f"top.txt\0{top}\nlib/pkg/mod.py\0{mod}\n"
+    expected = hashlib.sha256(lines.encode()).hexdigest()
+    assert local_models.tree_sha256(tmp_path)[0] == expected
+    real_relpath = local_models.os.path.relpath
+    monkeypatch.setattr(local_models.os, "sep", "\\")
+    monkeypatch.setattr(local_models.os.path, "relpath", lambda p, b: real_relpath(p, b).replace("/", "\\"))
+    assert local_models.tree_sha256(tmp_path)[0] == expected

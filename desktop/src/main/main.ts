@@ -25,6 +25,7 @@ import {
 import { currentPlatform } from "./platform/index.ts";
 import { startAfterExit } from "./platform/run.ts";
 import { folderUsage, relocate } from "./relocate.ts";
+import { isQuitRequest, onSecondInstance } from "./instance.ts";
 import { DEFAULT_API_PORT, portPlan, unavailablePorts } from "./ports.ts";
 import {
   bundleLayout,
@@ -85,6 +86,8 @@ app.setAppLogsPath(paths.logsDir);
 
 const single = app.requestSingleInstanceLock();
 if (!single) app.quit();
+// `Sauri --quit` with no Sauri running has nothing to stop.
+else if (isQuitRequest(process.argv)) app.exit(0);
 
 const layout = resolveLayout();
 const log = new RotatingLog(path.join(paths.logsDir, "desktop.log"));
@@ -804,7 +807,7 @@ async function retry(): Promise<void> {
   await startServices();
 }
 
-app.on("second-instance", () => showMain());
+onSecondInstance(app, { show: showMain, quit: () => void quitFlow(false) });
 app.on("activate", () => showMain());
 app.on("window-all-closed", () => {
   // The services keep running from the menu bar.

@@ -44,6 +44,9 @@ if (manifest.platform === "linux-x64") {
   if (fs.existsSync(built) && JSON.stringify(readJson(built)) !== JSON.stringify(manifest)) {
     fail(`${manifestFile} differs from desktop/runtime-manifest-linux.json; stage the runtime this build produced`);
   }
+} else if (manifest.platform === "windows-x64") {
+  // The Windows runtime is built in CI for each package too (build-runtime-windows.sh); verify-package.mjs then holds
+  // the packaged app to the manifest it brings.
 } else {
   const pinned = readJson(path.join(desktop, "runtime-manifest.json"));
   if (JSON.stringify(manifest) !== JSON.stringify(pinned)) {
@@ -77,9 +80,12 @@ function clone(from, to, skip = () => false) {
 // and `fluidaudiocli transcribe` works without it, so it is not shipped.
 const NOT_SHIPPED = ["bin/FluidAudio_LuxTtsG2pResources.bundle"];
 // Runtime without its build stamps, the downloadable components, stray bytecode and what is not shipped.
-const runtimeSkip = (rel) =>
-  rel === ".stamps" || rel === ".gitignore" || downloadable.includes(rel) || NOT_SHIPPED.includes(rel) ||
-  strayBytecode(rel);
+// Manifest paths use "/", while path.relative separates with a backslash on Windows.
+const runtimeSkip = (native) => {
+  const rel = native.split(path.sep).join("/");
+  return rel === ".stamps" || rel === ".gitignore" || downloadable.includes(rel) || NOT_SHIPPED.includes(rel) ||
+    strayBytecode(rel);
+};
 clone(runtime, path.join(out, "runtime"), runtimeSkip);
 
 // Sauri's own sources: no tests, caches or container files.
