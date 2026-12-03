@@ -38,6 +38,7 @@ visible note on the landing for what has not been tested on a real machine (for 
 | `.sha256` beside each file | `make package` | same release | The updater checks the `.zip`; the landing shows the `.dmg`'s. |
 | **Speaker component** `diar-<x>-mac-arm64.tar.gz` | `desktop/scripts/package-diar-component.sh` | GitHub Release `diar-<x>` | Downloaded by the app during setup, as named in `model-catalog.json`. |
 | **Linux app** `Sauri-<v>-linux-amd64.deb` and its `.sha256` | workflow "Linux package" (`package-linux.yml`) | release `v<v>` | First install with the App Center or `apt`; the app finds newer `.deb`s and hands them to the system installer. |
+| **Linux AppImage** `Sauri-<v>-linux-x86_64.AppImage` and its `.sha256` | the same "Linux package" run (artifact `sauri-linux-appimage`) | release `v<v>` | For other distributions (Fedora, Debian, Arch, openSUSE); the AppImage finds newer AppImages and replaces its own file. |
 | **Speaker component** `diar-<x>-linux-x64.tar.gz` and its `.sha256` | the same "Linux package" run | release `diar-<x>` | Downloaded by the Linux app (`diar-runtime-linux-x64` in `model-catalog.json`). |
 | **Models** | upstream projects | Hugging Face, pinned by revision and SHA-256 | Downloaded by the app; nothing to publish. |
 | **Chrome extension** | `npm run build -w extension` | Chrome Web Store | Separate cycle (below). |
@@ -92,7 +93,8 @@ From the merged bump on `main` (check first that no run exists for that commit):
 gh workflow run package-linux.yml --repo lufermalgo/sauri --ref main
 gh run watch <run-id> --repo lufermalgo/sauri
 gh run download <run-id> --repo lufermalgo/sauri -n sauri-linux-deb -D out-linux
-find out-linux -name '*.sha256' -execdir sha256sum -c {} \;   # the .deb and the speaker archive
+gh run download <run-id> --repo lufermalgo/sauri -n sauri-linux-appimage -D out-linux
+find out-linux -name '*.sha256' -execdir sha256sum -c {} \;   # the .deb, the AppImage and the speaker archive
 ```
 
 The run builds the runtime (`build-runtime-linux.sh`) and the `.deb` (`package-linux.sh`), packs the Linux speaker
@@ -125,13 +127,16 @@ gh release create "v$v" --repo lufermalgo/sauri --target main --title "Sauri $v"
   "$out/Sauri-$v-mac-arm64.zip" "$out/Sauri-$v-mac-arm64.zip.sha256"
 # Linux, from the "Linux package" run of the same commit:
 gh release upload "v$v" --repo lufermalgo/sauri "$(find out-linux -name "Sauri-$v-linux-amd64.deb")" \
-  "$(find out-linux -name "Sauri-$v-linux-amd64.deb.sha256")"
+  "$(find out-linux -name "Sauri-$v-linux-amd64.deb.sha256")" \
+  "$(find out-linux -name "Sauri-$v-linux-x86_64.AppImage")" \
+  "$(find out-linux -name "Sauri-$v-linux-x86_64.AppImage.sha256")"
 ```
 
 - Tag `v<version>`, the same version as `desktop/package.json`. Published, not a draft or pre-release: the updater
   skips those.
 - File names must be exactly `Sauri-<v>-mac-arm64.zip` and `Sauri-<v>-mac-arm64.zip.sha256`; a release without
-  both is invisible to installed apps. Linux apps look for exactly `Sauri-<v>-linux-amd64.deb` and its `.sha256`.
+  both is invisible to installed apps. Linux apps look for exactly `Sauri-<v>-linux-amd64.deb` (installed from the
+  `.deb`) or `Sauri-<v>-linux-x86_64.AppImage` (run as an AppImage), each with its `.sha256`.
 - It must be the repository's "Latest": the README links to `releases/latest`.
 - **Notes** are for users, in plain language: what changed for them, what to do if anything. Spanish is fine (it is
   the app's default language); English is welcome too. No internal references, no paths from your Mac, nothing from
@@ -209,7 +214,10 @@ soon», with no link. Fill an entry only when that system's package is published
 
 For Linux, fill the same four keys inside `"linux": {…}` in both copies: `downloadUrl`
 `https://github.com/lufermalgo/sauri/releases/download/v<v>/Sauri-<v>-linux-amd64.deb`, `fileSize` the `.deb` size,
-`sha256` the hex from its `.sha256`. While Linux is a trial version, the landing's Linux card says so.
+`sha256` the hex from its `.sha256`. While Linux is a trial version, the landing's Linux card says so. The AppImage
+has its own four keys inside `"linux": { …, "appImage": {…} }`: `downloadUrl`
+`https://github.com/lufermalgo/sauri/releases/download/v<v>/Sauri-<v>-linux-x86_64.AppImage`, its `fileSize` and
+`sha256`. Left empty, the Linux card shows the `.deb` alone; filled, the AppImage appears under it as a second option.
 
 Leave a value empty rather than guessing; the page hides what is empty. When `styles.css`, `tokens.css`, `release.js`,
 `motion.js` or `lang.js` change, bump their `?v=` value in `index.html`, `en/index.html`, `privacidad.html` and

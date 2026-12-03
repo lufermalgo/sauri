@@ -393,6 +393,8 @@ code { font-family: var(--lp-font-mono); font-size: 0.88em; padding: 2px 6px; bo
 .platform-card .product__meta { font-size: var(--lp-text-sm); }
 .platform-card .product__actions { margin-top: 0; }
 .platform-card__note { color: var(--ds-fg-muted); font-size: var(--lp-text-sm); line-height: 1.55; }
+.platform-option { display: grid; gap: var(--lp-3); padding-top: var(--lp-4); border-top: 1px solid var(--ds-border); }
+.platform-option__choice { color: var(--ds-fg-muted); font-size: var(--lp-text-sm); line-height: 1.55; }
 .platform-card__needs { display: grid; gap: var(--lp-4); margin-top: var(--lp-2); padding-top: var(--lp-5); border-top: 1px solid var(--ds-border); }
 .platform-card__needs h4 { margin: 0; font-size: var(--lp-text-body); font-weight: 650; }
 .platform-card .needs__list { grid-template-columns: 1fr; gap: var(--lp-4); }
