@@ -39,7 +39,7 @@
     "category": "Office",
     "artifactName": "Sauri-${version}-linux-amd64.${ext}",
     "synopsis": "Record, transcribe and summarize meetings on this computer",
-    "maintainer": "Sauri <sauri@example.com>",
+    "maintainer": "Sauri <4389858+lufermalgo@users.noreply.github.com>",
     "vendor": "Sauri",
     "extraResources": [{ "from": "linux/reserved-ports.sh", "to": "linux/reserved-ports.sh" }]
   },
