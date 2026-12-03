@@ -15,7 +15,12 @@ def local_media_path(root: Path, key: str) -> Path:
         raise InvalidMediaPathError("invalid_media_path")
     try:
         base = root.expanduser().resolve()
-        path = (base / key).resolve()
+        # The folder, not the file: on Windows, resolving a file another writer is replacing can keep the \\?\
+        # prefix, and the path then looks outside the root. A link as the last part is still followed.
+        candidate = base / key
+        path = candidate.parent.resolve() / candidate.name
+        if path.is_symlink():
+            path = path.resolve()
     except (OSError, ValueError, RuntimeError) as exc:
         raise InvalidMediaPathError("invalid_media_path") from exc
     if not path.is_relative_to(base) or path == base:
