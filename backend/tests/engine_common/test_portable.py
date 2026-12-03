@@ -9,6 +9,7 @@ import stat
 import subprocess
 import sys
 import textwrap
+import threading
 import time
 from pathlib import Path
 
@@ -321,6 +322,41 @@ async def test_install_shutdown_in_process_keeps_the_callback_on_the_loop_thread
     finally:
         for sig in (signal.SIGINT, signal.SIGTERM):
             loop.remove_signal_handler(sig)
+
+
+QUERIES_STDIN_WHILE_WATCHED = """
+    import os, sys, time
+    os.environ["SAURI_STOP_ON_STDIN_EOF"] = "1"
+    from sauri_engine_common.portable import watch_stdin_for_shutdown
+
+    watch_stdin_for_shutdown()
+    time.sleep(0.5)  # the watcher is waiting on stdin by now
+    # What a DLL's start-up code does while it is loaded (numpy's, in the speaker engine): ask about the handle.
+    if sys.platform == "win32":
+        import ctypes, msvcrt
+        ctypes.windll.kernel32.GetFileType(msvcrt.get_osfhandle(0))
+    else:
+        os.fstat(0)
+    print("queried", flush=True)
+    for _ in range(300):  # stdin's end then stops it (short sleeps: the stop arrives as SIGINT between them)
+        time.sleep(0.1)
+"""
+
+
+def test_the_process_can_still_query_stdin_while_its_end_is_awaited() -> None:
+    child = python_child(QUERIES_STDIN_WHILE_WATCHED)
+    assert child.stdout is not None and child.stdin is not None
+    try:
+        lines: list[str] = []
+        reader = threading.Thread(target=lambda: lines.append(child.stdout.readline().strip()), daemon=True)
+        reader.start()
+        reader.join(timeout=15)
+        assert lines == ["queried"], "querying stdin blocked behind the watcher's read"
+        child.stdin.close()
+        child.wait(timeout=20)
+    finally:
+        if child.poll() is None:
+            child.kill()
 
 
 UVICORN_APP = """
