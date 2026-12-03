@@ -326,7 +326,7 @@ async function main() {
 
 async function cleanQuit() {
   await stage("clean quit", async () => {
-    app.kill("SIGTERM");
+    process.kill(mainProcessPid(), "SIGTERM");
     await waitFor("the app to exit", 120_000, () => app.exitCode !== null || app.signalCode !== null, 1000);
     const left = execFileSync("sh", ["-c", "pgrep -af '[r]esources/runtime/' || true"]).toString().trim();
     if (left) throw new Error(`processes left behind:\n${left}`);
@@ -335,6 +335,23 @@ async function cleanQuit() {
     if (fs.existsSync(pidFile)) throw new Error("PostgreSQL did not shut down cleanly (postmaster.pid is still there)");
     return { exit: app.exitCode ?? app.signalCode };
   });
+}
+
+/**
+ * The app's Electron main process. Run extracted (a container), the AppImage runtime waits on it without passing
+ * signals on, so the quit goes to the app itself, as a desktop's logout does; for the .deb it is the spawned process.
+ */
+function mainProcessPid() {
+  for (const pid of fs.readdirSync("/proc").filter((entry) => /^\d+$/.test(entry))) {
+    let args;
+    try {
+      args = fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0");
+    } catch {
+      continue;
+    }
+    if (/\/sauri$/.test(args[0]) && !args.some((arg) => arg.startsWith("--type="))) return Number(pid);
+  }
+  return app.pid;
 }
 
 /** Command lines of the running Sauri processes (the app, Chrome's helpers, the services), from /proc. */
