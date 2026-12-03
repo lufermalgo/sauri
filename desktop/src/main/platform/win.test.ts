@@ -155,7 +155,6 @@ describe("win service environment (Requirement 8.5, P6)", () => {
       NUMBA_CACHE_DIR: `${LOCAL}\\Sauri\\cache\\numba`,
       PYTHONUTF8: "1",
       SAURI_STOP_ON_STDIN_EOF: "1",
-      PSModulePath: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\Modules",
     });
   });
 
@@ -170,7 +169,6 @@ describe("win service environment (Requirement 8.5, P6)", () => {
     "NUMBA_CACHE_DIR",
     "PYTHONUTF8",
     "SAURI_STOP_ON_STDIN_EOF",
-    "PSModulePath",
   ]);
 
   it.each([
@@ -199,23 +197,19 @@ describe("win service environment (Requirement 8.5, P6)", () => {
       `${root}\\System32\\WindowsPowerShell\\v1.0`,
     ]);
     expect(out.HOME).toBe(readEnv(env, "USERPROFILE") ?? PROFILE);
-    // Without it, every Windows PowerShell the services start (pg-watch's command line query) takes 18 to 30 s.
-    expect(out.PSModulePath).toBe(`${root}\\System32\\WindowsPowerShell\\v1.0\\Modules`);
   });
 
-  it.runIf(process.platform === "win32")("lets PowerShell read a live process's command line from the services' environment", () => {
-    const env = win.baseEnv({ ...input, env: process.env });
-    const powershell = `${env.SYSTEMROOT}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
-    const query = `(Get-CimInstance Win32_Process -Filter "ProcessId=${process.pid}").CommandLine`;
-    const result = spawnSync(powershell, ["-NoProfile", "-NonInteractive", "-Command", query], {
-      env,
+  it.runIf(process.platform === "win32")("reads a live process's program and command line from the services' environment", () => {
+    const query = winCommandLineQuery(process.pid, process.env);
+    const result = spawnSync(query!.command, query!.args, {
+      env: win.baseEnv({ ...input, env: process.env }),
       encoding: "utf8",
       windowsHide: true,
       timeout: 60_000,
     });
     expect(result.status).toBe(0);
-    expect(result.stdout.toLowerCase()).toContain(path.basename(process.execPath).toLowerCase());
-  });
+    expect(result.stdout.trim().toLowerCase()).toMatch(new RegExp(`^${process.execPath.replace(/\W/g, "\\$&").toLowerCase()} `));
+  }, 90_000);
 
   it.each([
     [{ Path: "x" }, "PATH", "x"],
@@ -250,15 +244,19 @@ describe("win executables, processes and database", () => {
     expect(ended).toBe(1);
   });
 
-  it("forces a stop with taskkill /T /F and reads command lines through CIM, from SystemRoot", () => {
+  it("forces a stop with taskkill /T /F and reads program and command line through WMI, from SystemRoot", () => {
     expect(winForceStopCommand(4242, { SystemRoot: "D:\\Win" })).toEqual({
       command: "D:\\Win\\System32\\taskkill.exe",
       args: ["/PID", "4242", "/T", "/F"],
     });
-    expect(winCommandLineQuery(4242, {})).toEqual({
-      command: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-      args: ["-NoProfile", "-NonInteractive", "-Command", '(Get-CimInstance Win32_Process -Filter "ProcessId=4242").CommandLine'],
-    });
+    const query = winCommandLineQuery(4242, {});
+    expect(query?.command).toBe("C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe");
+    expect(query?.args.slice(0, 3)).toEqual(["-NoProfile", "-NonInteractive", "-Command"]);
+    const script = query?.args[3] ?? "";
+    expect(script).toContain("SELECT ExecutablePath, CommandLine FROM Win32_Process WHERE ProcessId=4242");
+    // .NET only: any cmdlet (Get-CimInstance, Get-Process…) makes PowerShell load its modules, 20 to 30 s from the
+    // services' short environment, past the callers' timeouts.
+    expect(script).not.toMatch(/\b[A-Z][a-z]+-[A-Z][A-Za-z]+\b/);
     for (const pid of [0, -1, 1.5, Number.NaN]) {
       expect(winForceStopCommand(pid, {})).toBeNull();
       expect(winCommandLineQuery(pid, {})).toBeNull();
