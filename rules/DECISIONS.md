@@ -75,3 +75,16 @@ take those ports from Linux's ephemeral range (32768–60999). *Why:* moving the
 extension version that searches two blocks while Mac 0.2.x is still in use. *Consequence:* on a Linux machine that
 runs Sauri without the package (development), a port can still be taken by chance; the app then names the port and
 does not start half-way, as on every system.
+
+## D-011
+
+**The Linux AppImage is assembled by Sauri, not by electron-builder's AppImage target.** `package-appimage.mjs` takes
+the app electron-builder unpacked for the `.deb`, adds Sauri's `AppRun` (`desktop/linux/AppRun.sh`) and `secret-tool`,
+and packs it with the static runtime and `mksquashfs` of electron-builder's toolset 1.0.3 (pinned by SHA-256 inside
+electron-builder). *Why:* electron-builder's `AppRun` adds `--no-sandbox` whenever `unshare -Ur` fails (Ubuntu 24.04
+with AppArmor, or kernels without user namespaces), and its default toolset needs `libfuse.so.2`, which Ubuntu 24.04
+and Fedora no longer ship. *Consequence:* Sauri's `AppRun` checks glibc, user namespaces and missing desktop
+libraries before Electron starts and, instead of running unsandboxed, says what to do (on Ubuntu 24.04: install the
+`.deb`); its messages come from `desktop/src/locales` (`appimage.*`). The AppImage has no AppArmor profile and no
+kernel port reservation (D-010): both need root. *Rejected:* a `pkexec`-installed AppArmor profile for
+`/tmp/.mount_Sauri*` (asks for the administrator password and leaves a broad profile; the `.deb` does it properly).

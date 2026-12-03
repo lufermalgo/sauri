@@ -4,7 +4,10 @@
 // Prints a JSON report (stages and timings) and appends it to $GITHUB_STEP_SUMMARY; exits 1 at the first failure.
 //
 // Environment:
-//   SAURI_E2E_APP              the installed executable (default /opt/Sauri/sauri)
+//   SAURI_E2E_APP              the installed executable (default /opt/Sauri/sauri) or the AppImage file
+//   SAURI_E2E_RUNTIME          the app's runtime folder for the engine evidence (default: resources/runtime beside
+//                              SAURI_E2E_APP; for an AppImage, a folder it was extracted to)
+//   SAURI_E2E_APPIMAGE_MOUNT   1: the AppImage must run from a FUSE mount (a desktop), not extracted (a container)
 //   SAURI_E2E_FIXTURE          the synthetic recording (backend/tests/diar_engine/fixtures/two-voices-es.opus)
 //   SAURI_E2E_DIAR_COMPONENT   optional: a speaker component folder to place by hand (one not published yet);
 //                              without it the app downloads the published one, as a person's install does
@@ -21,7 +24,7 @@ const DIAR = process.env.SAURI_E2E_DIAR_COMPONENT;
 const DIAR_COMPONENT = "diar-runtime-linux-x64";
 const HOME = must("SAURI_E2E_HOME");
 const SCRIPT = must("SAURI_E2E_SCRIPT");
-const RUNTIME = path.join(path.dirname(APP), "resources", "runtime");
+const RUNTIME = process.env.SAURI_E2E_RUNTIME ?? path.join(path.dirname(APP), "resources", "runtime");
 // whisper-small reaches 0.96 on this dialogue (numbers come out as digits); a lost turn, start or end falls far below.
 const MIN_COVERAGE = 0.85;
 const MIN_TURN_COVERAGE = 0.6;
@@ -140,6 +143,12 @@ async function main() {
       stdio: ["ignore", log, log],
     });
     await waitFor("the setup window", 120_000, () => evaluateInSetup("typeof sauriSetup === 'object'"));
+    // Chrome's sandbox stays on in every package: no Sauri process may carry --no-sandbox.
+    const unsandboxed = sauriCommandLines().filter((line) => line.includes("--no-sandbox"));
+    if (unsandboxed.length) throw new Error(`Sauri runs without Chrome's sandbox:\n${unsandboxed.join("\n")}`);
+    const mounted = fs.readFileSync("/proc/mounts", "utf8").includes("/.mount_Sauri");
+    if (process.env.SAURI_E2E_APPIMAGE_MOUNT === "1" && !mounted) throw new Error("the AppImage did not run from its FUSE mount");
+    return { processes: sauriCommandLines().length, appimage_mounted: mounted };
   });
 
   await stage("first screen: the computer check", async () => {
@@ -274,7 +283,7 @@ async function main() {
   await stage("clean quit", async () => {
     app.kill("SIGTERM");
     await waitFor("the app to exit", 120_000, () => app.exitCode !== null || app.signalCode !== null, 1000);
-    const left = execFileSync("sh", ["-c", "pgrep -af '[/]opt/Sauri/resources/runtime' || true"]).toString().trim();
+    const left = execFileSync("sh", ["-c", "pgrep -af '[r]esources/runtime/' || true"]).toString().trim();
     if (left) throw new Error(`processes left behind:\n${left}`);
     // PostgreSQL removes its pid file only after a clean shutdown.
     const pidFile = `${HOME}/Sauri/Database/pgdata/postmaster.pid`;
@@ -296,6 +305,21 @@ async function main() {
     report.engine = { cpu: backend, vad_segments: segments, raw_whisper_coverage: coverage(scriptTurns, whisper.stdout) };
     return { cpu: backend.slice(0, 3), vad_segments: segments.length, raw_whisper_coverage: report.engine.raw_whisper_coverage.overall };
   });
+}
+
+/** Command lines of the running Sauri processes (the app, Chrome's helpers, the services), from /proc. */
+function sauriCommandLines() {
+  const lines = [];
+  for (const pid of fs.readdirSync("/proc").filter((entry) => /^\d+$/.test(entry))) {
+    let line;
+    try {
+      line = fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0").join(" ").trim();
+    } catch {
+      continue;
+    }
+    if (/sauri/i.test(line) && !line.includes("e2e-linux.mjs")) lines.push(line);
+  }
+  return lines;
 }
 
 function spawnText(command, args) {
