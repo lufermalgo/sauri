@@ -54,6 +54,12 @@ export interface StopCommand {
 }
 
 export interface UpdateStrategy {
+  /**
+   * "swap": the updater replaces the app itself after migrating the data (macOS). "installer": the verified file is
+   * the system's own installer (.deb, later the Windows .exe); Sauri stops in order, opens it and quits, and the next
+   * start migrates the data.
+   */
+  readonly install: "swap" | "installer";
   /** The release asset this platform installs: "Sauri-<v>-mac-arm64.zip", "Sauri-<v>-win-x64.zip"… */
   assetName(version: string): string;
   /** Unpacks a verified zip into the empty folder `into`; the staged app's path, or null when it cannot be unpacked. */
@@ -91,6 +97,12 @@ export interface Platform {
   pythonExecutable(runtimeDir: string): string;
   /** A runtime binary by its bare name (Windows adds ".exe"). */
   executable(dir: string, name: string): string;
+  /**
+   * Where whisper.cpp and llama.cpp keep their programs next to their own ggml libraries, relative to the runtime
+   * (Windows and Linux: `bin/whisper`, `bin/llama`). Absent on macOS, whose static builds sit in `bin` and are pinned
+   * in engine-hashes.json; a platform with it vouches for them through the runtime's own manifest instead.
+   */
+  readonly engineToolDirs?: { whisper: string[]; llama: string[] };
   /**
    * The whole environment a service starts from: PATH into the runtime plus the few system variables the OS needs.
    * Nothing else from `env` (the parent's environment) may pass.

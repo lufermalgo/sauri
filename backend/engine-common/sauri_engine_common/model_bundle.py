@@ -9,7 +9,7 @@ after the install changes its ``mtime_ns`` and the bundle is refused until it is
 from __future__ import annotations
 
 import hashlib
-import os
+import posixpath
 import stat
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -92,5 +92,6 @@ def safe_relative(path: str) -> bool:
         and not path.startswith("/")
         and "\\" not in path
         and all(part not in {"", ".", ".."} for part in parts)
-        and os.path.normpath(path) == path
+        # Catalog paths are POSIX on every system: Windows' own normpath would turn every "/" into "\\".
+        and posixpath.normpath(path) == path
     )

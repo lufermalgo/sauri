@@ -35,7 +35,9 @@
   },
   "desktop": {
     "update": "Sauri {{version}} · Reiniciar",
+    "update_linux": "Sauri {{version}} · Instalar",
     "updateLabel": "Instalar Sauri {{version}} y reiniciar",
+    "updateLabel_linux": "Instalar Sauri {{version}} con el instalador del sistema",
     "updating": "Actualizando a Sauri {{version}}…",
     "starting": "Preparando motores…",
     "startingHint": "Las reuniones nuevas empiezan a procesarse en cuanto terminen de arrancar.",

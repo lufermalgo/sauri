@@ -507,6 +507,9 @@ async def test_startup_uses_exact_coreml_options(monkeypatch: pytest.MonkeyPatch
     vad = SimpleNamespace(lib=Mock(), processor=object())
     pipeline = SimpleNamespace(vad_processor_pyannote_coreml=vad)
     constructor = Mock(return_value=pipeline)
+    watch = Mock()
+    monkeypatch.setattr(native, "USE_COREML", True)
+    monkeypatch.setattr(native, "watch_stdin_for_shutdown", watch)
     monkeypatch.setitem(sys.modules, "senko", SimpleNamespace(Diarizer=constructor))
     monkeypatch.setenv("MINIO_ROOT_USER", "synthetic-access-key")
     monkeypatch.setenv("MINIO_ROOT_PASSWORD", "synthetic-secret-key")
@@ -518,6 +521,29 @@ async def test_startup_uses_exact_coreml_options(monkeypatch: pytest.MonkeyPatch
         )
         vad.lib.vad_set_min_duration_on.assert_called_once_with(vad.processor, 0.0)
         vad.lib.vad_set_min_duration_off.assert_called_once_with(vad.processor, 0.0)
+        # Windows stops services by closing their stdin (SAURI_STOP_ON_STDIN_EOF); the engine listens from the start.
+        watch.assert_called_once_with()
+    assert native.diarization_pipeline is None
+
+
+@pytest.mark.asyncio
+async def test_startup_off_macos_uses_the_onnx_pipeline_with_the_same_settings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import Mock
+
+    pipeline = object()
+    constructor = Mock(return_value=pipeline)
+    monkeypatch.setattr(native, "USE_COREML", False)
+    monkeypatch.setattr(native, "watch_stdin_for_shutdown", Mock())
+    monkeypatch.setitem(sys.modules, "onnx_diarizer", SimpleNamespace(OnnxDiarizer=constructor))
+    monkeypatch.setitem(sys.modules, "senko", None)  # Senko is not even importable outside macOS
+    monkeypatch.setenv("MINIO_ROOT_USER", "synthetic-access-key")
+    monkeypatch.setenv("MINIO_ROOT_PASSWORD", "synthetic-secret-key")
+    monkeypatch.setattr(native.boto3, "client", Mock())
+    async with native.lifespan(native.app):
+        assert native.diarization_pipeline is pipeline
+        constructor.assert_called_once_with(mer_cos=0.78, min_duration_on=0.0, min_duration_off=0.0, warmup=True)
     assert native.diarization_pipeline is None
 
 

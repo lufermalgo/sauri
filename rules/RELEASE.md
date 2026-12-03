@@ -1,7 +1,33 @@
 # Releasing Sauri
 
-How a maintainer cuts a desktop release today, by hand, on an Apple-silicon Mac. There is no release workflow in CI
-yet: packaging and publishing are local steps. What runs inside the app is in [`HUMAN_MODEL.md`](HUMAN_MODEL.md).
+How a maintainer cuts a desktop release. Sauri ships for three platforms (macOS on Apple silicon, Windows x64, Linux
+x64) and every release follows the same order for all of them ([release order](#release-order)). Today the Mac package
+is built by hand on an Apple-silicon Mac; the Windows and Linux runtimes and packages are built by their workflows in
+`.github/workflows/` on GitHub's runners. What runs inside the app is in [`HUMAN_MODEL.md`](HUMAN_MODEL.md).
+
+## Release order
+
+A feature or fix is not done for users until it reaches every platform. For each release:
+
+1. **Same commit, same version.** Bump the version once (step 1 below) and build every platform from that merged
+   commit of `main`. Never publish one platform from a different commit.
+2. **Every platform green.** The CI on that commit passes on macOS behaviour, `windows-latest` and `ubuntu-22.04`, and
+   each platform's clean-machine end-to-end test passes (Windows and Linux package workflows; the Mac smoke test below).
+   A platform that is not green waits for the next release; say so in the notes.
+3. **Components first.** A downloadable component that changed (the speaker runtime, one per platform) is published as
+   its own `diar-<x>` release with `--latest=false` ([section 5](#5-downloadable-components)).
+4. **Then the catalog.** A pull request adds or updates the component's entry in `scripts/engines/model-catalog.json`
+   with the published asset's real `sha256`, `tree_sha256` and sizes, and `platforms` set. Never point the catalog at
+   an asset that is not published.
+5. **Then the app.** Build the packages from the commit that includes the catalog, then publish one release `v<v>` with
+   every ready platform's files and their `.sha256` (step 3 below). Each installed app looks only for its own
+   platform's file.
+6. **Then the landing.** Update the release config for each platform in `landing/index.html` and `landing/en/index.html`
+   ([section 6](#6-update-the-landing)), and check every link live.
+7. **Then the extension**, if it changed: the publisher submits it to the Chrome Web Store ([section 7](#7-the-chrome-extension)).
+
+Windows and Linux builds are not signed. A first release for a platform is published as a trial version, with a
+visible note on the landing for what has not been tested on a real machine (for example a graphics card).
 
 ## What ships, and where
 
@@ -11,6 +37,8 @@ yet: packaging and publishing are local steps. What runs inside the app is in [`
 | **Mac app** `Sauri-<v>-mac-arm64.zip` | `make package` | same release | The in-app updater downloads it. |
 | `.sha256` beside each file | `make package` | same release | The updater checks the `.zip`; the landing shows the `.dmg`'s. |
 | **Speaker component** `diar-<x>-mac-arm64.tar.gz` | `desktop/scripts/package-diar-component.sh` | GitHub Release `diar-<x>` | Downloaded by the app during setup, as named in `model-catalog.json`. |
+| **Linux app** `Sauri-<v>-linux-amd64.deb` and its `.sha256` | workflow "Linux package" (`package-linux.yml`) | release `v<v>` | First install with the App Center or `apt`; the app finds newer `.deb`s and hands them to the system installer. |
+| **Speaker component** `diar-<x>-linux-x64.tar.gz` and its `.sha256` | the same "Linux package" run | release `diar-<x>` | Downloaded by the Linux app (`diar-runtime-linux-x64` in `model-catalog.json`). |
 | **Models** | upstream projects | Hugging Face, pinned by revision and SHA-256 | Downloaded by the app; nothing to publish. |
 | **Chrome extension** | `npm run build -w extension` | Chrome Web Store | Separate cycle (below). |
 | **Landing** | static files in `landing/` | GitHub Pages (`.github/workflows/pages.yml`) | `https://lufermalgo.github.io/sauri/` |
@@ -55,6 +83,24 @@ Run from a clean checkout of `main` on an Apple-silicon Mac. It does, in order:
 
 `make package-clean` removes the outputs; the cached runtime stays.
 
+### Linux: the "Linux package" workflow
+
+The `.deb` is built on GitHub's Ubuntu 22.04 runner (glibc 2.35, so it runs on 22.04 and 24.04), never on a Mac.
+From the merged bump on `main` (check first that no run exists for that commit):
+
+```bash
+gh workflow run package-linux.yml --repo lufermalgo/sauri --ref main
+gh run watch <run-id> --repo lufermalgo/sauri
+gh run download <run-id> --repo lufermalgo/sauri -n sauri-linux-deb -D out-linux
+find out-linux -name '*.sha256' -execdir sha256sum -c {} \;   # the .deb and the speaker archive
+```
+
+The run builds the runtime (`build-runtime-linux.sh`) and the `.deb` (`package-linux.sh`), packs the Linux speaker
+component and its catalog entry (`diar-pkg/catalog-entry.json`), then installs the `.deb` with `apt` on clean Ubuntu
+22.04 and 24.04 runners and processes the synthetic two-voice recording on the CPU: setup, transcription, 2 speakers,
+a summary with the 4B model, a clean quit and `apt remove`. Publish only from a run with all three jobs green, and take
+**every** file and number from that one run: a rebuild is not byte-identical. Name the run ID in the notes.
+
 ### Smoke test before publishing
 
 Open the `.dmg`, run the app and check the first run, a short recording and the portal. To keep it away from a real
@@ -74,12 +120,15 @@ v=0.2.5; out=desktop/out
 gh release create "v$v" --repo lufermalgo/sauri --target main --title "Sauri $v" --notes-file notes.md \
   "$out/Sauri-$v-mac-arm64.dmg" "$out/Sauri-$v-mac-arm64.dmg.sha256" \
   "$out/Sauri-$v-mac-arm64.zip" "$out/Sauri-$v-mac-arm64.zip.sha256"
+# Linux, from the "Linux package" run of the same commit:
+gh release upload "v$v" --repo lufermalgo/sauri "$(find out-linux -name "Sauri-$v-linux-amd64.deb")" \
+  "$(find out-linux -name "Sauri-$v-linux-amd64.deb.sha256")"
 ```
 
 - Tag `v<version>`, the same version as `desktop/package.json`. Published, not a draft or pre-release: the updater
   skips those.
 - File names must be exactly `Sauri-<v>-mac-arm64.zip` and `Sauri-<v>-mac-arm64.zip.sha256`; a release without
-  both is invisible to installed apps.
+  both is invisible to installed apps. Linux apps look for exactly `Sauri-<v>-linux-amd64.deb` and its `.sha256`.
 - It must be the repository's "Latest": the README links to `releases/latest`.
 - **Notes** are for users, in plain language: what changed for them, what to do if anything. Spanish is fine (it is
   the app's default language); English is welcome too. No internal references, no paths from your Mac, nothing from
@@ -118,12 +167,18 @@ The speaker runtime (Senko and its Python dependencies) is too large for the app
    `desktop/out/diar-0.1.1-mac-arm64.tar.gz` and `.sha256`. The archive is reproducible. Its last line is the JSON
    (`version`, `release_tag`, `file`, `size`, `sha256`, `tree_sha256`, `unpacked_size`) for the `diar-runtime` entry
    of `scripts/engines/model-catalog.json`. Leave `catalog_version` alone; it is the file's schema version.
+   On Linux the same script runs inside the "Linux package" workflow and writes `diar-<x>-linux-x64.tar.gz`, its
+   `.sha256` and the whole `diar-runtime-linux-x64` entry (`platforms: ["linux-x64"]`) to `diar-pkg/` in the run's
+   artifact.
 2. Publish the component **first**, without taking "Latest" from the app:
 
    ```bash
    gh release create diar-0.1.1 --repo lufermalgo/sauri --latest=false --title "Speaker component 0.1.1" \
      --notes "Speaker runtime for Sauri." desktop/out/diar-0.1.1-mac-arm64.tar.gz desktop/out/diar-0.1.1-mac-arm64.tar.gz.sha256
    ```
+
+   The Linux archive and its `.sha256` from the "Linux package" run go to the same `diar-<x>` release
+   (`gh release upload diar-0.1.1 …`); it stays not-Latest.
 
 3. Merge the catalog change, then cut an app release. The catalog ships inside each app version, so installed apps
    only see a new component after they update. The host-engine downloads it under the same GitHub allow-list and
@@ -148,6 +203,10 @@ when they differ).
 The keys above are the Mac's. Windows and Linux have their own `"windows"` and `"linux"` entries with the same four
 keys; while a system's `downloadUrl` is empty (or not a real https URL) the page shows it as «Próximamente» / «Coming
 soon», with no link. Fill an entry only when that system's package is published.
+
+For Linux, fill the same four keys inside `"linux": {…}` in both copies: `downloadUrl`
+`https://github.com/lufermalgo/sauri/releases/download/v<v>/Sauri-<v>-linux-amd64.deb`, `fileSize` the `.deb` size,
+`sha256` the hex from its `.sha256`. While Linux is a trial version, the landing's Linux card says so.
 
 Leave a value empty rather than guessing; the page hides what is empty. When `styles.css`, `tokens.css`, `release.js`,
 `motion.js` or `lang.js` change, bump their `?v=` value in `index.html`, `en/index.html`, `privacidad.html` and
@@ -175,14 +234,16 @@ extension version users already have; store review can take days.
 
 ## Checklist
 
-- [ ] Version bumped in `desktop/package.json` and `package-lock.json`, merged to `main`.
+- [ ] One version for every platform, bumped in `desktop/package.json` and `package-lock.json`, merged to `main`.
+- [ ] CI green on that commit on macOS behaviour, Windows and Linux; each ready platform's clean-machine end-to-end test passed.
+- [ ] Platforms not ready are named in the notes and keep their landing card as «Próximamente».
 - [ ] Cached runtime is current (rebuilt if pins or requirements changed).
 - [ ] `make package` passed, including `verify-package`; `desktop/out/` has the `.dmg`, `.zip` and both `.sha256`.
 - [ ] Smoke test on an isolated home: setup, a short recording, transcript, speakers, summary.
-- [ ] Any new component released first (`diar-<x>`, `--latest=false`) and its catalog entry merged.
+- [ ] Any new component released first (`diar-<x>`, `--latest=false`, one asset per platform) and its catalog entry merged with the published numbers.
 - [ ] Release `v<v>` published (not draft, not pre-release, marked Latest) with the four files and plain notes.
 - [ ] Releases API lists it; the `.zip` URL answers 200.
-- [ ] Landing release config updated (`version`, `downloadUrl`, `fileSize`, `sha256`, `?v=` if assets changed).
+- [ ] Landing release config updated for every published platform (`version`, `downloadUrl`, `fileSize`, `sha256`, `?v=` if assets changed), in both `index.html` and `en/index.html`.
 - [ ] After the Pages deploy, every landing link answers 200.
 - [ ] An installed older version finds the update and applies it.
 - [ ] Extension changes, if any, submitted to the Chrome Web Store and `CHROMEWEBSTORE.md` updated.
