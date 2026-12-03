@@ -140,8 +140,10 @@ describe("pg-watch start log", () => {
       const binary = path.join(pkg, "dist", fs.readFileSync(path.join(pkg, "path.txt"), "utf8").trim());
       if (fs.existsSync(binary)) return [binary];
     } catch {
-      // No Electron here: the test runner's Node.
+      // No Electron here.
     }
+    // On Windows the difference is the point (CI fetches the binary first); elsewhere the test runner's Node will do.
+    if (process.platform === "win32") throw new Error("the Electron binary is missing: run `node -e \"require('electron')\"` in desktop/");
     return [process.execPath, ...("typescript" in process.features ? [] : ["--experimental-strip-types"])];
   }
 
@@ -174,53 +176,6 @@ describe("pg-watch start log", () => {
     } finally {
       holder.kill();
     }
-  });
-});
-
-describe.runIf(process.platform === "win32")("temporary probe (to be removed): deleting a held start log", () => {
-  it("reports what each step does", async () => {
-    const report: Record<string, unknown> = { node: process.versions.node, uv: process.versions.uv };
-    for (const holderKind of ["own-open", "inherited"]) {
-      for (const remove of ["rmSync", "unlinkSync"]) {
-        const file = path.join(dir, `${holderKind}-${remove}`, "start.log");
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, "x\n");
-        let holder: ReturnType<typeof spawn>;
-        if (holderKind === "own-open") {
-          holder = spawn(process.execPath, ["-e", `require("node:fs").openSync(${JSON.stringify(file)}, "a"); console.log("open"); setInterval(() => {}, 1000);`], { stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
-          await new Promise((resolve) => holder.stdout?.once("data", resolve));
-        } else {
-          const fd = fs.openSync(file, "a");
-          holder = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: ["ignore", fd, fd], windowsHide: true, detached: true });
-          await new Promise((resolve) => setTimeout(resolve, 500));
-          fs.closeSync(fd);
-        }
-        const step: Record<string, unknown> = {};
-        try {
-          if (remove === "rmSync") fs.rmSync(file, { force: true });
-          else fs.unlinkSync(file);
-          step.remove = "ok";
-        } catch (error) {
-          step.remove = (error as NodeJS.ErrnoException).code;
-        }
-        step.existsAfter = fs.existsSync(file);
-        try {
-          fs.closeSync(fs.openSync(file, "a"));
-          step.reopen = "ok";
-        } catch (error) {
-          step.reopen = (error as NodeJS.ErrnoException).code;
-        }
-        try {
-          fs.renameSync(file, `${file}.previous`);
-          step.renameAfter = "ok";
-        } catch (error) {
-          step.renameAfter = (error as NodeJS.ErrnoException).code;
-        }
-        report[`${holderKind} ${remove}`] = step;
-        holder.kill();
-      }
-    }
-    expect(report).toEqual({});
   });
 });
 
