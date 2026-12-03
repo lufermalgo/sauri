@@ -27,6 +27,26 @@ if _COMMON.is_dir() and str(_COMMON) not in sys.path:
 
 from sauri_engine_common.local_media import local_media_path  # noqa: E402
 
+# Windows refuses to replace a file another handle holds open (a reader, or a concurrent save):
+# ERROR_ACCESS_DENIED and ERROR_SHARING_VIOLATION. Such holders let go quickly, so wait briefly.
+_TARGET_BUSY = frozenset({5, 32})
+_REPLACE_ATTEMPTS = 6
+_FIRST_PAUSE_SECONDS = 0.05
+_pause = time.sleep
+
+
+def _publish(temporary: Path, path: Path) -> None:
+    pause = _FIRST_PAUSE_SECONDS
+    for attempt in range(1, _REPLACE_ATTEMPTS + 1):
+        try:
+            os.replace(temporary, path)
+            return
+        except PermissionError as error:
+            if getattr(error, "winerror", None) not in _TARGET_BUSY or attempt == _REPLACE_ATTEMPTS:
+                raise
+        _pause(pause)
+        pause *= 2
+
 
 class FilesystemObjectStore(ObjectStore):
     """Media MIME comes from the bytes, so copied recordings need no metadata sidecars."""
@@ -59,7 +79,7 @@ class FilesystemObjectStore(ObjectStore):
             if cancelled.is_set():
                 return
             # Closed first: Windows refuses to rename a file that is still open.
-            os.replace(temporary, self.local_path(key))
+            _publish(temporary, self.local_path(key))
         finally:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
