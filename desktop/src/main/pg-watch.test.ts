@@ -8,7 +8,15 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { databaseReadiness, isOurPostmaster, prepareStartLog, readPostmasterPid, watch, type WatchConfig, type WatchDeps } from "./pg-watch.ts";
+import {
+  databaseReadiness,
+  isOurPostmaster,
+  prepareStartLog,
+  readPostmasterPid,
+  watch,
+  type WatchConfig,
+  type WatchDeps,
+} from "./pg-watch.ts";
 import { Supervisor } from "./supervisor.ts";
 
 let dir: string;
@@ -98,6 +106,15 @@ describe("pg-watch decisions", () => {
     await watch(config, m.d);
     expect(m.calls.slice(0, 3)).toEqual(["status", "stop fast", "start"]);
     expect(m.lines[0]).toContain("left behind (PID 55)");
+  });
+
+  it("treats a server left behind whose command line cannot be read as ours: stops it in order, never drops its lock", async () => {
+    // pg_ctl sees a postmaster at the PID our own pid file names, but asking for its command line failed (timed out).
+    const m = machine(`55\n${PGDATA}\n`, {}, [55]);
+    await watch(config, m.d);
+    expect(m.calls.slice(0, 3)).toEqual(["status", "stop fast", "start"]);
+    expect(m.live.has(55)).toBe(false);
+    expect(m.lines[0]).toContain("could not read");
   });
 
   it("only ever stops a server left behind with a fast shutdown; when that fails it does not start", async () => {
