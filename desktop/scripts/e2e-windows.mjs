@@ -269,7 +269,16 @@ async function main() {
       return ["asr", "diar", "llm"].every((id) => states[id] === "running") ? states : undefined;
     }, 5000);
     const fresh = postmaster();
-    if (fresh === left) throw new Error(`the server left behind (PID ${left}) was not replaced by a fresh start`);
+    if (fresh === left) {
+      // The watcher's own lines say what it decided about the server it found.
+      const lines = (name) => {
+        const file = path.join(DATA_DIR, "logs", name);
+        return fs.existsSync(file) ? fs.readFileSync(file, "utf8").split(/\r?\n/) : [];
+      };
+      const watcher = lines("postgres.log").filter((line) => line.includes("pg-watch") || line.includes("postgres")).slice(-30);
+      const desktop = lines("desktop.log").filter((line) => line.includes("postgres")).slice(-15);
+      throw new Error(`the server left behind (PID ${left}) was not replaced by a fresh start\n${[...watcher, ...desktop].join("\n")}`);
+    }
     return { left_behind_pid: left, fresh_pid: fresh, engines };
   });
 
@@ -356,6 +365,12 @@ try {
   report.error = error instanceof Error ? error.message : String(error);
   console.error(`FAILED: ${report.error}`);
   if (app && app.exitCode === null) app.kill();
+  // A server a failed stage left running would hold its logs open, and the job could not keep them.
+  const pgCtl = path.join(INSTALL_DIR, "resources", "runtime", "pg", "bin", "pg_ctl.exe");
+  const pgdata = path.join(FOLDERS.database, "pgdata");
+  if (fs.existsSync(pgCtl) && fs.existsSync(path.join(pgdata, "postmaster.pid"))) {
+    spawnSync(pgCtl, ["stop", "-D", pgdata, "-m", "fast", "-w", "-t", "60"], { stdio: "ignore", windowsHide: true, timeout: 90_000 });
+  }
 }
 report.total_seconds = Math.round((Date.now() - started) / 1000);
 report.passed = !failed;
