@@ -207,30 +207,33 @@
     if (!toggle || !menu) return;
 
     // An APG menu button: Enter, Space or the arrows open it and move focus into it; Esc and Tab close it.
+    // Open and closed are a class, not `hidden`, so the CSS spring can reverse from wherever it is.
     var items = Array.prototype.slice.call(menu.querySelectorAll("a"));
     menu.setAttribute("role", "menu");
     items.forEach(function (item) {
       item.setAttribute("role", "menuitem");
       item.tabIndex = -1;
     });
-    menu.hidden = true;
     toggle.hidden = false;
     split.classList.add("split--menu");
 
+    function isOpen() {
+      return split.classList.contains("split--open");
+    }
     function open(focusLast) {
-      menu.hidden = false;
+      split.classList.add("split--open");
       toggle.setAttribute("aria-expanded", "true");
       items[focusLast ? items.length - 1 : 0].focus();
     }
     function close(refocus) {
-      if (menu.hidden) return;
-      menu.hidden = true;
+      if (!isOpen()) return;
+      split.classList.remove("split--open");
       toggle.setAttribute("aria-expanded", "false");
       if (refocus) toggle.focus();
     }
     toggle.addEventListener("click", function () {
-      if (menu.hidden) open(false);
-      else close(true);
+      if (isOpen()) close(true);
+      else open(false);
     });
     toggle.addEventListener("keydown", function (event) {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
