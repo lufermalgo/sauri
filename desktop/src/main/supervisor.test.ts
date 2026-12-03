@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isAlive, RotatingLog, type ServiceSpec, Supervisor, type SupervisorOptions } from "./supervisor.ts";
+import { isAlive, reapStale, RotatingLog, type ServiceSpec, Supervisor, type SupervisorOptions } from "./supervisor.ts";
 
 let dir: string;
 const running: Supervisor[] = [];
@@ -147,10 +147,14 @@ describe("Supervisor", () => {
     const pidFile = path.join(dir, "watch.pid");
     const stale = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", JSON.stringify({ pgdata: marker })], { detached: true, stdio: "ignore" });
     fs.writeFileSync(pidFile, `${stale.pid}\n`);
-    // The supervised service also ends when its stdin closes: how Windows asks a service to stop.
-    const supervisor = supervise(node("process.stdin.on('end', () => process.exit(0)); process.stdin.resume(); setInterval(() => {}, 1000)", { pidFile, processMarker: marker }));
-    await supervisor.start();
-    await vi.waitFor(() => expect(isAlive(stale.pid as number)).toBe(false), { timeout: 20_000, interval: 50 });
+    const log = new RotatingLog(path.join(dir, "reap.log"));
+    try {
+      await reapStale({ ...node("", { pidFile, processMarker: marker }), stopTimeoutMs: 500 }, log);
+      await vi.waitFor(() => expect(isAlive(stale.pid as number)).toBe(false), { timeout: 20_000, interval: 50 });
+    } finally {
+      log.close();
+      if (isAlive(stale.pid as number)) process.kill(stale.pid as number);
+    }
   });
 });
 

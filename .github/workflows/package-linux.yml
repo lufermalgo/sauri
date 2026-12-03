@@ -105,12 +105,6 @@ jobs:
             test -f /etc/apparmor.d/sauri
             sudo aa-status | grep -q sauri
           fi
-      - name: Place the speaker component
-        run: |
-          mkdir -p "$RUNNER_TEMP/diar"
-          archive="$(find "$RUNNER_TEMP/pkg" -name 'diar-*-linux-x64.tar.gz' | head -1)"
-          (cd "$(dirname "$archive")" && sha256sum -c "$(basename "$archive").sha256")
-          tar -C "$RUNNER_TEMP/diar" -xzf "$archive"
       - name: Set up Node.js (test script only)
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
@@ -118,7 +112,6 @@ jobs:
       - name: Process the synthetic recording end to end on the CPU
         env:
           SAURI_E2E_FIXTURE: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.opus
-          SAURI_E2E_DIAR_COMPONENT: ${{ runner.temp }}/diar/diar
           SAURI_E2E_SCRIPT: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.txt
           SAURI_E2E_LABEL: ${{ matrix.os }}
         run: |

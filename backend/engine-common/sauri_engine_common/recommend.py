@@ -314,8 +314,17 @@ def parse_catalog(raw: Any) -> Catalog:
         if model.replaces is not None:
             replaced = ids.get(model.replaces)
             _require(replaced is not None and replaced.kind == "managed_engine", "replaces")
-    components = [model.component for model in models if model.component]
-    _require(len(set(components)) == len(components), "duplicate_component")
+    # One entry per component on each system: a component (installed as components/<name>) may have one entry per
+    # platform, each naming its own platforms, never two that could both apply to the same machine.
+    by_component: dict[str, list[CatalogModel]] = {}
+    for model in models:
+        if model.component:
+            by_component.setdefault(model.component, []).append(model)
+    for variants in by_component.values():
+        if len(variants) > 1:
+            platforms = [platform for model in variants for platform in model.platforms]
+            _require(all(model.platforms for model in variants) and len(set(platforms)) == len(platforms),
+                     "duplicate_component")
     return Catalog(version=CATALOG_VERSION, models=models)
 
 
