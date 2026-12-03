@@ -306,7 +306,9 @@ async function main() {
     }, 5000);
     const transcript = await api("GET", `/api/v1/meetings/${meetingId}/transcript`);
     const tokens = JSON.stringify(transcript).split(/\s+/).length;
-    const diarization = await api("GET", `/api/v1/meetings/${meetingId}/diarization`);
+    // The meeting counts as completed once its transcript is; speakers come from a separate job that may still run,
+    // and their endpoint answers 404 until a completed diarization exists.
+    const diarization = await waitFor("the speakers", 20 * 60_000, () => api("GET", `/api/v1/meetings/${meetingId}/diarization`), 5000);
     if (diarization.speaker_count !== EXPECTED_SPEAKERS) {
       throw new Error(`expected ${EXPECTED_SPEAKERS} speakers, got ${diarization.speaker_count}`);
     }
