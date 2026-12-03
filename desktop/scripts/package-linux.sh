@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Builds desktop/out/Sauri-<version>-linux-amd64.deb and its .sha256 on Ubuntu 22.04 from a Linux runtime made by
-# build-runtime-linux.sh (SAURI_RUNTIME_DIR, default desktop/runtime). The speaker component (components/diar) is
-# left out, as on macOS: it is downloaded on first use.
+# Builds desktop/out/Sauri-<version>-linux-amd64.deb, then Sauri-<version>-linux-x86_64.AppImage from the same unpacked
+# app (package-appimage.mjs), each with its .sha256, on Ubuntu 22.04 from a Linux runtime made by build-runtime-linux.sh
+# (SAURI_RUNTIME_DIR, default desktop/runtime). The speaker component (components/diar) is left out, as on macOS: it
+# is downloaded on first use.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -40,5 +41,7 @@ grep -q './opt/Sauri/resources/apparmor-profile' <<<"$contents" || die "the pack
 ! grep -q './opt/Sauri/resources/runtime/components/diar/' <<<"$contents" || die "the speaker component must not ship"
 dpkg-deb -I "$deb" | grep -E '^ (Package|Version|Architecture|Depends|Installed-Size):'
 (cd "$OUT" && sha256sum "$(basename "$deb")" >"$(basename "$deb").sha256")
+
+node "$DESKTOP/scripts/package-appimage.mjs"
 rm -rf "$OUT/linux-unpacked" "$OUT"/builder-*.yml "$DESKTOP/.stage"
 ls -l "$OUT"

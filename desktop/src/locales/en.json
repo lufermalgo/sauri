@@ -217,5 +217,9 @@
   "update.failed.migration_failed": "The database couldn't be prepared for the new version. We restored the copy: you keep the current version and your data didn't change.",
   "update.failed.generic": "We couldn't install the update. You keep the current version and your data didn't change.",
   "error.migration": "We couldn't prepare the database for this version of Sauri ({code}). Nothing was started; open the logs for the details.",
-  "error.migration.restored": "We couldn't prepare the database for this version of Sauri ({code}). We restored the backup: your data is as it was and nothing was started."
+  "error.migration.restored": "We couldn't prepare the database for this version of Sauri ({code}). We restored the backup: your data is as it was and nothing was started.",
+  "appimage.glibc": "Your system is older than what Sauri needs. Sauri runs on Ubuntu 22.04, Debian 12, Fedora 36 or newer (this computer has glibc {found}; Sauri needs {needed}).",
+  "appimage.sandbox_deb": "On Ubuntu 24.04 or later, install Sauri with the .deb package: your system doesn't let this file use the protection Sauri opens safely with. Download it at {url}",
+  "appimage.sandbox": "Your system doesn't let Sauri use the protection it opens safely with, so it won't open. If you need help, write to us at {url}",
+  "appimage.libraries": "Your computer is missing desktop parts Sauri needs ({list}). Install them with your system's software manager and open Sauri again."
 }

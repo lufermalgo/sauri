@@ -319,8 +319,10 @@ if sys.platform == "win32":
     def _wait_for_pipe_end(fd: int) -> bool:
         """Return when the pipe on ``fd`` is closed; False at once when ``fd`` is not a pipe.
 
-        Never a blocking read: while one is pending on a pipe, GetFileType on it waits too, and a DLL loaded
-        meanwhile asks that under the loader lock, so the whole process hangs (the speaker engine importing numpy).
+        Never a blocking read: on the libuv named pipe the app gives as stdin, a pending read makes
+        GetFileInformationByHandle, SetFilePointerEx and GetFileSizeEx on it wait, and a DLL loaded meanwhile queries
+        them under the loader lock, so the whole process hangs (the speaker engine importing numpy). Peeking does not
+        wait as long as no read is pending.
         """
         handle = msvcrt.get_osfhandle(fd)
         first = True
