@@ -56,9 +56,10 @@ class FilesystemObjectStore(ObjectStore):
                 shutil.copyfileobj(content, output, length=1024 * 1024)
                 output.flush()
                 os.fsync(output.fileno())
-                if cancelled.is_set():
-                    return
-                os.replace(temporary, self.local_path(key))
+            if cancelled.is_set():
+                return
+            # Closed first: Windows refuses to rename a file that is still open.
+            os.replace(temporary, self.local_path(key))
         finally:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
