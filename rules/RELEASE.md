@@ -98,8 +98,11 @@ find out-linux -name '*.sha256' -execdir sha256sum -c {} \;   # the .deb and the
 The run builds the runtime (`build-runtime-linux.sh`) and the `.deb` (`package-linux.sh`), packs the Linux speaker
 component and its catalog entry (`diar-pkg/catalog-entry.json`), then installs the `.deb` with `apt` on clean Ubuntu
 22.04 and 24.04 runners and processes the synthetic two-voice recording on the CPU: setup, transcription, 2 speakers,
-a summary with the 4B model, a clean quit and `apt remove`. Publish only from a run with all three jobs green, and take
-**every** file and number from that one run: a rebuild is not byte-identical. Name the run ID in the notes.
+a summary with the 4B model, a clean quit and `apt remove`. The same run builds the AppImage and puts it through the
+same test from its FUSE mount on Ubuntu 22.04 (after the API-port-busy case), inside clean Fedora, Debian 12, Arch,
+openSUSE Tumbleweed and Ubuntu 24.04 containers (`e2e-linux-container.sh`; each run records the image digests in its
+summary), and on Ubuntu 24.04, where it must stop with its message. Publish only from a run with every job green, and
+take **every** file and number from that one run: a rebuild is not byte-identical. Name the run ID in the notes.
 
 ### Smoke test before publishing
 
