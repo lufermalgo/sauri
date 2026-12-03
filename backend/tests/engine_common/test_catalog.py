@@ -60,7 +60,7 @@ def test_the_catalog_matches_engine_hashes_for_every_default_model() -> None:
     assert catalog.get("whisper-large-v3-turbo-q5_0").size == asr["model_size"]  # type: ignore[union-attr]
     assert catalog.get("silero-vad-v6.2.0").size == vad["model_size"]  # type: ignore[union-attr]
     defaults = {model.id for model in catalog.models if model.default}
-    assert defaults == {*expected, "senko-coreml", "diar-runtime"}
+    assert defaults == {*expected, "senko-coreml", "diar-runtime", "diar-runtime-linux-x64"}
 
 
 def test_parakeet_is_the_preferred_bundle_and_whisper_stays_the_process_default() -> None:
@@ -105,6 +105,40 @@ def test_the_speaker_runtime_component_matches_the_runtime_manifest() -> None:
     assert component.release_tag == f"diar-{component.version}"
     assert component.revision == HASHES["senko"]["commit"]
     assert component.size and component.unpacked_size and component.size < component.unpacked_size
+
+
+def test_each_system_gets_its_own_speaker_component() -> None:
+    """Linux downloads Senko's pipeline on ONNX Runtime (no Core ML, no torch); the Mac keeps its Core ML component."""
+    from sauri_engine_common.recommend import runs_on
+
+    catalog = load_catalog()
+    linux = catalog.get("diar-runtime-linux-x64")
+    assert linux is not None and linux.kind == "component" and linux.downloadable
+    assert linux.component == "diar" and linux.replaces is None and linux.requires == ()
+    assert linux.file == f"diar-{linux.version}-linux-x64.tar.gz"
+    assert linux.release_tag == f"diar-{linux.version}"
+    assert linux.revision == HASHES["senko"]["commit"]
+    assert linux.size and linux.unpacked_size and linux.size < linux.unpacked_size
+    diar = [model for model in catalog.models if model.kind == "component" and model.component == "diar"]
+    assert [m.id for m in diar if runs_on(m, "linux-x64")] == ["diar-runtime-linux-x64"]
+    assert [m.id for m in diar if runs_on(m, "macos-arm64")] == ["diar-runtime"]
+
+
+def _linux_diar(raw: dict[str, Any]) -> dict[str, Any]:
+    return next(m for m in raw["models"] if m["id"] == "diar-runtime-linux-x64")
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda r: _linux_diar(r).update(platforms=["macos-arm64"]),  # both would apply on a Mac
+        lambda r: _linux_diar(r).update(platforms=["linux-x64", "macos-arm64"]),
+        lambda r: _linux_diar(r).pop("platforms"),  # an entry for every system collides with the Mac one
+    ],
+)
+def test_two_entries_of_one_component_must_name_disjoint_platforms(change: Any) -> None:
+    with pytest.raises(CatalogError, match="duplicate_component"):
+        parse_catalog(mutated(change))
 
 
 def mutated(change: Any) -> dict[str, Any]:
@@ -156,3 +190,16 @@ def test_an_unreadable_file_is_a_catalog_error(tmp_path: Path) -> None:
         load_catalog(tmp_path / "bad.json")
     with pytest.raises(CatalogError):
         load_catalog(tmp_path / "missing.json")
+
+
+def test_bundle_paths_are_read_as_posix_on_windows_too(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Windows' os.path.normpath turns "/" into "\\": a bundle path must not be judged by it."""
+    import ntpath
+    import os
+
+    from sauri_engine_common import model_bundle
+
+    monkeypatch.setattr(os, "path", ntpath)
+    assert model_bundle.safe_relative("Encoder.mlmodelc/weights/weight.bin")
+    assert not model_bundle.safe_relative("a/../b")
+    assert not model_bundle.safe_relative("a\\b")

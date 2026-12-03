@@ -6,7 +6,8 @@
 // Environment:
 //   SAURI_E2E_APP              the installed executable (default /opt/Sauri/sauri)
 //   SAURI_E2E_FIXTURE          the synthetic recording (backend/tests/diar_engine/fixtures/two-voices-es.opus)
-//   SAURI_E2E_DIAR_COMPONENT   the speaker component folder to place as if it had been downloaded
+//   SAURI_E2E_DIAR_COMPONENT   optional: a speaker component folder to place by hand (one not published yet);
+//                              without it the app downloads the published one, as a person's install does
 //   SAURI_E2E_HOME             an empty folder used as the app's home (SAURI_DESKTOP_HOME)
 //   SAURI_E2E_SCRIPT           the dialogue's script, one turn per line: the transcript must cover it
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -16,7 +17,8 @@ import { coverage } from "./e2e-coverage.mjs";
 
 const APP = process.env.SAURI_E2E_APP ?? "/opt/Sauri/sauri";
 const FIXTURE = must("SAURI_E2E_FIXTURE");
-const DIAR = must("SAURI_E2E_DIAR_COMPONENT");
+const DIAR = process.env.SAURI_E2E_DIAR_COMPONENT;
+const DIAR_COMPONENT = "diar-runtime-linux-x64";
 const HOME = must("SAURI_E2E_HOME");
 const SCRIPT = must("SAURI_E2E_SCRIPT");
 const RUNTIME = path.join(path.dirname(APP), "resources", "runtime");
@@ -140,6 +142,24 @@ async function main() {
     await waitFor("the setup window", 120_000, () => evaluateInSetup("typeof sauriSetup === 'object'"));
   });
 
+  await stage("first screen: the computer check", async () => {
+    // The setup window's first screen asks main for the hardware report; it must render on Linux with no blocker:
+    // the Continue button, and no failure notice.
+    const screen = await waitFor("the computer check screen", 60_000, () => evaluateInSetup(`(() => {
+      const app = document.getElementById("app");
+      const fail = [...app.querySelectorAll(".notice.fail")].map((node) => node.textContent);
+      return document.getElementById("hardware-continue") || fail.length ? { continue: !!document.getElementById("hardware-continue"), fail } : null;
+    })()`));
+    if (!screen.continue || screen.fail.length) throw new Error(`the computer check screen is blocked: ${JSON.stringify(screen.fail)}`);
+    const result = await evaluateInSetup(`sauriSetup.hardware().then(
+      (report) => ({ ok: true, report }), (error) => ({ ok: false, error: String(error) }))`);
+    if (!result?.ok) throw new Error(`the computer check failed: ${result?.error ?? "no answer"}`);
+    const { report } = result;
+    report.problems ??= [];
+    if (report.problems.length) throw new Error(`the computer check reports a blocker: ${JSON.stringify(report.problems)}`);
+    return { arch: report.arch, memory_gib: report.memoryGib, warnings: report.warnings ?? [] };
+  });
+
   await stage("first-run setup", async () => {
     const folders = { recordings: `${HOME}/Sauri/Recordings`, database: `${HOME}/Sauri/Database`, models: `${HOME}/Sauri/Models` };
     const result = await evaluateInSetup(`(async () => {
@@ -153,11 +173,13 @@ async function main() {
     await waitFor("the API", 120_000, async () => (await fetch(`${API}/health`)).ok);
   });
 
-  await stage("place the speaker component", async () => {
-    const target = path.join(HOME, ".local", "share", "sauri", "components", "diar");
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    execFileSync("cp", ["-a", DIAR, target]);
-  });
+  if (DIAR) {
+    await stage("place an unpublished speaker component", async () => {
+      const target = path.join(HOME, ".local", "share", "sauri", "components", "diar");
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      execFileSync("cp", ["-a", DIAR, target]);
+    });
+  }
 
   await stage("install the local models", async () => {
     // The welcome page installs what it recommends on its own; wait for that job before asking for more.
@@ -166,7 +188,9 @@ async function main() {
     const transcription = listing.models.find((model) => model.process === "transcription" && model.recommended && model.kind === "model");
     if (!transcription) throw new Error("the app recommends no transcription model for this machine");
     const sizes = {};
-    for (const id of [transcription.id, VAD_MODEL, SUMMARY_MODEL]) sizes[id] = await installModel(id);
+    // The speaker component comes from its GitHub release, checked against the catalog like any download.
+    const ids = DIAR ? [transcription.id, VAD_MODEL, SUMMARY_MODEL] : [transcription.id, VAD_MODEL, SUMMARY_MODEL, DIAR_COMPONENT];
+    for (const id of ids) sizes[id] = await installModel(id);
     await api("PUT", "/api/v1/engines/processes/summary", { provider_id: null, model: `local:${SUMMARY_MODEL}`, local_fallback: true });
     return { recommended_transcription: transcription.id, installs: sizes };
   });

@@ -2,7 +2,7 @@
 
 ``recommend(hardware, catalog)`` has no I/O and no clock: the same inputs always give the same answer.
 
-Decision table (a candidate is *eligible* when ``min_ram_gib <= memory_gib`` and every item of its
+Decision table (a candidate is *eligible* when the memory meets ``min_ram_gib`` (``meets_memory``) and every item of its
 ``requires`` is satisfied by the hardware; ``metal`` means Apple silicon on macOS). Per process the
 eligible candidate with the highest ``rank`` wins; ``auxiliary`` entries are never recommended.
 
@@ -45,7 +45,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Literal, cast
 
-from sauri_engine_common.memory import is_low_memory
+from sauri_engine_common.memory import is_low_memory, meets_memory
 from sauri_engine_common.model_bundle import MAX_BUNDLE_FILES, BundleFile, bundle_digest, bundle_size, safe_relative
 
 Process = Literal["transcription", "summary", "diarization"]
@@ -314,8 +314,17 @@ def parse_catalog(raw: Any) -> Catalog:
         if model.replaces is not None:
             replaced = ids.get(model.replaces)
             _require(replaced is not None and replaced.kind == "managed_engine", "replaces")
-    components = [model.component for model in models if model.component]
-    _require(len(set(components)) == len(components), "duplicate_component")
+    # One entry per component on each system: a component (installed as components/<name>) may have one entry per
+    # platform, each naming its own platforms, never two that could both apply to the same machine.
+    by_component: dict[str, list[CatalogModel]] = {}
+    for model in models:
+        if model.component:
+            by_component.setdefault(model.component, []).append(model)
+    for variants in by_component.values():
+        if len(variants) > 1:
+            platforms = [platform for model in variants for platform in model.platforms]
+            _require(all(model.platforms for model in variants) and len(set(platforms)) == len(platforms),
+                     "duplicate_component")
     return Catalog(version=CATALOG_VERSION, models=models)
 
 
@@ -335,7 +344,7 @@ def runs_on(model: CatalogModel, hardware: HardwareProfile | str) -> bool:
 
 
 def _blocker(model: CatalogModel, hardware: HardwareProfile) -> str | None:
-    if model.min_ram_gib > hardware.memory_gib:
+    if not meets_memory(hardware.memory_gib, model.min_ram_gib, hardware.system):
         return "memory"
     missing = [capability for capability in model.requires if not hardware.has(capability)]
     if missing:
@@ -353,7 +362,7 @@ def _blocker(model: CatalogModel, hardware: HardwareProfile) -> str | None:
 
 def _memory_warning(hardware: HardwareProfile) -> tuple[str, ...]:
     """``low_memory_slow`` on a Mac below 16 GiB: it works, but processing is slower and can slow the Mac down."""
-    return ("low_memory_slow",) if is_low_memory(hardware.memory_gib) else ()
+    return ("low_memory_slow",) if is_low_memory(hardware.memory_gib, hardware.system) else ()
 
 
 def _recommend_process(process: Process, hardware: HardwareProfile, models: Iterable[CatalogModel]) -> Recommendation:
