@@ -60,7 +60,7 @@ def test_the_catalog_matches_engine_hashes_for_every_default_model() -> None:
     assert catalog.get("whisper-large-v3-turbo-q5_0").size == asr["model_size"]  # type: ignore[union-attr]
     assert catalog.get("silero-vad-v6.2.0").size == vad["model_size"]  # type: ignore[union-attr]
     defaults = {model.id for model in catalog.models if model.default}
-    assert defaults == {*expected, "senko-coreml", "diar-runtime", "diar-runtime-linux-x64"}
+    assert defaults == {*expected, "senko-coreml", "diar-runtime", "diar-runtime-linux-x64", "diar-runtime-windows-x64"}
 
 
 def test_parakeet_is_the_preferred_bundle_and_whisper_stays_the_process_default() -> None:
@@ -121,7 +121,22 @@ def test_each_system_gets_its_own_speaker_component() -> None:
     assert linux.size and linux.unpacked_size and linux.size < linux.unpacked_size
     diar = [model for model in catalog.models if model.kind == "component" and model.component == "diar"]
     assert [m.id for m in diar if runs_on(m, "linux-x64")] == ["diar-runtime-linux-x64"]
+    assert [m.id for m in diar if runs_on(m, "windows-x64")] == ["diar-runtime-windows-x64"]
     assert [m.id for m in diar if runs_on(m, "macos-arm64")] == ["diar-runtime"]
+
+
+def test_windows_gets_the_onnx_speaker_component() -> None:
+    """Windows downloads the same ONNX pipeline as Linux, packed for windows-x64 and published under diar-<version>."""
+    catalog = load_catalog()
+    windows = catalog.get("diar-runtime-windows-x64")
+    linux = catalog.get("diar-runtime-linux-x64")
+    assert windows is not None and linux is not None
+    assert windows.kind == "component" and windows.downloadable and windows.component == "diar"
+    assert windows.replaces is None and windows.requires == ()
+    assert windows.file == f"diar-{windows.version}-windows-x64.tar.gz"
+    assert windows.release_tag == linux.release_tag and windows.version == linux.version
+    assert windows.revision == HASHES["senko"]["commit"]
+    assert windows.size and windows.unpacked_size and windows.size < windows.unpacked_size
 
 
 def _linux_diar(raw: dict[str, Any]) -> dict[str, Any]:

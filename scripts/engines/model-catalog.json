@@ -209,6 +209,32 @@
       "license": "MIT",
       "attribution": "Senko's pipeline by narcotic-sh (MIT) on ONNX Runtime, with pyannote segmentation-3.0 (MIT) and CAM++ (Apache-2.0) exported to ONNX, packed with its Python dependencies.",
       "platforms": ["linux-x64"]
+    },
+    {
+      "id": "diar-runtime-windows-x64",
+      "process": "diarization",
+      "kind": "component",
+      "engine": "senko",
+      "component": "diar",
+      "replaces": null,
+      "repo": "narcotic-sh/senko",
+      "revision": "1bcb09041bfa170b4a5a4b0af92f66eff76204d5",
+      "version": "0.1.0",
+      "release_tag": "diar-0.1.0",
+      "url_template": "https://github.com/{releases_repo}/releases/download/{tag}/{file}",
+      "file": "diar-0.1.0-windows-x64.tar.gz",
+      "size": 206893943,
+      "sha256": "7115ba963fe96cb7ca57558e198a22f70c8f4258297795435bd0a071b1965ea9",
+      "tree_sha256": "58397d8633feaa39288500c3ee5cd08dbe853ca6ccdd2a82b400111d99127355",
+      "unpacked_size": 555605366,
+      "min_ram_gib": 0,
+      "requires": [],
+      "rank": 1,
+      "status": "measured",
+      "default": true,
+      "license": "MIT",
+      "attribution": "Senko's pipeline by narcotic-sh (MIT) on ONNX Runtime, with pyannote segmentation-3.0 (MIT) and CAM++ (Apache-2.0) exported to ONNX, packed with its Python dependencies.",
+      "platforms": ["windows-x64"]
     }
   ]
 }
