@@ -5,6 +5,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { winCommandLineQuery } from "./platform/win-process.ts";
 
 export interface WatchConfig {
   /** pg_ctl, as a command and its leading arguments. */
@@ -137,21 +138,14 @@ function liveDeps(config: WatchConfig): WatchDeps {
       fs.rmSync(file, { force: true });
     },
     processCommand(pid) {
-      // Only asked when pg_ctl says a server runs at that PID. The services' environment carries PSModulePath, so
-      // PowerShell starts quickly; a query that still fails returns null, which never counts as another server.
-      const result =
+      // Only asked when pg_ctl says a server runs at that PID; a query that fails returns null, which never counts as
+      // another server.
+      const query =
         process.platform === "win32"
-          ? spawnSync(
-              path.win32.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
-              [
-                "-NoProfile",
-                "-NonInteractive",
-                "-Command",
-                `$ProgressPreference = 'SilentlyContinue'; $p = Get-CimInstance Win32_Process -Filter "ProcessId=${Number(pid)}"; if ($p) { $p.ExecutablePath + ' ' + $p.CommandLine }`,
-              ],
-              { encoding: "utf8", windowsHide: true, timeout: 30_000 },
-            )
-          : spawnSync("ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8" });
+          ? winCommandLineQuery(pid, process.env)
+          : { command: "ps", args: ["-o", "command=", "-p", String(pid)] };
+      if (!query) return null;
+      const result = spawnSync(query.command, query.args, { encoding: "utf8", windowsHide: true, timeout: 30_000 });
       const text = result.status === 0 ? result.stdout.trim() : "";
       return text || null;
     },
