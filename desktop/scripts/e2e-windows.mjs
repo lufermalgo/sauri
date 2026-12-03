@@ -227,7 +227,13 @@ async function main() {
     const sizes = {};
     for (const id of [...CPU_TRANSCRIPTION, SUMMARY_MODEL]) sizes[id] = await installModel(id);
     // The summary runs on the small model whatever this runner's memory makes the host recommend.
-    await api("PUT", "/api/v1/engines/processes/summary", { provider_id: null, model: `local:${SUMMARY_MODEL}`, local_fallback: true });
+    // The welcome page (WelcomeView) assigns the processes too: two first writes at once leave one with a 409.
+    const assign = () => api("PUT", "/api/v1/engines/processes/summary", { provider_id: null, model: `local:${SUMMARY_MODEL}`, local_fallback: true });
+    await assign().catch(async (error) => {
+      if (error.status !== 409) throw error;
+      await sleep(2000);
+      await assign();
+    });
     return { plan, recommended, sizes };
   });
 

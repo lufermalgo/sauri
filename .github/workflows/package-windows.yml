@@ -358,33 +358,48 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
-      # What the speaker engine does at start (the runtime check runs it without warmup): UMAP's numba compile and a
-      # first clustering, on the installed Python and the downloaded component. Python stacks every 2 minutes if slow.
-      - name: Warm up the speaker clustering as the engine does at start
+      # The speaker engine's start (stdin watcher, keep-awake, UMAP warmup) outside the app, from Node with a stdin
+      # pipe held open as the app holds it; then the same without the stdin watcher. Python stacks every minute.
+      - name: Warm up the speaker engine as the app starts it
         if: matrix.account == 'administrator'
-        timeout-minutes: 25
+        timeout-minutes: 20
+        shell: pwsh
+        env:
+          WARMUP: |
+            import faulthandler, os, sys, threading, time
+            faulthandler.dump_traceback_later(60, repeat=True)
+            def give_up():
+                print('no warmup after 300 s; stacks:', flush=True)
+                faulthandler.dump_traceback(all_threads=True)
+                os._exit(3)
+            threading.Timer(300, give_up).start()
+            if sys.argv[1] == 'watcher':
+                os.environ['SAURI_STOP_ON_STDIN_EOF'] = '1'
+                from sauri_engine_common.portable import watch_stdin_for_shutdown
+                watch_stdin_for_shutdown()
+            from sauri_engine_common.keep_awake import KeepAwake
+            from onnx_diarizer import OnnxDiarizer
+            t = time.monotonic()
+            with KeepAwake():
+                OnnxDiarizer(mer_cos=0.78, min_duration_on=0.0, min_duration_off=0.0, warmup=True)
+            print(sys.argv[1], 'warmup', round(time.monotonic() - t, 1), 's', flush=True)
+            os._exit(0)
         run: |
-          py="$(cygpath -u "$LOCALAPPDATA")/Programs/Sauri/resources/runtime/python/python.exe"
-          comp="$(cygpath -w "$RUNNER_TEMP")\diar\diar"
-          src="$(cygpath -w "$GITHUB_WORKSPACE")\backend\diar-engine"
-          PYTHONPATH="$src;$comp" PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 NUMBA_CACHE_DIR="$(cygpath -w "$RUNNER_TEMP")\numba" \
-            PYTHONPYCACHEPREFIX="$(cygpath -w "$RUNNER_TEMP")\pycache" SAURI_DIAR_ONNX_MODELS="$comp\sauri-onnx-models" \
-            "$py" -c "
-          import faulthandler, os, sys, time
-          faulthandler.dump_traceback_later(120, repeat=True)
-          print('cpus', os.cpu_count(), flush=True)
-          t = time.monotonic()
-          import numba, umap, hdbscan, onnxruntime
-          print('imports', round(time.monotonic() - t, 1), 's; numba', numba.__version__, 'threading layer config', numba.config.THREADING_LAYER, flush=True)
-          t = time.monotonic()
-          from onnx_diarizer import OnnxDiarizer
-          OnnxDiarizer(mer_cos=0.78, min_duration_on=0.0, min_duration_off=0.0, warmup=True)
-          print('warmup', round(time.monotonic() - t, 1), 's', flush=True)
-          try:
-              print('threading layer', numba.threading_layer())
-          except ValueError:
-              print('no parallel numba code ran')
-          "
+          $py = "$env:LOCALAPPDATA\Programs\Sauri\resources\runtime\python\python.exe"
+          $comp = "$env:RUNNER_TEMP\diar\diar"
+          $env:PYTHONPATH = "$env:GITHUB_WORKSPACE\backend\diar-engine;$env:GITHUB_WORKSPACE\backend\engine-common;$comp"
+          $env:PYTHONNOUSERSITE = "1"; $env:PYTHONUNBUFFERED = "1"; $env:PYTHONUTF8 = "1"
+          $env:SAURI_DIAR_ONNX_MODELS = "$comp\sauri-onnx-models"
+          $failed = 0
+          foreach ($variant in "watcher", "plain") {
+            $env:NUMBA_CACHE_DIR = "$env:RUNNER_TEMP\numba-$variant"
+            $env:PYTHONPYCACHEPREFIX = "$env:RUNNER_TEMP\pycache-$variant"
+            Write-Output "--- $variant"
+            # A libuv pipe on stdin, kept open until Python exits: what the app gives its services.
+            node -e "const c = require('child_process').spawn(process.argv[1], ['-c', process.env.WARMUP, process.argv[2]], { stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true }); c.on('exit', (code) => process.exit(code ?? 1));" $py $variant
+            if ($LASTEXITCODE -ne 0) { $failed = 1; Write-Output "$variant ended with $LASTEXITCODE" }
+          }
+          exit $failed
       # The PostgreSQL watcher against the installed runtime's real PostgreSQL: stale pid files and crashes.
       - name: Check the PostgreSQL watcher on real PostgreSQL
         timeout-minutes: 15
