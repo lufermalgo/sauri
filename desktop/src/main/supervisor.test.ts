@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isAlive, RotatingLog, type ServiceSpec, Supervisor, type SupervisorOptions } from "./supervisor.ts";
+import { isAlive, reapStale, RotatingLog, type ServiceSpec, Supervisor, type SupervisorOptions } from "./supervisor.ts";
 
 let dir: string;
 const running: Supervisor[] = [];
@@ -157,6 +157,22 @@ describe("Supervisor", () => {
       await vi.waitFor(() => expect(isAlive(stale.pid as number)).toBe(false), { timeout: 3000 });
     } finally {
       if (isAlive(stale.pid as number)) process.kill(stale.pid as number, "SIGKILL");
+    }
+  });
+
+  it("recognises a copy whose command line carries the marker as an escaped Windows path (a JSON argument)", async () => {
+    // The PostgreSQL watcher's data folder reaches its command line inside JSON, its backslashes doubled.
+    const marker = `C:\\Users\\ana\\Sauri\\Database\\pgdata-${process.pid}`;
+    const pidFile = path.join(dir, "watch.pid");
+    const stale = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)", JSON.stringify({ pgdata: marker })], { detached: true, stdio: "ignore" });
+    fs.writeFileSync(pidFile, `${stale.pid}\n`);
+    const log = new RotatingLog(path.join(dir, "reap.log"));
+    try {
+      await reapStale({ ...node("", { pidFile, processMarker: marker }), stopTimeoutMs: 500 }, log);
+      await vi.waitFor(() => expect(isAlive(stale.pid as number)).toBe(false), { timeout: 20_000, interval: 50 });
+    } finally {
+      log.close();
+      if (isAlive(stale.pid as number)) process.kill(stale.pid as number);
     }
   });
 });

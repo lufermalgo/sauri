@@ -91,10 +91,19 @@ describe("hidden console programs (Requirement 8.5)", () => {
     expect(execFileMock.mock.calls[1][2]).toStrictEqual({ env: {}, timeout: 3000 });
   });
 
-  it("runs a hidden after-exit launcher to completion, with no window, from its own folder", () => {
-    startAfterExit({ command: "C:\\Windows\\System32\\cmd.exe", args: ["/d", "/s", "/c", '""x.cmd""'], hidden: true, verbatimArguments: true, cwd: "C:\\t" });
+  it("runs a hidden after-exit launcher to completion, with no window, from its own folder, and says when it failed", () => {
+    const launcher = { command: "C:\\Windows\\System32\\cmd.exe", args: ["/d", "/s", "/c", '""x.cmd""'], hidden: true, verbatimArguments: true, cwd: "C:\\t" };
+    spawnSyncMock.mockReturnValueOnce({ status: 0 } as never);
+    expect(startAfterExit(launcher)).toBe("");
     expect(spawnMock).not.toHaveBeenCalled();
     expect(spawnSyncMock.mock.calls[0][2]).toStrictEqual({ stdio: "ignore", windowsHide: true, timeout: 60_000, windowsVerbatimArguments: true, cwd: "C:\\t" });
+    spawnSyncMock.mockReturnValueOnce({ status: 1 } as never);
+    expect(startAfterExit(launcher)).toBe("the launcher ended with 1");
+    spawnSyncMock.mockReturnValueOnce({ status: null, error: new Error("spawn powershell.exe ENOENT") } as never);
+    expect(startAfterExit(launcher)).toBe("spawn powershell.exe ENOENT");
+    spawnSyncMock.mockReturnValueOnce({ status: 0 } as never);
+    startAfterExit({ ...launcher, env: { SAURI_LAUNCH_SCRIPT: "C:\\x.cmd" } });
+    expect(spawnSyncMock.mock.calls[3][2]?.env).toMatchObject({ SAURI_LAUNCH_SCRIPT: "C:\\x.cmd" });
   });
 
   it("starts the macOS sweep detached with stdin ignored, as before", () => {
@@ -155,7 +164,11 @@ describe("reserved ports and the update installer on Windows", () => {
   // It writes its script into %TEMP% by a Windows path, which only names a real folder on Windows.
   it.runIf(process.platform === "win32")("starts the installer after exit through its launcher", async () => {
     const installer = path.join(dir, "Sauri-0.3.0-win-x64.exe");
+    spawnSyncMock.mockReturnValueOnce({ status: 0 } as never);
     expect(await win.update.openInstaller?.(installer)).toBe("");
+    // PowerShell blocked by policy, or its .NET calls by ConstrainedLanguage: the update says it could not start.
+    spawnSyncMock.mockReturnValueOnce({ status: 1 } as never);
+    expect(await win.update.openInstaller?.(installer)).toBe("the launcher ended with 1");
     const script = path.join(process.env.TEMP ?? os.tmpdir(), `sauri-install-${process.pid}.cmd`);
     try {
       expect(fs.readFileSync(script, "utf8")).toContain(`set "INSTALLER=${installer}"`);
@@ -177,15 +190,16 @@ describe("reserved ports and the update installer on Windows", () => {
     expect(await win.update.unpack(installer, path.join(dir, "app"))).toBe(installer);
     expect(await win.update.unpack(path.join(dir, "missing.exe"), path.join(dir, "app"))).toBeNull();
     spawnMock.mockImplementationOnce(() => fakeChild(0, "0.3.0.0\r\n"));
-    expect(await win.update.stagedVersion("C:\\u\\it's.exe")).toBe("0.3.0");
+    // A typographic apostrophe in a user name: the path travels as an environment variable, never quoted.
+    expect(await win.update.stagedVersion("C:\\Users\\O\u2019Neil\\Sauri-0.3.0-win-x64.exe")).toBe("0.3.0");
     expect(spawnMock.mock.calls[0][0]).toBe(`${S32}\\WindowsPowerShell\\v1.0\\powershell.exe`);
     expect(spawnMock.mock.calls[0][1]).toEqual([
       "-NoProfile",
       "-NonInteractive",
       "-Command",
-      "(Get-Item -LiteralPath 'C:\\u\\it''s.exe').VersionInfo.ProductVersion",
+      "(Get-Item -LiteralPath $env:SAURI_INSTALLER).VersionInfo.ProductVersion",
     ]);
-    expect(spawnMock.mock.calls[0][2]).toMatchObject({ windowsHide: true });
+    expect(spawnMock.mock.calls[0][2]).toMatchObject({ windowsHide: true, env: { SAURI_INSTALLER: "C:\\Users\\O\u2019Neil\\Sauri-0.3.0-win-x64.exe" } });
     spawnMock.mockImplementationOnce(() => fakeChild(0, "0.3.0\r\n"));
     expect(await win.update.stagedVersion("a.exe")).toBe("0.3.0");
     spawnMock.mockImplementationOnce(() => fakeChild(0, "not a version"));

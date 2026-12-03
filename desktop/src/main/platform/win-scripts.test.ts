@@ -117,18 +117,24 @@ describe("helper script launch", () => {
   });
 
   it("is launched by a hidden PowerShell that starts it with no window and ends, so it outlives Sauri", () => {
-    const script = `${UPDATES}\\it's\\helper.cmd`;
+    // Any apostrophe, ASCII or typographic, in a path: paths travel as environment variables, never quoted.
+    const script = `${UPDATES}\\it's O\u2019Neil\\helper.cmd`;
     const launcher = winAfterExitLauncher(script, UPDATES, ENV);
     expect(launcher.command).toBe(`${S32}\\WindowsPowerShell\\v1.0\\powershell.exe`);
     expect(launcher.args.slice(0, 3)).toEqual(["-NoProfile", "-NonInteractive", "-EncodedCommand"]);
-    expect(launcher).toMatchObject({ hidden: true, cwd: UPDATES });
+    expect(launcher).toMatchObject({
+      hidden: true,
+      cwd: UPDATES,
+      env: { SAURI_LAUNCH_PROGRAM: `${S32}\\cmd.exe`, SAURI_LAUNCH_SCRIPT: script, SAURI_LAUNCH_FOLDER: UPDATES },
+    });
     expect(launcher.verbatimArguments).toBeUndefined();
     expect(Buffer.from(launcher.args[3], "base64").toString("utf16le").split("; ")).toEqual([
+      "$ErrorActionPreference = 'Stop'",
       "$ProgressPreference = 'SilentlyContinue'",
       "$i = [System.Diagnostics.ProcessStartInfo]::new()",
-      `$i.FileName = '${S32}\\cmd.exe'`,
-      `$i.Arguments = '/d /s /c ""${UPDATES}\\it''s\\helper.cmd""'`,
-      `$i.WorkingDirectory = '${UPDATES}'`,
+      "$i.FileName = $env:SAURI_LAUNCH_PROGRAM",
+      `$i.Arguments = '/d /s /c ""' + $env:SAURI_LAUNCH_SCRIPT + '""'`,
+      "$i.WorkingDirectory = $env:SAURI_LAUNCH_FOLDER",
       "$i.UseShellExecute = $false",
       "$i.CreateNoWindow = $true",
       "[void][System.Diagnostics.Process]::Start($i)",
@@ -275,7 +281,13 @@ describe.runIf(process.platform === "win32")("helper scripts on Windows", () => 
       fs.writeFileSync(script, `@echo off\r\necho ran>"${marker}"\r\n`);
       const launcher = winAfterExitLauncher(script, root, process.env);
       // Attached and with its output kept, so a PowerShell error shows up here rather than nowhere.
-      const result = spawnSync(launcher.command, launcher.args, { cwd: root, windowsHide: true, encoding: "utf8", timeout: 60_000 });
+      const result = spawnSync(launcher.command, launcher.args, {
+        cwd: root,
+        windowsHide: true,
+        encoding: "utf8",
+        timeout: 60_000,
+        env: { ...process.env, ...launcher.env },
+      });
       expect({ status: result.status, stderr: result.stderr.trim(), stdout: result.stdout.trim() }).toEqual({ status: 0, stderr: "", stdout: "" });
       await vi.waitFor(() => expect(fs.readFileSync(marker, "utf8").trim()).toBe("ran"), { timeout: 30_000, interval: 250 });
     } finally {

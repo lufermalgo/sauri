@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { type AppPaths, ensurePrivateDir, pgDataDir, socketPath, type UserFolders } from "./paths.ts";
 import { currentPlatform, hideWindow, type Platform } from "./platform/index.ts";
+import { run } from "./platform/run.ts";
 import type { ServicesStatus } from "../shared/portal-api.ts";
 import { type PortPlan, portsToCheck } from "./ports.ts";
 import { loopbackDownloadEnv, releasesRepo } from "./releases.ts";
@@ -83,10 +84,30 @@ export function postgresPort(ports: PortPlan, platform: Platform = currentPlatfo
 }
 
 /** Ports that must be free before anything starts: the block, plus PostgreSQL's when it listens on TCP. */
-export function startupPortsToCheck(ports: PortPlan, platform: Platform = currentPlatform()): number[] {
+export function startupPortsToCheck(
+  ports: PortPlan,
+  platform: Platform = currentPlatform(),
+  opts: { ownDatabaseRunning?: boolean } = {},
+): number[] {
   const list = portsToCheck(ports);
-  if (platform.database.transport !== "tcp") return list;
+  // Our own PostgreSQL, still up after the first-run setup, holds its port: that is not another program.
+  if (platform.database.transport !== "tcp" || opts.ownDatabaseRunning) return list;
   return [...list, postgresPort(ports, platform)].sort((a, b) => a - b);
+}
+
+/**
+ * Windows: whether our PostgreSQL is still running, left by a Sauri that crashed (its server outlives it). pg_ctl asks
+ * the postmaster itself; the watcher then stops it and starts a fresh one, so its port is not someone else's.
+ */
+export async function databaseLeftRunning(
+  ctx: ServiceContext,
+  runCommand: typeof run = run,
+): Promise<boolean> {
+  if (platformOf(ctx).database.transport !== "tcp") return false;
+  const pgdata = pgDataDir(ctx.folders);
+  if (!fs.existsSync(path.join(pgdata, "postmaster.pid"))) return false;
+  const status = await runCommand(exe(ctx, ["pg", "bin"], "pg_ctl"), ["status", "-D", pgdata], { windowsHide: true });
+  return status.code === 0;
 }
 
 /** Fails with `socket_path_too_long` when the platform's PostgreSQL socket would not fit; TCP has no such limit. */
@@ -297,14 +318,15 @@ function postgresListenArgs(ctx: ServiceContext): string[] {
   return ["-k", ctx.paths.runDir, "-p", port, "-c", "listen_addresses=", "-c", "unix_socket_permissions=0700"];
 }
 
+/** Where the PostgreSQL watcher is (dist/pg-watch.cjs, next to the bundled main process). */
+export const PG_WATCH_SCRIPT = path.join(import.meta.dirname, "pg-watch.cjs");
+
 export function postgresSpec(ctx: ServiceContext): ServiceSpec {
   const pgdata = pgDataDir(ctx.folders);
   const listen = postgresListenArgs(ctx);
   const env = baseEnv(ctx);
-  return {
+  const common = {
     name: "postgres",
-    command: exe(ctx, ["pg", "bin"], "postgres"),
-    args: ["-D", pgdata, ...listen],
     env,
     logFile: path.join(ctx.paths.logsDir, "postgres.log"),
     pidFile: path.join(ctx.paths.runDir, "postgres.pid"),
@@ -316,14 +338,35 @@ export function postgresSpec(ctx: ServiceContext): ServiceSpec {
         env,
         platformOf(ctx),
       ),
-    // SIGINT is PostgreSQL's fast shutdown; only the postmaster is signalled.
-    stopSignal: "SIGINT",
     stopTimeoutMs: 30_000,
     killGroup: false,
-    // Windows has no signals: the same fast shutdown through pg_ctl.
-    ...(platformOf(ctx).database.transport === "tcp"
-      ? { stopCommand: { command: exe(ctx, ["pg", "bin"], "pg_ctl"), args: ["stop", "-D", pgdata, "-m", "fast", "-w"], env } }
-      : {}),
+  };
+  if (platformOf(ctx).database.transport !== "tcp") {
+    // SIGINT is PostgreSQL's fast shutdown; only the postmaster is signalled.
+    return { ...common, command: exe(ctx, ["pg", "bin"], "postgres"), args: ["-D", pgdata, ...listen], stopSignal: "SIGINT" };
+  }
+  // Windows: PostgreSQL will not run under an elevated token, and only pg_ctl drops it; pg_ctl exits once the server
+  // is up, so the supervised process is a watcher that starts the server through it and waits for it (pg-watch.ts).
+  const pgCtl = exe(ctx, ["pg", "bin"], "pg_ctl");
+  const serverLogs = path.join(ctx.paths.logsDir, "postgres");
+  const options = [
+    ...listen,
+    // The server's own log, rotated daily over a week, under Sauri's logs (one file per weekday, overwritten).
+    "-c", "logging_collector=on",
+    "-c", `"log_directory=${serverLogs.replace(/\\/g, "/")}"`,
+    "-c", "log_filename=postgresql-%a.log",
+    "-c", "log_rotation_age=1440",
+    "-c", "log_rotation_size=0",
+    "-c", "log_truncate_on_rotation=on",
+  ].join(" ");
+  const config = { pgCtl: [pgCtl], postgres: exe(ctx, ["pg", "bin"], "postgres"), pgdata, options, startLog: path.join(serverLogs, "start.log") };
+  return {
+    ...common,
+    command: process.execPath,
+    args: [PG_WATCH_SCRIPT, JSON.stringify(config)],
+    env: { ...env, ELECTRON_RUN_AS_NODE: "1" },
+    stopCommand: { command: pgCtl, args: ["stop", "-D", pgdata, "-m", "fast", "-w"], env },
+    forceStopCommand: { command: pgCtl, args: ["stop", "-D", pgdata, "-m", "immediate", "-w"], env },
   };
 }
 

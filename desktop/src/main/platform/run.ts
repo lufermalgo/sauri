@@ -6,20 +6,24 @@ import type { AfterExitCommand } from "./types.ts";
  * ends at once: it runs to completion here, because Node's children sit in a job that Windows kills with Sauri and a
  * detached PowerShell has no console to run in; what the launcher starts is outside that job (winAfterExitLauncher).
  */
-export function startAfterExit(command: AfterExitCommand): void {
+export function startAfterExit(command: AfterExitCommand): string {
   if (command.hidden) {
-    spawnSync(command.command, command.args, {
+    // "" once the launcher has started the helper, else why not (a policy that blocks PowerShell, a timeout…).
+    const result = spawnSync(command.command, command.args, {
       stdio: "ignore",
       windowsHide: true,
       timeout: 60_000,
       ...(command.verbatimArguments ? { windowsVerbatimArguments: true } : {}),
       ...(command.cwd ? { cwd: command.cwd } : {}),
+      ...(command.env ? { env: { ...process.env, ...command.env } } : {}),
     });
-    return;
+    if (result.error) return result.error.message;
+    return result.status === 0 ? "" : `the launcher ended with ${result.status ?? result.signal}`;
   }
   const child = spawn(command.command, command.args, { detached: true, stdio: "ignore" });
   child.once("error", () => undefined);
   child.unref();
+  return "";
 }
 
 /**
@@ -29,12 +33,13 @@ export function startAfterExit(command: AfterExitCommand): void {
 export function run(
   command: string,
   args: string[],
-  opts: { windowsHide?: boolean } = {},
+  opts: { windowsHide?: boolean; env?: NodeJS.ProcessEnv } = {},
 ): Promise<{ code: number | null; stdout: string }> {
   return new Promise((resolve) => {
     const child = spawn(command, args, {
       stdio: ["ignore", "pipe", "ignore"],
       ...(opts.windowsHide ? { windowsHide: true } : {}),
+      ...(opts.env ? { env: opts.env } : {}),
     });
     const out: Buffer[] = [];
     child.stdout.on("data", (chunk: Buffer) => out.push(chunk));

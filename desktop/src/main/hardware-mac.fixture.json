@@ -1,0 +1,2566 @@
+{
+ "note": "checkHardware's macOS answers before Windows and Linux support (origin/main 697fe180 and later); the catalog models are frozen here so a catalog change does not move them.",
+ "models": [
+  {
+   "id": "whisper-large-v3-turbo-q5_0",
+   "process": "transcription",
+   "kind": "model",
+   "engine": "whisper.cpp",
+   "repo": "ggerganov/whisper.cpp",
+   "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+   "file": "ggml-large-v3-turbo-q5_0.bin",
+   "size": 574041195,
+   "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+   "min_ram_gib": 8,
+   "requires": [
+    "gpu"
+   ],
+   "rank": 2,
+   "status": "measured",
+   "default": true,
+   "min_vram_gib": 2
+  },
+  {
+   "id": "parakeet-tdt-0.6b-v3-ultra-coreml",
+   "process": "transcription",
+   "kind": "model",
+   "engine": "fluidaudio",
+   "repo": "FluidInference/parakeet-ultra-coreml",
+   "revision": "95eaa59a39d4394f047a4dc5cce480388a60d1b6",
+   "file": "parakeet-tdt-0.6b-v3-ultra-coreml",
+   "size": 632314500,
+   "sha256": "c8aa1204488b04f6160631fe4ebe79cc3712d8b8c00493a68d60b46efe93861b",
+   "files": [
+    {
+     "path": "Decoder.mlmodelc/analytics/coremldata.bin",
+     "size": 243,
+     "sha256": "fe92b6cfaa012abd5248c0bc877832f19807015abffc60d87b8ccc8ccb48b3b5"
+    },
+    {
+     "path": "Decoder.mlmodelc/coremldata.bin",
+     "size": 560,
+     "sha256": "3b06e66768f0df7e21795f50e2b29300e33eeb1a2579dc42c695279c2d308497"
+    },
+    {
+     "path": "Decoder.mlmodelc/model.mil",
+     "size": 13110,
+     "sha256": "956f600207f88396017ca5c96cfa3acd5bfee60835a5b44b762e033a8fb28955"
+    },
+    {
+     "path": "Decoder.mlmodelc/weights/weight.bin",
+     "size": 23604992,
+     "sha256": "02a0d219f281b9665bc10c8768649403b2eebbbf4b44c627041d948e0de11bb4"
+    },
+    {
+     "path": "Encoder.mlmodelc/analytics/coremldata.bin",
+     "size": 243,
+     "sha256": "d87101d824d6723cf95304da33755c3c60e762663b9ef2b0c4bd0aa166a09a0d"
+    },
+    {
+     "path": "Encoder.mlmodelc/coremldata.bin",
+     "size": 514,
+     "sha256": "397a84a4062f563cbc5f56077c674f09a61d85be5090f61d2f1932afb92ac0fe"
+    },
+    {
+     "path": "Encoder.mlmodelc/model.mil",
+     "size": 1002653,
+     "sha256": "f5d601568a4171d99a314c0fe3f6bc67715da2623732a3fb566e050ea83e5848"
+    },
+    {
+     "path": "Encoder.mlmodelc/weights/weight.bin",
+     "size": 594211328,
+     "sha256": "315ba01f33cadbf601d43ac7f5c86208b7aa75fdaa34705c9869d5abe3521c9b"
+    },
+    {
+     "path": "JointDecisionv3.mlmodelc/analytics/coremldata.bin",
+     "size": 243,
+     "sha256": "68d38ca646aebafa7a9329e2efda50f5767c49e89fdb5f77f212072bb66f97c4"
+    },
+    {
+     "path": "JointDecisionv3.mlmodelc/coremldata.bin",
+     "size": 592,
+     "sha256": "5e3af5a4ce686f6c237cadbd9284e10d333bc0e1546633cd0e430e6194044bc4"
+    },
+    {
+     "path": "JointDecisionv3.mlmodelc/model.mil",
+     "size": 11777,
+     "sha256": "791b3c3cf3eb2079c84623fc880f6bba008d1366e5f8b03e9a8ed8bd4d7194a0"
+    },
+    {
+     "path": "JointDecisionv3.mlmodelc/weights/weight.bin",
+     "size": 12642764,
+     "sha256": "3f310b85b82341c53ec383025ab094a4e462ee1c592e1ad7c6bfe39cff66ca25"
+    },
+    {
+     "path": "Preprocessor.mlmodelc/analytics/coremldata.bin",
+     "size": 243,
+     "sha256": "c9beeb989c8d66f8be11df59bc6df277ec76cee404f6865b46243835ef562f6d"
+    },
+    {
+     "path": "Preprocessor.mlmodelc/coremldata.bin",
+     "size": 486,
+     "sha256": "dbde3f2300842c1fd51ef3ff948a0bcffe65ffd2dca10707f2509f32c1d65b1d"
+    },
+    {
+     "path": "Preprocessor.mlmodelc/metadata.json",
+     "size": 2841,
+     "sha256": "2a98699e22d279dd37fa1d238aeb1c6db1df0d6fad687775324157689d8f3acf"
+    },
+    {
+     "path": "Preprocessor.mlmodelc/model.mil",
+     "size": 28181,
+     "sha256": "4b8518a956450fec57f06c2a21bdffc26973f7f1fa6842fb38fe917f896b6b93"
+    },
+    {
+     "path": "Preprocessor.mlmodelc/weights/weight.bin",
+     "size": 491072,
+     "sha256": "129b76e3aeafa8afa3ea76d995b964b145fe83700d579f6ff42c4c38fa0968ea"
+    },
+    {
+     "path": "config.json",
+     "size": 414,
+     "sha256": "965c69bf500c7be18958df6438dc1ba897721690ae412937ca7c91e28cec1870"
+    },
+    {
+     "path": "parakeet_v3_vocab.json",
+     "size": 151122,
+     "sha256": "7ec60e05f1b24480736ec0eed40900f4626bce1fa9a60fd700ec7e2a59198735"
+    },
+    {
+     "path": "parakeet_vocab.json",
+     "size": 151122,
+     "sha256": "7ec60e05f1b24480736ec0eed40900f4626bce1fa9a60fd700ec7e2a59198735"
+    }
+   ],
+   "min_ram_gib": 8,
+   "requires": [
+    "metal"
+   ],
+   "min_macos": 14,
+   "needs": "fluidaudio-cli",
+   "rank": 3,
+   "status": "measured",
+   "default": false,
+   "preferred": true,
+   "license": "CC-BY-4.0",
+   "attribution": "Parakeet-TDT-0.6B-v3 by NVIDIA (CC-BY-4.0), post-trained as parakeet-ultra by Moondream (CC-BY-4.0) and converted to Core ML by FluidInference (CC-BY-4.0); runs on FluidAudio (Apache-2.0). Changes: post-training, int8 encoder quantization and Core ML export.",
+   "platforms": [
+    "macos-arm64"
+   ]
+  },
+  {
+   "id": "fluidaudio-cli",
+   "process": "transcription",
+   "kind": "managed_engine",
+   "engine": "fluidaudio",
+   "repo": "FluidInference/FluidAudio",
+   "revision": "16780f04d2ece24f67d0fc00efccd0296491c1a8",
+   "managed_by": "scripts/engines/install-parakeet-engine.sh",
+   "min_ram_gib": 0,
+   "requires": [
+    "metal"
+   ],
+   "rank": 0,
+   "status": "measured",
+   "default": false,
+   "license": "Apache-2.0",
+   "platforms": [
+    "macos-arm64"
+   ]
+  },
+  {
+   "id": "whisper-small-q5_1",
+   "process": "transcription",
+   "kind": "model",
+   "engine": "whisper.cpp",
+   "repo": "ggerganov/whisper.cpp",
+   "revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+   "file": "ggml-small-q5_1.bin",
+   "size": 190085487,
+   "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+   "min_ram_gib": 4,
+   "requires": [],
+   "rank": 1,
+   "status": "proposal",
+   "default": false
+  },
+  {
+   "id": "silero-vad-v6.2.0",
+   "process": "transcription",
+   "kind": "auxiliary",
+   "engine": "whisper.cpp",
+   "repo": "ggml-org/whisper-vad",
+   "revision": "9ffd54a1e1ee413ddf265af9913beaf518d1639b",
+   "file": "ggml-silero-v6.2.0.bin",
+   "size": 885098,
+   "sha256": "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987",
+   "min_ram_gib": 0,
+   "requires": [],
+   "rank": 0,
+   "status": "measured",
+   "default": true
+  },
+  {
+   "id": "qwen3.5-9b-q4_k_m",
+   "process": "summary",
+   "kind": "model",
+   "engine": "llama.cpp",
+   "repo": "unsloth/Qwen3.5-9B-GGUF",
+   "revision": "3885219b6810b007914f3a7950a8d1b469d598a5",
+   "file": "Qwen3.5-9B-Q4_K_M.gguf",
+   "size": 5680522464,
+   "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+   "min_ram_gib": 16,
+   "requires": [],
+   "rank": 2,
+   "status": "measured",
+   "default": true,
+   "min_vram_gib": 8
+  },
+  {
+   "id": "qwen3.5-4b-q4_k_m",
+   "process": "summary",
+   "kind": "model",
+   "engine": "llama.cpp",
+   "repo": "unsloth/Qwen3.5-4B-GGUF",
+   "revision": "e87f176479d0855a907a41277aca2f8ee7a09523",
+   "file": "Qwen3.5-4B-Q4_K_M.gguf",
+   "size": 2740937888,
+   "sha256": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
+   "min_ram_gib": 8,
+   "requires": [],
+   "rank": 1,
+   "status": "proposal",
+   "default": false
+  },
+  {
+   "id": "senko-coreml",
+   "process": "diarization",
+   "kind": "managed_engine",
+   "engine": "senko",
+   "repo": "narcotic-sh/senko",
+   "revision": "1bcb09041bfa170b4a5a4b0af92f66eff76204d5",
+   "managed_by": "scripts/engines/install-diar-engine.sh",
+   "min_ram_gib": 0,
+   "requires": [
+    "metal"
+   ],
+   "rank": 1,
+   "status": "measured",
+   "default": true,
+   "platforms": [
+    "macos-arm64"
+   ]
+  },
+  {
+   "id": "diar-runtime",
+   "process": "diarization",
+   "kind": "component",
+   "engine": "senko",
+   "component": "diar",
+   "replaces": "senko-coreml",
+   "repo": "narcotic-sh/senko",
+   "revision": "1bcb09041bfa170b4a5a4b0af92f66eff76204d5",
+   "version": "0.1.0",
+   "release_tag": "diar-0.1.0",
+   "url_template": "https://github.com/{releases_repo}/releases/download/{tag}/{file}",
+   "file": "diar-0.1.0-mac-arm64.tar.gz",
+   "size": 251532143,
+   "sha256": "aed90c88caa13f6e70c702b9f39c0882377bfaeb5519f99381b6d570b7921d9d",
+   "tree_sha256": "5404be0c77b3b182edd005f0d3f6a4eaa5e2a343114c24b995748442f17a5e84",
+   "unpacked_size": 716603171,
+   "min_ram_gib": 0,
+   "requires": [
+    "metal"
+   ],
+   "rank": 1,
+   "status": "measured",
+   "default": true,
+   "license": "MIT",
+   "attribution": "Senko by narcotic-sh (MIT) with pyannote segmentation-3.0 (MIT) and CAM++ (Apache-2.0) weights, packed with its Python dependencies for Sauri's desktop app.",
+   "platforms": [
+    "macos-arm64"
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryBytes": 4294967296,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryGib": 4,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 1089084702,
+    "problems": [
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_none",
+      "gib": 4,
+      "needed": 8,
+      "process": "summary"
+     },
+     {
+      "code": "disk_low",
+      "neededBytes": 1089084702,
+      "missingBytes": 89084702
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryBytes": 4294967296,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryGib": 4,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 1089084702,
+    "problems": [
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_none",
+      "gib": 4,
+      "needed": 8,
+      "process": "summary"
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryBytes": 8589934592,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryGib": 8,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 4838957018,
+    "problems": [
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_lighter",
+      "gib": 8,
+      "needed": 16,
+      "missing": 8
+     },
+     {
+      "code": "disk_low",
+      "neededBytes": 4838957018,
+      "missingBytes": 3838957018
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryBytes": 8589934592,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryGib": 8,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 4838957018,
+    "problems": [
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_lighter",
+      "gib": 8,
+      "needed": 16,
+      "missing": 8
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryBytes": 17179869184,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryGib": 16,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8366458509,
+    "problems": [
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8366458509,
+      "missingBytes": 7366458509
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryBytes": 17179869184,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryGib": 16,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8366458509,
+    "problems": [
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryBytes": 25769803776,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryGib": 24,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8366458509,
+    "problems": [
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8366458509,
+      "missingBytes": 7366458509
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryBytes": 25769803776,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryGib": 24,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8366458509,
+    "problems": [
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryBytes": 34359738368,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryGib": 32,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8366458509,
+    "problems": [
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8366458509,
+      "missingBytes": 7366458509
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryBytes": 34359738368,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "13.6",
+    "memoryGib": 32,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8366458509,
+    "problems": [
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryBytes": 4294967296,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryGib": 4,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 1089084702,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "memory_none",
+      "gib": 4,
+      "needed": 8,
+      "process": "summary"
+     },
+     {
+      "code": "disk_low",
+      "neededBytes": 1089084702,
+      "missingBytes": 89084702
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryBytes": 4294967296,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryGib": 4,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 1089084702,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "memory_none",
+      "gib": 4,
+      "needed": 8,
+      "process": "summary"
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryBytes": 8589934592,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryGib": 8,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 4907822866,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "memory_lighter",
+      "gib": 8,
+      "needed": 16,
+      "missing": 8
+     },
+     {
+      "code": "disk_low",
+      "neededBytes": 4907822866,
+      "missingBytes": 3907822866
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryBytes": 8589934592,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryGib": 8,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 4907822866,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "memory_lighter",
+      "gib": 8,
+      "needed": 16,
+      "missing": 8
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryBytes": 17179869184,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryGib": 16,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8435324357,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8435324357,
+      "missingBytes": 7435324357
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryBytes": 17179869184,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryGib": 16,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8435324357,
+    "problems": [],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryBytes": 25769803776,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryGib": 24,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8435324357,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8435324357,
+      "missingBytes": 7435324357
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryBytes": 25769803776,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryGib": 24,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8435324357,
+    "problems": [],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryBytes": 34359738368,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryGib": 32,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8435324357,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8435324357,
+      "missingBytes": 7435324357
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryBytes": 34359738368,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "14.0",
+    "memoryGib": 32,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8435324357,
+    "problems": [],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryBytes": 4294967296,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryGib": 4,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 1089084702,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "memory_none",
+      "gib": 4,
+      "needed": 8,
+      "process": "summary"
+     },
+     {
+      "code": "disk_low",
+      "neededBytes": 1089084702,
+      "missingBytes": 89084702
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryBytes": 4294967296,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryGib": 4,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 1089084702,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "memory_none",
+      "gib": 4,
+      "needed": 8,
+      "process": "summary"
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryBytes": 8589934592,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryGib": 8,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 4907822866,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "memory_lighter",
+      "gib": 8,
+      "needed": 16,
+      "missing": 8
+     },
+     {
+      "code": "disk_low",
+      "neededBytes": 4907822866,
+      "missingBytes": 3907822866
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryBytes": 8589934592,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryGib": 8,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 4907822866,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "memory_lighter",
+      "gib": 8,
+      "needed": 16,
+      "missing": 8
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryBytes": 17179869184,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryGib": 16,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8435324357,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8435324357,
+      "missingBytes": 7435324357
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryBytes": 17179869184,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryGib": 16,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8435324357,
+    "problems": [],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryBytes": 25769803776,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryGib": 24,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8435324357,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8435324357,
+      "missingBytes": 7435324357
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryBytes": 25769803776,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryGib": 24,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8435324357,
+    "problems": [],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryBytes": 34359738368,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryGib": 32,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8435324357,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8435324357,
+      "missingBytes": 7435324357
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryBytes": 34359738368,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "15.3",
+    "memoryGib": 32,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8435324357,
+    "problems": [],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryBytes": 4294967296,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryGib": 4,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 1089084702,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "memory_none",
+      "gib": 4,
+      "needed": 8,
+      "process": "summary"
+     },
+     {
+      "code": "disk_low",
+      "neededBytes": 1089084702,
+      "missingBytes": 89084702
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryBytes": 4294967296,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryGib": 4,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 1089084702,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "memory_none",
+      "gib": 4,
+      "needed": 8,
+      "process": "summary"
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryBytes": 8589934592,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryGib": 8,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 4907822866,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "memory_lighter",
+      "gib": 8,
+      "needed": 16,
+      "missing": 8
+     },
+     {
+      "code": "disk_low",
+      "neededBytes": 4907822866,
+      "missingBytes": 3907822866
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryBytes": 8589934592,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryGib": 8,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 4907822866,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "memory_lighter",
+      "gib": 8,
+      "needed": 16,
+      "missing": 8
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryBytes": 17179869184,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryGib": 16,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8435324357,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8435324357,
+      "missingBytes": 7435324357
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryBytes": 17179869184,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryGib": 16,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8435324357,
+    "problems": [],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryBytes": 25769803776,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryGib": 24,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8435324357,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8435324357,
+      "missingBytes": 7435324357
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryBytes": 25769803776,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryGib": 24,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8435324357,
+    "problems": [],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryBytes": 34359738368,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryGib": 32,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8435324357,
+    "problems": [],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8435324357,
+      "missingBytes": 7435324357
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryBytes": 34359738368,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "arm64",
+    "macosVersion": "26.1",
+    "memoryGib": 32,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8435324357,
+    "problems": [],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryBytes": 4294967296,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryGib": 4,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 1089084702,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     },
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_none",
+      "gib": 4,
+      "needed": 8,
+      "process": "summary"
+     },
+     {
+      "code": "disk_low",
+      "neededBytes": 1089084702,
+      "missingBytes": 89084702
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryBytes": 4294967296,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryGib": 4,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 1089084702,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     },
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_none",
+      "gib": 4,
+      "needed": 8,
+      "process": "summary"
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryBytes": 8589934592,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryGib": 8,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 4838957018,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     },
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_lighter",
+      "gib": 8,
+      "needed": 16,
+      "missing": 8
+     },
+     {
+      "code": "disk_low",
+      "neededBytes": 4838957018,
+      "missingBytes": 3838957018
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryBytes": 8589934592,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryGib": 8,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 4838957018,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     },
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_lighter",
+      "gib": 8,
+      "needed": 16,
+      "missing": 8
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryBytes": 17179869184,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryGib": 16,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8366458509,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     },
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8366458509,
+      "missingBytes": 7366458509
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryBytes": 17179869184,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryGib": 16,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8366458509,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     },
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryBytes": 25769803776,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryGib": 24,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8366458509,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     },
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8366458509,
+      "missingBytes": 7366458509
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryBytes": 25769803776,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryGib": 24,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8366458509,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     },
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryBytes": 34359738368,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryGib": 32,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8366458509,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     },
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8366458509,
+      "missingBytes": 7366458509
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryBytes": 34359738368,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "13.6",
+    "memoryGib": 32,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8366458509,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     },
+     {
+      "code": "macos",
+      "version": "13.6",
+      "minimum": "14.0"
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryBytes": 4294967296,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryGib": 4,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 1089084702,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_none",
+      "gib": 4,
+      "needed": 8,
+      "process": "summary"
+     },
+     {
+      "code": "disk_low",
+      "neededBytes": 1089084702,
+      "missingBytes": 89084702
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryBytes": 4294967296,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryGib": 4,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 1089084702,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_none",
+      "gib": 4,
+      "needed": 8,
+      "process": "summary"
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryBytes": 8589934592,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryGib": 8,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 4907822866,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_lighter",
+      "gib": 8,
+      "needed": 16,
+      "missing": 8
+     },
+     {
+      "code": "disk_low",
+      "neededBytes": 4907822866,
+      "missingBytes": 3907822866
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryBytes": 8589934592,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryGib": 8,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 4907822866,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_lighter",
+      "gib": 8,
+      "needed": 16,
+      "missing": 8
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryBytes": 17179869184,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryGib": 16,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8435324357,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8435324357,
+      "missingBytes": 7435324357
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryBytes": 17179869184,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryGib": 16,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8435324357,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryBytes": 25769803776,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryGib": 24,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8435324357,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8435324357,
+      "missingBytes": 7435324357
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryBytes": 25769803776,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryGib": 24,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8435324357,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryBytes": 34359738368,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryGib": 32,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8435324357,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8435324357,
+      "missingBytes": 7435324357
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryBytes": 34359738368,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "14.0",
+    "memoryGib": 32,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8435324357,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryBytes": 4294967296,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryGib": 4,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 1089084702,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_none",
+      "gib": 4,
+      "needed": 8,
+      "process": "summary"
+     },
+     {
+      "code": "disk_low",
+      "neededBytes": 1089084702,
+      "missingBytes": 89084702
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryBytes": 4294967296,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryGib": 4,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 1089084702,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_none",
+      "gib": 4,
+      "needed": 8,
+      "process": "summary"
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryBytes": 8589934592,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryGib": 8,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 4907822866,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_lighter",
+      "gib": 8,
+      "needed": 16,
+      "missing": 8
+     },
+     {
+      "code": "disk_low",
+      "neededBytes": 4907822866,
+      "missingBytes": 3907822866
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryBytes": 8589934592,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryGib": 8,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 4907822866,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_lighter",
+      "gib": 8,
+      "needed": 16,
+      "missing": 8
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryBytes": 17179869184,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryGib": 16,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8435324357,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8435324357,
+      "missingBytes": 7435324357
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryBytes": 17179869184,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryGib": 16,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8435324357,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryBytes": 25769803776,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryGib": 24,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8435324357,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8435324357,
+      "missingBytes": 7435324357
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryBytes": 25769803776,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryGib": 24,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8435324357,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryBytes": 34359738368,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryGib": 32,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8435324357,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8435324357,
+      "missingBytes": 7435324357
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryBytes": 34359738368,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "15.3",
+    "memoryGib": 32,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8435324357,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryBytes": 4294967296,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryGib": 4,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 1089084702,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_none",
+      "gib": 4,
+      "needed": 8,
+      "process": "summary"
+     },
+     {
+      "code": "disk_low",
+      "neededBytes": 1089084702,
+      "missingBytes": 89084702
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryBytes": 4294967296,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryGib": 4,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 1089084702,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_none",
+      "gib": 4,
+      "needed": 8,
+      "process": "summary"
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryBytes": 8589934592,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryGib": 8,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 4907822866,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_lighter",
+      "gib": 8,
+      "needed": 16,
+      "missing": 8
+     },
+     {
+      "code": "disk_low",
+      "neededBytes": 4907822866,
+      "missingBytes": 3907822866
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryBytes": 8589934592,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryGib": 8,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 4907822866,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "memory_lighter",
+      "gib": 8,
+      "needed": 16,
+      "missing": 8
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryBytes": 17179869184,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryGib": 16,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8435324357,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8435324357,
+      "missingBytes": 7435324357
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryBytes": 17179869184,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryGib": 16,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8435324357,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryBytes": 25769803776,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryGib": 24,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8435324357,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8435324357,
+      "missingBytes": 7435324357
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryBytes": 25769803776,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryGib": 24,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8435324357,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": []
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryBytes": 34359738368,
+    "diskFreeBytes": 1000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryGib": 32,
+    "diskFreeBytes": 1000000000,
+    "neededBytes": 8435324357,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": [
+     {
+      "code": "disk_low",
+      "neededBytes": 8435324357,
+      "missingBytes": 7435324357
+     }
+    ]
+   }
+  },
+  {
+   "input": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryBytes": 34359738368,
+    "diskFreeBytes": 500000000000,
+    "minimumMacos": "14.0",
+    "componentsBytes": 716600000
+   },
+   "report": {
+    "arch": "x64",
+    "macosVersion": "26.1",
+    "memoryGib": 32,
+    "diskFreeBytes": 500000000000,
+    "neededBytes": 8435324357,
+    "problems": [
+     {
+      "code": "arch",
+      "arch": "x64"
+     }
+    ],
+    "warnings": []
+   }
+  }
+ ]
+}

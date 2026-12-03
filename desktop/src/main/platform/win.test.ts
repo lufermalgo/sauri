@@ -12,11 +12,14 @@ import {
   databaseUrl,
   engineEnv,
   postgresAddressArgs,
+  PG_WATCH_SCRIPT,
   postgresSpec,
+  databaseLeftRunning,
   type ServiceContext,
   startupPortsToCheck,
 } from "../services.ts";
 import { internalPaths, withinOwnedRoots } from "../uninstall.ts";
+import { mac } from "./mac.ts";
 import { PlatformError } from "./types.ts";
 import { readEnv, WIN_INHERITED_VARIABLES, win, winCommandLineQuery, winForceStopCommand } from "./win.ts";
 
@@ -298,21 +301,57 @@ describe("services on Windows", () => {
     };
   }
 
-  it("stops PostgreSQL with its own fast shutdown, never a kill first (Requirement 8.2)", () => {
-    const ctx = context();
-    const spec = postgresSpec(ctx);
-    expect(spec.stopCommand).toEqual({
-      command: `${RUNTIME}\\pg\\bin\\pg_ctl.exe`,
-      args: ["stop", "-D", pgDataDir(ctx.folders), "-m", "fast", "-w"],
-      env: spec.env,
-    });
+  it("asks pg_ctl whether a crashed Sauri left our PostgreSQL running, only when its pid file is there", async () => {
+    const database = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-left-running-"));
+    try {
+      const ctx = { ...context(), folders: { ...context().folders, database } };
+      const answers: string[][] = [];
+      const status = (code: number) => async (command: string, args: string[]) => {
+        answers.push([command, ...args]);
+        return { code, stdout: "" };
+      };
+      expect(await databaseLeftRunning(ctx, status(0))).toBe(false);
+      expect(answers).toEqual([]);
+      fs.mkdirSync(pgDataDir(ctx.folders), { recursive: true });
+      fs.writeFileSync(path.join(pgDataDir(ctx.folders), "postmaster.pid"), "4242\n");
+      expect(await databaseLeftRunning(ctx, status(0))).toBe(true);
+      expect(answers[0]).toEqual([`${RUNTIME}\\pg\\bin\\pg_ctl.exe`, "status", "-D", pgDataDir(ctx.folders)]);
+      expect(await databaseLeftRunning(ctx, status(3))).toBe(false);
+      expect(await databaseLeftRunning({ ...ctx, platform: mac }, status(0))).toBe(false);
+    } finally {
+      fs.rmSync(database, { recursive: true, force: true });
+    }
   });
 
-  it("runs PostgreSQL on 127.0.0.1 at api + 6, never on a socket (D6)", () => {
+  it("stops PostgreSQL with its own fast shutdown, never a kill first, and an immediate one before a kill (Requirement 8.2)", () => {
     const ctx = context();
     const spec = postgresSpec(ctx);
-    expect(spec.command).toBe(`${RUNTIME}\\pg\\bin\\postgres.exe`);
-    expect(spec.args).toEqual(["-D", pgDataDir(ctx.folders), "-p", "18106", "-c", "listen_addresses=127.0.0.1"]);
+    const { ELECTRON_RUN_AS_NODE, ...env } = spec.env;
+    expect(ELECTRON_RUN_AS_NODE).toBe("1");
+    const pgCtl = `${RUNTIME}\\pg\\bin\\pg_ctl.exe`;
+    expect(spec.stopCommand).toEqual({ command: pgCtl, args: ["stop", "-D", pgDataDir(ctx.folders), "-m", "fast", "-w"], env });
+    expect(spec.forceStopCommand).toEqual({ command: pgCtl, args: ["stop", "-D", pgDataDir(ctx.folders), "-m", "immediate", "-w"], env });
+  });
+
+  it("runs PostgreSQL on 127.0.0.1 at api + 6 through pg_ctl, watched by Sauri itself as Node (D6)", () => {
+    const ctx = context();
+    const spec = postgresSpec(ctx);
+    expect(spec.command).toBe(process.execPath);
+    expect(spec.args[0]).toBe(PG_WATCH_SCRIPT);
+    const logs = path.join(ctx.paths.logsDir, "postgres");
+    expect(JSON.parse(spec.args[1])).toEqual({
+      pgCtl: [`${RUNTIME}\\pg\\bin\\pg_ctl.exe`],
+      postgres: `${RUNTIME}\\pg\\bin\\postgres.exe`,
+      pgdata: pgDataDir(ctx.folders),
+      options: [
+        "-p 18106 -c listen_addresses=127.0.0.1",
+        "-c logging_collector=on",
+        `-c "log_directory=${logs.replace(/\\/g, "/")}"`,
+        "-c log_filename=postgresql-%a.log -c log_rotation_age=1440 -c log_rotation_size=0 -c log_truncate_on_rotation=on",
+      ].join(" "),
+      startLog: path.join(logs, "start.log"),
+    });
+    expect(spec.processMarker).toBe(pgDataDir(ctx.folders));
     expect(postgresAddressArgs(ctx)).toEqual(["-h", "127.0.0.1", "-p", "18106"]);
     expect(databaseUrl(ctx)).toBe("postgresql+asyncpg://sauri@127.0.0.1:18106/sauri");
     expect(coreEnv(ctx, { api: true }).DATABASE_URL).toBe("postgresql+asyncpg://sauri@127.0.0.1:18106/sauri");
@@ -320,6 +359,8 @@ describe("services on Windows", () => {
 
   it("checks PostgreSQL's port before starting, and no socket path length", () => {
     expect(startupPortsToCheck(portPlan(18100), win)).toEqual([18100, 18101, 18102, 18103, 18104, 18105, 18106]);
+    // After the first-run setup our own PostgreSQL holds 18106: not a reason to stop.
+    expect(startupPortsToCheck(portPlan(18100), win, { ownDatabaseRunning: true })).toEqual([18100, 18101, 18102, 18103, 18104, 18105]);
     const long = { ...context().paths, runDir: `C:\\${"x".repeat(200)}\\run` };
     expect(() => checkDatabaseAddress(long, win)).not.toThrow();
   });

@@ -84,6 +84,7 @@ function hardwareScreen(): HTMLElement[] {
   const macos = report.problems.find((problem) => problem.code === "macos");
   const memory = report.warnings.find((warning) => warning.code.startsWith("memory"));
   const disk = report.warnings.find((warning) => warning.code === "disk_low");
+  const untested = report.warnings.find((warning) => warning.code === "os_untested");
   const row = (label: string, value: string, mark: "ok" | "warn" | "fail") =>
     h(
       "li",
@@ -103,6 +104,7 @@ function hardwareScreen(): HTMLElement[] {
     const process = L(memory.process === "summary" ? "process.summary" : "process.transcription");
     notices.push(h("p", { class: "notice warn" }, L("hardware.memory.none", { gib: memory.gib, needed: memory.needed, process })));
   }
+  if (untested?.code === "os_untested") notices.push(h("p", { class: "notice warn" }, L("hardware.os.untested", { name: untested.name })));
   if (disk?.code === "disk_low") {
     notices.push(h("p", { class: "notice warn" }, L("hardware.disk.low", { needed: gb(disk.neededBytes), missing: gb(disk.missingBytes) })));
   }
@@ -114,7 +116,7 @@ function hardwareScreen(): HTMLElement[] {
       "ul",
       { class: "group" },
       row(L("hardware.arch"), arch ? report.arch : L("hardware.arch.ok"), arch ? "fail" : "ok"),
-      row(L("hardware.macos"), report.macosVersion, macos ? "fail" : "ok"),
+      row(L("hardware.macos"), report.macosVersion, macos ? "fail" : untested ? "warn" : "ok"),
       row(L("hardware.memory"), `${report.memoryGib} GB`, memory ? "warn" : "ok"),
       row(L("hardware.disk"), gb(report.diskFreeBytes), disk ? "warn" : "ok"),
     ),
