@@ -180,6 +180,11 @@ export interface Platform {
   excludedPortRanges?(): Promise<PortRange[]>;
   /** Extra environment of the host and LLM engines: where provider keys are kept (absent: none). */
   providerSecretsEnv?(paths: AppPaths): Record<string, string>;
+  /**
+   * Where the downloadable CUDA component lives, for the engines that start whisper.cpp and llama.cpp and for the
+   * host's device probe (Windows: `SAURI_GGML_CUDA_DIR`, design D7). Absent where no CUDA component exists.
+   */
+  gpuComponentEnv?(paths: AppPaths): Record<string, string>;
   /** The runtime of a development run without SAURI_RUNTIME_DIR (absent: the macOS build cache). */
   devRuntimeDir?(env: NodeJS.ProcessEnv): string;
   /** Where the platform reports a problem it does not fail on (an ACL it could not set). */

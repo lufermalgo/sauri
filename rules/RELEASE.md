@@ -129,12 +129,15 @@ The Windows package is made only on GitHub runners, by `.github/workflows/packag
   installer, no elevation) and its `.sha256`. It checks the packaged runtime, that there is no torch and the
   200-character path budget. Installed apps download that same `.exe` as their update, check it, and start it once
   Sauri has quit.
-- **Components.** `diar-0.1.0-windows-x64.tar.gz` (speakers) and `gpu-cuda-windows-x64.tar.gz` (CUDA) are built
-  beside the installer, each with its `.sha256`. Speakers also come with its catalog entry.
+- **Components.** `diar-0.1.0-windows-x64.tar.gz` (speakers) and `gpu-cuda-<version>-windows-x64.tar.gz` (the CUDA
+  backend, catalog kind `accelerator`, release tag `gpu-cuda-<version>`) are built beside the installer, each with its
+  `.sha256` and the catalog entry to add once the asset is published (DECISIONS.md#d-012).
 - **End to end.** The `e2e` job runs on a clean `windows-2025`, once as the runner's administrator and once as a new
   standard account. It installs with `/S`, checks the PostgreSQL watcher on real PostgreSQL, and runs
-  `desktop/scripts/e2e-windows.mjs`. That script works on the CPU only: first run, models, a crash with the database
-  left running, transcription, speakers, summary, `Sauri.exe --quit` and silent uninstall. It writes the stage times
+  `desktop/scripts/e2e-windows.mjs`. That script works on the CPU only: first run, models (the speaker component
+  downloaded from its release), a crash with the database left running, transcription, speakers, summary, a stand-in
+  `ggml-cuda.dll` that whisper.cpp and llama.cpp must load from `components\cuda` before Vulkan, `Sauri.exe --quit`
+  and silent uninstall. It writes the stage times
   to the run summary.
 - Everything stays an artifact of the run for 7 days.
 

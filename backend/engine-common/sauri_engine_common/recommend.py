@@ -49,11 +49,14 @@ from sauri_engine_common.memory import is_low_memory, meets_memory
 from sauri_engine_common.model_bundle import MAX_BUNDLE_FILES, BundleFile, bundle_digest, bundle_size, safe_relative
 
 Process = Literal["transcription", "summary", "diarization"]
-Kind = Literal["model", "auxiliary", "managed_engine", "component"]
+Kind = Literal["model", "auxiliary", "managed_engine", "component", "accelerator"]
 Status = Literal["measured", "proposal"]
 
 PROCESSES: Final[tuple[Process, ...]] = ("transcription", "summary", "diarization")
-KINDS: Final = frozenset({"model", "auxiliary", "managed_engine", "component"})
+KINDS: Final = frozenset({"model", "auxiliary", "managed_engine", "component", "accelerator"})
+# Both come as a release archive unpacked into components/<component>. An ``accelerator`` (the CUDA backend) is no
+# process's choice: the programs of every process load it, and a first run adds it when the card can use it.
+RELEASED_KINDS: Final = frozenset({"component", "accelerator"})
 STATUSES: Final = frozenset({"measured", "proposal"})
 # ``metal``: Apple silicon on macOS. ``gpu``: the engines run on a graphics card (Metal, CUDA or Vulkan).
 CAPABILITIES: Final = frozenset({"metal", "gpu", "cuda", "vulkan"})
@@ -96,6 +99,8 @@ class HardwareProfile:
     # Windows and Linux (``sauri_engine_common.accel``): "cuda", "vulkan" or "cpu", and the card's memory.
     accel: str = ""
     vram_gib: float = 0.0
+    # NVML found an NVIDIA card and driver able to run the CUDA build, whether or not its component is installed.
+    cuda_capable: bool = False
 
     def has(self, capability: str) -> bool:
         if capability == "metal":
@@ -151,6 +156,11 @@ class CatalogModel:
     @property
     def bundle(self) -> bool:
         return bool(self.files)
+
+    @property
+    def released(self) -> bool:
+        """A release archive (component or accelerator) installed into ``components/<component>``."""
+        return self.kind in RELEASED_KINDS
 
     @property
     def downloadable(self) -> bool:
@@ -229,7 +239,7 @@ def _parse_model(raw: Any) -> CatalogModel:
     _require(type(entry.get("default")) is bool, "default")
     file, size, sha256, managed_by = entry.get("file"), entry.get("size"), entry.get("sha256"), entry.get("managed_by")
     bundle = _parse_bundle(entry.get("files"))
-    component = _parse_component(entry) if kind == "component" else {}
+    component = _parse_component(entry) if kind in RELEASED_KINDS else {}
     if kind == "managed_engine":
         _require(isinstance(managed_by, str) and managed_by != "", "managed_by")
         _require(file is None and size is None and sha256 is None and not bundle, "managed_files")
@@ -246,6 +256,10 @@ def _parse_model(raw: Any) -> CatalogModel:
     platforms, min_vram = entry.get("platforms", []), entry.get("min_vram_gib")
     _require(isinstance(platforms, list) and set(platforms) <= PLATFORMS, "platforms")
     _require(min_vram is None or (type(min_vram) in (int, float) and min_vram > 0), "min_vram_gib")
+    if kind == "accelerator":
+        # It serves a card it names (``requires``) on the systems it was built for, and is never a default choice.
+        _require(requires != [] and set(requires) <= GPU_LEVELS and platforms != [] and entry["default"] is False
+                 and component.get("replaces") is None, "accelerator")
     licence, attribution = entry.get("license"), entry.get("attribution")
     _require(licence is None or (isinstance(licence, str) and 0 < len(licence) <= 64), "license")
     _require(attribution is None or (isinstance(attribution, str) and 0 < len(attribution) <= 1024), "attribution")
@@ -374,7 +388,8 @@ def _recommend_process(process: Process, hardware: HardwareProfile, models: Iter
     candidates = sorted(
         (
             model for model in models
-            if model.process == process and model.kind != "auxiliary" and model.id not in dependencies
+            if model.process == process and model.kind not in ("auxiliary", "accelerator")
+            and model.id not in dependencies
             and model.id not in standing_in and runs_on(model, hardware)
         ),
         key=lambda model: (-model.rank, model.id),
@@ -416,14 +431,29 @@ def recommend(hardware: HardwareProfile, catalog: Catalog) -> dict[Process, Reco
     return {process: _recommend_process(process, hardware, catalog.models) for process in PROCESSES}
 
 
-def setup_plan(recommendations: Mapping[Process, Recommendation], catalog: Catalog) -> tuple[str, ...]:
+def _accelerates(model: CatalogModel, hardware: HardwareProfile) -> bool:
+    return all(hardware.has(need) or (need == "cuda" and hardware.cuda_capable) for need in model.requires)
+
+
+def accelerators(hardware: HardwareProfile, catalog: Catalog) -> tuple[CatalogModel, ...]:
+    """The accelerators this machine can use: built for its platform, for a card it has (CUDA: ``cuda_capable``)."""
+    return tuple(
+        model for model in catalog.models
+        if model.kind == "accelerator" and hardware.platform in model.platforms and _accelerates(model, hardware)
+    )
+
+
+def setup_plan(
+    recommendations: Mapping[Process, Recommendation], catalog: Catalog, hardware: HardwareProfile | None = None,
+) -> tuple[str, ...]:
     """What a first run downloads so that every recommended local model can run, in a fixed order.
 
     Per process (in ``PROCESSES`` order) with a recommended model: the model itself, then the default
     ``auxiliary`` files of its own engine (``companions``: the voice detector serves whisper.cpp, not Parakeet).
     No other model is added: one model runs per process, so a recommended Parakeet does not bring Whisper along.
     Only downloadable entries are listed: a managed engine a model ``needs`` comes with its runtime and is never
-    downloaded. Pure, like ``recommend``: the same recommendations and catalog always give the same tuple.
+    downloaded. With ``hardware``, the accelerators it can use come last (``accelerators``). Pure, like
+    ``recommend``: the same inputs always give the same tuple.
     """
     plan: list[str] = []
     for process in PROCESSES:
@@ -433,6 +463,8 @@ def setup_plan(recommendations: Mapping[Process, Recommendation], catalog: Catal
             continue
         entries = [chosen, *companions(chosen, catalog)]
         plan += [m.id for m in entries if m.downloadable and m.id not in plan]
+    if hardware is not None:
+        plan += [model.id for model in accelerators(hardware, catalog) if model.id not in plan]
     return tuple(plan)
 
 

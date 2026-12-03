@@ -499,3 +499,120 @@ def test_tree_digest_names_nested_files_with_forward_slashes(tmp_path: Path, mon
     monkeypatch.setattr(local_models.os, "sep", "\\")
     monkeypatch.setattr(local_models.os.path, "relpath", lambda p, b: real_relpath(p, b).replace("/", "\\"))
     assert local_models.tree_sha256(tmp_path)[0] == expected
+
+
+# --- an accelerator (the CUDA backend, design D7) --------------------------------------------------------------
+
+ACCELERATOR_ID = "test-gpu-cuda"
+CUDA_CONTENT = {"cuda/whisper/ggml-cuda.dll": b"whisper backend", "cuda/llama/ggml-cuda.dll": b"llama backend",
+                "cuda/cudart64_12.dll": b"runtime"}  # fmt: skip
+
+
+def cuda_members() -> list[tuple[tarfile.TarInfo, bytes | None]]:
+    members: list[tuple[tarfile.TarInfo, bytes | None]] = [
+        dir_member("cuda"), dir_member("cuda/llama"), dir_member("cuda/whisper"),
+    ]
+    return members + [file_member(name, data) for name, data in CUDA_CONTENT.items()]
+
+
+@pytest.fixture
+def accelerator(
+    tmp_path: Path, releases: FakeReleases, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[tuple[local_models.LocalModelService, list[str]]]:
+    import platform
+
+    from sauri_engine_common.recommend import HardwareProfile, platform_id
+
+    archive = tar_gz(cuda_members())
+    releases.archive = archive
+    out = tmp_path / "probe"
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        tar.extractall(out, filter="data")
+    tree, _count, unpacked = local_models.tree_sha256(out / "cuda")
+    entry = {
+        "id": ACCELERATOR_ID, "process": "transcription", "kind": "accelerator", "engine": "ggml-cuda",
+        "component": "cuda", "replaces": None, "repo": "test/ggml", "revision": REVISION, "version": VERSION,
+        "release_tag": TAG, "url_template": RELEASE_URL_TEMPLATE, "file": ARCHIVE, "size": len(archive),
+        "sha256": hashlib.sha256(archive).hexdigest(), "tree_sha256": tree, "unpacked_size": unpacked,
+        "min_ram_gib": 0, "requires": ["cuda"], "rank": 0, "status": "measured", "default": False,
+        "platforms": [platform_id(platform.system(), platform.machine())],
+    }  # fmt: skip
+    probes_forgotten: list[str] = []
+    monkeypatch.setattr(local_models, "forget_acceleration", lambda: probes_forgotten.append("forgotten"))
+    # The card NVML reports can run CUDA; the backend is not installed yet, so the engines still use Vulkan.
+    profile = HardwareProfile(arch=platform.machine(), memory_gib=32, cores=8, metal=False, disk_free_bytes=10**12,
+                              system=platform.system(), accel="vulkan", vram_gib=12, cuda_capable=True)  # fmt: skip
+    monkeypatch.setattr(local_models, "detect_hardware", lambda _models_dir: profile)
+    service = local_models.LocalModelService(
+        models_dir=tmp_path / "models",
+        catalog=parse_catalog({"catalog_version": 1, "models": [entry]}),
+        token_path=tmp_path / "hf_token",
+        managed_dirs={},
+        components_dir=tmp_path / "components",
+        release_policy=local_models.ReleasePolicy(repo=REPO, loopback_base=releases.base),
+    )
+    monkeypatch.setattr(local_models, "_service", service)
+    yield service, probes_forgotten
+
+
+def test_a_cuda_capable_card_plans_the_accelerator_which_installs_like_a_component(
+    accelerator: tuple[local_models.LocalModelService, list[str]], client: TestClient
+) -> None:
+    service, probes_forgotten = accelerator
+    before = listing(client)
+    assert before["setup_plan"] == [ACCELERATOR_ID]
+    assert all(rec["model_id"] != ACCELERATOR_ID for rec in before["recommendations"].values())
+    response = post(client, f"/v1/local/models/{ACCELERATOR_ID}/install")
+    assert response.status_code == 202, response.text
+    job = wait_job(client, response.json()["id"])
+    assert job["state"] == "done" and job["result"] == "installed", job
+    root = service.components_dir
+    assert root is not None
+    for name, data in CUDA_CONTENT.items():
+        assert (root / name).read_bytes() == data
+    assert probes_forgotten == ["forgotten"]  # the next listing probes the card again, with the backend in place
+    installed = view(client, ACCELERATOR_ID)
+    assert installed["state"] == "installed" and installed["kind"] == "accelerator"
+    assert installed["in_use_by"] == ["transcription", "summary"] and not installed["active"]
+
+
+def test_the_accelerator_cannot_be_removed_from_under_the_programs_that_load_it(
+    accelerator: tuple[local_models.LocalModelService, list[str]], client: TestClient
+) -> None:
+    assert wait_job(client, post(client, f"/v1/local/models/{ACCELERATOR_ID}/install").json()["id"])["state"] == "done"
+    removed = client.delete(f"/v1/local/models/{ACCELERATOR_ID}", headers=AUTH)
+    assert removed.status_code == 409 and removed.json()["error"]["code"] == "model_in_use"
+
+
+def test_the_component_packer_writes_an_archive_the_host_unpacks_and_checks(tmp_path: Path) -> None:
+    """desktop/scripts/pack-component.py, which packs the CUDA backend in CI, against host-engine's own checks."""
+    import subprocess
+    import sys
+
+    folder = tmp_path / "gpu-cuda"
+    for name, data in CUDA_CONTENT.items():
+        (folder / name.removeprefix("cuda/")).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name.removeprefix("cuda/")).write_bytes(data)
+    script = Path(__file__).resolve().parents[3] / "desktop" / "scripts" / "pack-component.py"
+    archive = tmp_path / "gpu-cuda-0.1.0-windows-x64.tar.gz"
+    printed = subprocess.run([sys.executable, "-I", str(script), str(folder), "cuda", str(archive)],
+                             check=True, capture_output=True, text=True).stdout  # fmt: skip
+    numbers = json.loads(printed)
+    assert numbers["sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
+    assert numbers["size"] == archive.stat().st_size
+    entry = {
+        "id": ACCELERATOR_ID, "process": "transcription", "kind": "accelerator", "engine": "ggml-cuda",
+        "component": "cuda", "replaces": None, "repo": "test/ggml", "revision": REVISION, "version": "0.1.0",
+        "release_tag": "gpu-cuda-0.1.0", "url_template": RELEASE_URL_TEMPLATE, "min_ram_gib": 0, "requires": ["cuda"],
+        "rank": 0, "status": "measured", "default": False, "platforms": ["windows-x64"], **numbers,
+    }  # fmt: skip
+    model = parse_catalog({"catalog_version": 1, "models": [entry]}).models[0]
+    staging = tmp_path / "staging"
+    local_models.LocalModelService._unpack_component(model, archive, staging, threading.Event())
+    for name, data in CUDA_CONTENT.items():
+        assert (staging / name).read_bytes() == data
+    # Packing the same folder again gives the same bytes.
+    again = tmp_path / "again.tar.gz"
+    subprocess.run([sys.executable, "-I", str(script), str(folder), "cuda", str(again)],
+                   check=True, capture_output=True)  # fmt: skip
+    assert again.read_bytes() == archive.read_bytes()

@@ -108,6 +108,24 @@ describe("provider keys on Windows (D11)", () => {
   });
 });
 
+describe("the CUDA component on Windows (D7)", () => {
+  it("points whisper.cpp, llama.cpp and the host's device probe at components\\cuda", () => {
+    const ctx = winContext();
+    for (const name of ["host", "asr", "llm"] as const) {
+      expect(engineEnv(ctx, name).SAURI_GGML_CUDA_DIR).toBe(`${LOCAL}\\Sauri\\components\\cuda`);
+    }
+    expect(engineEnv(ctx, "diar").SAURI_GGML_CUDA_DIR).toBeUndefined();
+    expect(engineEnv(ctx, "host").SAURI_LLAMA_SERVER).toMatch(/\\bin\\llama\\llama-server\.exe$/);
+  });
+
+  it("adds nothing on macOS, whose host never starts llama-server to probe", () => {
+    const paths = mac.appPaths({ dev: true, home: "/Users/ana", env: {} });
+    const ctx: ServiceContext = { ...winContext(), paths, folders: defaultFolders(paths), platform: mac, layout: { runtimeDir: "/rt", sourceRoot: "/src", portalDir: "/p" } };
+    for (const name of ENGINE_NAMES) expect(engineEnv(ctx, name).SAURI_GGML_CUDA_DIR).toBeUndefined();
+    expect(engineEnv(ctx, "host").SAURI_LLAMA_SERVER).toBeUndefined();
+  });
+});
+
 describe("the development runtime", () => {
   it("is %LOCALAPPDATA%\\sauri-runtime-build\\runtime-current on Windows", () => {
     expect(devRuntimeDir(WIN_ENV, win)).toBe(`${LOCAL}\\sauri-runtime-build\\runtime-current`);

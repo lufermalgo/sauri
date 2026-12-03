@@ -203,7 +203,7 @@ build_engines() {
 }
 
 # The CUDA backend of both projects plus the CUDA runtime libraries they load: the downloadable component
-# gpu-cuda-windows-x64 (design D7), unpacked over runtime\bin by the app.
+# gpu-cuda-windows-x64 (design D7), installed by the app into components\cuda (DECISIONS.md#d-012).
 install_cuda_toolkit() {  # prints the toolkit folder
   local cuda="$WORK/cuda-12.8" entry
   [[ -x "$cuda/bin/nvcc.exe" ]] && { echo "$cuda"; return; }

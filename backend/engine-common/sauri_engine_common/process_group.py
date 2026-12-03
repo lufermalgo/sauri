@@ -49,10 +49,12 @@ def run(
     capture_output: bool = True,
     text: bool = False,
     env: Mapping[str, str] | None = None,
+    cwd: str | None = None,
 ) -> subprocess.CompletedProcess[Any]:
-    """Like ``subprocess.run`` (same arguments, plus ``env``) but the child is killed on cancellation or timeout."""
+    """Like ``subprocess.run`` (same arguments, plus ``env`` and ``cwd``) but the child is killed on cancellation or
+    timeout."""
     pipe = subprocess.PIPE if capture_output else None
-    process = subprocess.Popen(command, stdout=pipe, stderr=pipe, text=text, env=env, **child_group_kwargs())
+    process = subprocess.Popen(command, stdout=pipe, stderr=pipe, text=text, env=env, cwd=cwd, **child_group_kwargs())
     tree = ProcessTree(process.pid)
     with _lock:
         _live[process.pid] = (process, tree)

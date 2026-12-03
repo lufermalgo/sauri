@@ -9,12 +9,12 @@ import time
 from pathlib import Path
 from typing import Final
 
-from sauri_engine_common.accel import Acceleration
+from sauri_engine_common.accel import Acceleration, Level
 from sauri_engine_common.accel import detect as detect_acceleration
 from sauri_engine_common.memory import GIB, memory_bytes
 from sauri_engine_common.recommend import HardwareProfile
 
-__all__ = ["acceleration", "detect_hardware", "disk_free_bytes", "macos_major", "memory_bytes"]
+__all__ = ["acceleration", "detect_hardware", "disk_free_bytes", "forget_acceleration", "macos_major", "memory_bytes"]
 
 
 def disk_free_bytes(path: Path) -> int:
@@ -50,6 +50,12 @@ def acceleration() -> Acceleration:
     return _accel_cache[1]
 
 
+def forget_acceleration() -> None:
+    """Probe the card again on the next call: an accelerator was just installed or replaced."""
+    global _accel_cache
+    _accel_cache = None
+
+
 def detect_hardware(models_dir: Path) -> HardwareProfile:
     arch, system = platform.machine(), platform.system()
     accel = acceleration() if system in ("Windows", "Linux") else None
@@ -64,4 +70,5 @@ def detect_hardware(models_dir: Path) -> HardwareProfile:
         macos_major=macos_major(),
         accel=accel.level.value if accel else "",
         vram_gib=round(accel.vram_bytes / GIB, 2) if accel else 0.0,
+        cuda_capable=accel is not None and (accel.level is Level.CUDA or accel.reason == "cuda_component_missing"),
     )

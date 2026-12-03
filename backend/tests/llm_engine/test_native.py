@@ -213,6 +213,31 @@ async def test_health_success_from_dead_child_is_rejected(native: ModuleType, mo
             native.server.tree = None
 
 
+async def test_llama_server_runs_from_the_cuda_component_once_it_is_installed(
+    native: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from sauri_engine_common import portable
+
+    root = tmp_path / "cuda"
+    (root / "llama").mkdir(parents=True)
+    (root / "llama" / portable.GGML_CUDA_LIBRARY).write_bytes(b"stand-in")
+    monkeypatch.setenv(portable.GGML_CUDA_DIR_ENV, str(root))
+    process = SimpleNamespace(returncode=1, pid=-1)  # exits at once: only the spawn's arguments matter here
+    spawn = AsyncMock(return_value=process)
+    monkeypatch.setattr(native.asyncio, "create_subprocess_exec", spawn)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(503))) as client:
+        try:
+            with pytest.raises(RuntimeError):
+                await native.server.start(client)
+        finally:
+            native.server.process = None
+            native.server.tree = None
+    assert spawn.call_args.kwargs["cwd"] == str(root / "llama")
+
+
 async def test_stop_kills_process_group_including_helpers(native: ModuleType, tmp_path: Path) -> None:
     import signal
 

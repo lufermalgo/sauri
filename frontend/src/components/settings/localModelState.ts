@@ -87,7 +87,8 @@ export function splitEntries(models: readonly LocalModel[], process: EngineProce
   const own = models.filter((model) => model.process === process);
   const dependencies = new Set(own.flatMap((model) => (model.needs ? [model.needs] : [])));
   return {
-    options: own.filter((model) => model.kind !== "auxiliary" && !dependencies.has(model.id)),
+    // An accelerator (the CUDA backend) serves every process and is nobody's choice.
+    options: own.filter((model) => model.kind !== "auxiliary" && model.kind !== "accelerator" && !dependencies.has(model.id)),
     supporting: own.filter((model) => model.kind === "auxiliary"),
     engines: own.filter((model) => dependencies.has(model.id)),
   };

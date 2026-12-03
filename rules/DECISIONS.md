@@ -97,3 +97,18 @@ AppImage is extracted so the new core migrates the data first, then renamed over
 starts again through `$APPIMAGE` from the system's `/bin/sh`, which waits for the old process to exit: Electron's
 relaunch helper runs from the old mount, which goes away with the old process. The old file stays as `.<name>-previous` until the new version's services start.
 Not writable (an AppImage in `/opt`): Sauri says where the new file is, as for the `.deb`.
+
+## D-012
+
+**The Windows CUDA backend stays in `components\cuda`; whisper.cpp and llama.cpp run from its folder.** The
+downloadable `gpu-cuda-windows-x64` (catalog kind `accelerator`) unpacks to `components\cuda\{whisper,llama}\ggml-cuda.dll`
+beside the CUDA runtime and cuBLAS DLLs. The desktop app sets `SAURI_GGML_CUDA_DIR` for the host, ASR and LLM engines;
+`portable.ggml_backend_launch` then starts each whisper.cpp or llama.cpp program with `<component>\<project>` as its
+working folder and the component's root first on `PATH`. *Why:* ggml looks for backends only in the program's folder
+and the working folder, loading CUDA before Vulkan, so both programs pick CUDA first and llama.cpp skips the same card
+seen through Vulkan; the component's DLLs resolve through `PATH` because ggml loads backends by full path. Nothing is
+written into the install folder, which an update replaces whole. *Rejected:* unpacking over `runtime\bin` (lost on
+every update, and the CUDA libraries would sit twice, once per project); `GGML_BACKEND_PATH` (ggml loads it after
+Vulkan, so both programs would keep choosing Vulkan). *Consequence:* the accelerator counts as in use by transcription
+and summaries, so it is never removed from under a running program. A first run adds it only when NVML reports a card
+and driver able to run the CUDA 12 build, and the catalog lists it only once its asset is published.

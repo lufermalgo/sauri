@@ -15,7 +15,7 @@ import { desktopBridge } from "../../desktop-bridge";
 import { JOB_POLL_INTERVAL_MS } from "../settings/LocalModelCard";
 import { formatBytes } from "../settings/engineLabels";
 import { BrandLogo, Button, Icon, Menu, MenuItem, ProgressBar } from "../ui";
-import { actionFor, isLowMemory, pendingItems, recommendedChoices } from "./setupPlan";
+import { actionFor, isLowMemory, pendingItems, type PlanWhat, recommendedChoices } from "./setupPlan";
 import "../../styles/welcome.css";
 import { LANGUAGE_NAMES, SUPPORTED_LANGUAGES, isLanguage, setLanguage, t as translate, useT, type Language } from "../../i18n";
 
@@ -147,7 +147,7 @@ type Failure = "offline" | "disk" | "unavailable" | "host" | "generic";
 type Phase =
   | { kind: "preparing" }
   | { kind: "waiting" }
-  | { kind: "working"; action: "install" | "verify"; process: EngineProcess; n: number; count: number; done: number; total: number }
+  | { kind: "working"; action: "install" | "verify"; what: PlanWhat; n: number; count: number; done: number; total: number }
   | { kind: "saving" }
   | { kind: "ready"; noLocal: EngineProcess[] }
   | { kind: "failed"; failure: Failure; needed?: number; free?: number };
@@ -241,7 +241,7 @@ function ModelsStep({ onContinue, pollIntervalMs = JOB_POLL_INTERVAL_MS }: { onC
           if (action === "done") break;
           const show = (job: LocalJob | null) => {
             const share = job && job.bytes_total > 0 ? Math.min(1, job.bytes_done / job.bytes_total) * item.bytes : 0;
-            setPhase({ kind: "working", action, process: item.process, n: index + 1, count: items.length, done: done + share, total });
+            setPhase({ kind: "working", action, what: item.what, n: index + 1, count: items.length, done: done + share, total });
           };
           show(null);
           let job: LocalJob;
@@ -296,7 +296,7 @@ function ModelsStep({ onContinue, pollIntervalMs = JOB_POLL_INTERVAL_MS }: { onC
             {phase.kind === "working" && (
               <p>
                 {t(phase.action === "install" ? "welcome:models.installing" : "welcome:models.checking", {
-                  what: t(`welcome:models.items.${phase.process}`),
+                  what: t(`welcome:models.items.${phase.what}`),
                   n: phase.n,
                   count: phase.count,
                 })}

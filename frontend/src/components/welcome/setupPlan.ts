@@ -3,10 +3,14 @@ import { choiceKeyOf } from "../settings/LocalModelCard";
 import { availabilityOf } from "../settings/engineLabels";
 import { LOW_MEMORY_WARNING } from "../settings/localModelState";
 
+/** What a plan item is, in the person's words (`welcome:models.items.<what>`). */
+export type PlanWhat = EngineProcess | "accelerator";
+
 /** One file the first run still has to put on this Mac. */
 export interface PlanItem {
   id: string;
   process: EngineProcess;
+  what: PlanWhat;
   /** What the download weighs, for the overall progress and the estimate. */
   bytes: number;
 }
@@ -23,7 +27,7 @@ export function pendingItems(list: LocalModelList): PlanItem[] {
   return planned.flatMap((id) => {
     const model = list.models.find((entry) => entry.id === id);
     if (!model || actionFor(model) === "done") return [];
-    return [{ id, process: model.process, bytes: model.size ?? 0 }];
+    return [{ id, process: model.process, what: model.kind === "accelerator" ? "accelerator" : model.process, bytes: model.size ?? 0 }];
   });
 }
 

@@ -25,7 +25,8 @@
     "items": {
       "transcription": "what turns speech into text",
       "diarization": "what tells who is speaking",
-      "summary": "what writes the summaries"
+      "summary": "what writes the summaries",
+      "accelerator": "what speeds Sauri up on your NVIDIA card"
     },
     "progressLabel": "Installation progress",
     "bytes": "{{done}} of {{total}}",
