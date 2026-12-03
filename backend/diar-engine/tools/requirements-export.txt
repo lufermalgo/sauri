@@ -1,6 +1,6 @@
 # Build-time only: the throwaway environment that exports the speaker models to ONNX (tools/export_onnx.py).
 # Install with --extra-index-url https://download.pytorch.org/whl/cpu. Never part of the app runtime.
-torch==2.8.0
+torch==2.13.0
 torchaudio==2.8.0
 pyannote.audio==3.4.0
 onnx==1.23.2
