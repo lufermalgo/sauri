@@ -58,10 +58,38 @@ New-Item -ItemType Directory -Force -Path "$work\home" | Out-Null
 exit `$LASTEXITCODE
 "@ | Set-Content -Encoding UTF8 "$work\run.ps1"
 
-$process = Start-Process -FilePath "powershell.exe" -Credential $credential -LoadUserProfile -Wait -PassThru `
+# Not -Wait: it also waits for every process the account started, so one left running would hang the job silently.
+# The output is shown as it comes, and the run is ended (with what the account still runs) past the deadline.
+$process = Start-Process -FilePath "powershell.exe" -Credential $credential -LoadUserProfile -PassThru `
   -WorkingDirectory $work -RedirectStandardOutput "$work\out.log" -RedirectStandardError "$work\err.log" `
   -ArgumentList "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", "$work\run.ps1"
-Get-Content "$work\out.log", "$work\err.log" -ErrorAction SilentlyContinue
+$null = $process.Handle  # without -Wait, ExitCode stays empty unless the handle is taken while the process runs
+$shown = @{}
+function Show-New {
+  foreach ($log in "$work\out.log", "$work\err.log") {
+    $lines = @(Get-Content $log -ErrorAction SilentlyContinue)
+    $from = [int]$shown[$log]
+    if ($lines.Count -gt $from) { $lines[$from..($lines.Count - 1)] | ForEach-Object { Write-Output $_ } }
+    $shown[$log] = $lines.Count
+  }
+}
+function Get-AccountProcesses {
+  Get-Process -IncludeUserName -ErrorAction SilentlyContinue | Where-Object { $_.UserName -like "*\$name" } |
+    ForEach-Object { "$($_.Id) $($_.ProcessName) $($_.Path)" }
+}
+$deadline = (Get-Date).AddMinutes([int]($env:SAURI_E2E_MINUTES ?? 120))
+while (-not $process.WaitForExit(30000)) {
+  Show-New
+  if ((Get-Date) -gt $deadline) {
+    Write-Output "The run passed its deadline; the account still runs:"
+    Get-AccountProcesses
+    taskkill.exe /T /F /PID $process.Id | Out-Null
+    exit 1
+  }
+}
+Show-New
+$left = @(Get-AccountProcesses)
+if ($left.Count -gt 0) { Write-Output "Still running for the account after the run ended:"; $left }
 if ($env:GITHUB_STEP_SUMMARY) {
   $report = (Get-Content "$work\out.log" -Raw) -replace '(?s)^.*?(\{\s*"stages")', '$1'
   Add-Content $env:GITHUB_STEP_SUMMARY "### Windows end-to-end (standard user)`n`n``````json`n$report`n``````"

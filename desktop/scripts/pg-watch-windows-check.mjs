@@ -16,7 +16,23 @@ const report = { cases: {} };
 const children = [];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const pg = (tool, args) => spawnSync(path.join(bin, `${tool}.exe`), args, { encoding: "utf8", windowsHide: true });
+const pg = (tool, args) =>
+  spawnSync(path.join(bin, `${tool}.exe`), args, { encoding: "utf8", windowsHide: true, timeout: 120_000 });
+// The server pg_ctl starts inherits pg_ctl's handles: with pipes, spawnSync would wait for the server to end.
+const pgStart = (target) => {
+  const fd = fs.openSync(path.join(root, target.name, "pg_ctl.log"), "a");
+  try {
+    const options = `-p ${target.port} -c listen_addresses=127.0.0.1`;
+    const log = path.join(root, target.name, "server.log");
+    return spawnSync(path.join(bin, "pg_ctl.exe"), ["start", "-w", "-t", "60", "-D", target.pgdata, "-o", options, "-l", log], {
+      stdio: ["ignore", fd, fd],
+      windowsHide: true,
+      timeout: 120_000,
+    }).status;
+  } finally {
+    fs.closeSync(fd);
+  }
+};
 const status = (pgdata) => pg("pg_ctl", ["status", "-D", pgdata]).status;
 const postmasterPid = (pgdata) => {
   try {
@@ -121,8 +137,7 @@ try {
   });
 
   await check("a stale pid file pointing at another data folder's PostgreSQL", async () => {
-    const started = pg("pg_ctl", ["start", "-w", "-D", other.pgdata, "-o", `-p ${other.port} -c listen_addresses=127.0.0.1`, "-l", path.join(root, "other", "server.log")]);
-    if (started.status !== 0) throw new Error(`the other server did not start: ${started.stdout}${started.stderr}`);
+    if (pgStart(other) !== 0) throw new Error(`the other server did not start: ${fs.readFileSync(path.join(root, "other", "pg_ctl.log"), "utf8")}`);
     const otherPid = postmasterPid(other.pgdata);
     fs.writeFileSync(path.join(ours.pgdata, "postmaster.pid"), `${otherPid}\n${ours.pgdata}\n`);
     const w = watcher(ours);

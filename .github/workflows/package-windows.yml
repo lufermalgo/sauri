@@ -313,7 +313,7 @@ jobs:
     name: End to end on a clean Windows (CPU only, ${{ matrix.account }} account)
     needs: package
     runs-on: windows-2025
-    timeout-minutes: 150
+    timeout-minutes: 170
     strategy:
       fail-fast: false
       matrix:
@@ -360,11 +360,13 @@ jobs:
           node-version: 22
       # The PostgreSQL watcher against the installed runtime's real PostgreSQL: stale pid files and crashes.
       - name: Check the PostgreSQL watcher on real PostgreSQL
+        timeout-minutes: 15
         if: matrix.account == 'administrator'
         shell: pwsh
         run: node desktop/scripts/pg-watch-windows-check.mjs "$env:LOCALAPPDATA\Programs\Sauri\resources\runtime"
       # Runs even when the watcher check failed, so one failure never hides the other's result.
       - name: Process the synthetic recording end to end on the CPU, quit and uninstall
+        timeout-minutes: 120
         if: ${{ !cancelled() && matrix.account == 'administrator' }}
         env:
           SAURI_E2E_FIXTURE: ${{ github.workspace }}\backend\tests\diar_engine\fixtures\two-voices-es.opus
@@ -375,6 +377,7 @@ jobs:
           mkdir -p "$(cygpath -u "$SAURI_E2E_HOME")"
           node desktop/scripts/e2e-windows.mjs
       - name: Install, process the synthetic recording, quit and uninstall as a standard user
+        timeout-minutes: 130
         if: matrix.account == 'standard'
         shell: pwsh
         run: |
