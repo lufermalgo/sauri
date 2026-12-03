@@ -62,10 +62,18 @@ export function launcher(execPath: string, env: NodeJS.ProcessEnv): string {
   return appImageFile(env) ?? execPath;
 }
 
-/** The AppImage this process runs from, or null when it was not started as one (the .deb, development). */
+/**
+ * The AppImage this process runs from, or null when it was not started as one (the .deb, development). Only an
+ * absolute path to a regular `*.AppImage` file counts: the updater replaces it and the uninstaller may trash it.
+ */
 export function appImageFile(env: NodeJS.ProcessEnv): string | null {
   const file = env.APPIMAGE;
-  return file && p.isAbsolute(file) ? file : null;
+  if (!file || !p.isAbsolute(file) || !file.endsWith(".AppImage")) return null;
+  try {
+    return fs.lstatSync(file).isFile() ? p.normalize(file) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Where the replaced AppImage waits until the new one has started: `.<name>-previous` beside it. */

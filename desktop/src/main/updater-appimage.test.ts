@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { linux } from "./platform/index.ts";
-import { appImageUpdate, launcher, linuxUpdate, previousAppImage } from "./platform/linux.ts";
+import { appImageFile, appImageUpdate, launcher, linuxUpdate, previousAppImage } from "./platform/linux.ts";
 import { PlatformError } from "./platform/types.ts";
 import type { ReleaseSource } from "./releases.ts";
 import { appBundleOf } from "./uninstall.ts";
@@ -62,17 +62,35 @@ function release(base: string, version: string, file: Buffer, sum: string): Rele
 
 const sumOf = (data: Buffer, name: string) => `${createHash("sha256").update(data).digest("hex")}  ${name}\n`;
 
-describe("which Linux update applies", () => {
+describe.runIf(process.platform !== "win32")("which Linux update applies", () => {
   it("an AppImage replaces itself; the .deb goes to the system installer", () => {
-    expect(linuxUpdate({ APPIMAGE: "/home/user/Apps/Sauri.AppImage" })).toBe(appImageUpdate);
+    const file = path.join(dir, "Sauri.AppImage");
+    fs.writeFileSync(file, "app");
+    expect(linuxUpdate({ APPIMAGE: file })).toBe(appImageUpdate);
     expect(linuxUpdate({}).install).toBe("installer");
-    expect(linuxUpdate({ APPIMAGE: "relative/Sauri.AppImage" }).install).toBe("installer");
     expect(appImageUpdate.install).toBe("swap");
     expect(appImageUpdate.assetName("0.3.0")).toBe("Sauri-0.3.0-linux-x86_64.AppImage");
   });
 
+  it("takes $APPIMAGE only as an absolute path to a regular .AppImage file, never anything else", () => {
+    const file = path.join(dir, "Sauri.AppImage");
+    fs.writeFileSync(file, "app");
+    fs.writeFileSync(path.join(dir, "notes.txt"), "not an app");
+    fs.mkdirSync(path.join(dir, "Folder.AppImage"));
+    fs.symlinkSync(path.join(dir, "notes.txt"), path.join(dir, "Link.AppImage"));
+    expect(appImageFile({ APPIMAGE: file })).toBe(file);
+    for (const other of ["relative/Sauri.AppImage", path.join(dir, "notes.txt"), path.join(dir, "Folder.AppImage"),
+      path.join(dir, "Link.AppImage"), path.join(dir, "Missing.AppImage"), "/", ""]) {
+      expect(appImageFile({ APPIMAGE: other })).toBeNull();
+      expect(linuxUpdate({ APPIMAGE: other }).install).toBe("installer");
+      expect(linux.installedApp?.("/tmp/.mount_SauriAb12/sauri", { APPIMAGE: other })).toBeNull();
+      expect(appBundleOf("/tmp/.mount_SauriAb12/sauri", true, linux, { APPIMAGE: other })).toBeNull();
+    }
+  });
+
   it("starts and relaunches the AppImage file, never its temporary mount", () => {
-    const env = { APPIMAGE: "/home/user/Apps/Sauri.AppImage" };
+    const env = { APPIMAGE: path.join(dir, "Sauri.AppImage") };
+    fs.writeFileSync(env.APPIMAGE, "app");
     expect(launcher("/tmp/.mount_SauriAb12/sauri", env)).toBe(env.APPIMAGE);
     expect(linux.relaunchPath?.("/tmp/.mount_SauriAb12/sauri", env)).toBe(env.APPIMAGE);
     expect(linux.installedApp?.("/tmp/.mount_SauriAb12/sauri", env)).toBe(env.APPIMAGE);

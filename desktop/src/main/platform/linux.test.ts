@@ -146,10 +146,12 @@ describe("linux open at login", () => {
   posixHost("starts the AppImage file at login, not its temporary mount", () => {
     const config = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-autostart-"));
     vi.stubEnv("XDG_CONFIG_HOME", config);
-    vi.stubEnv("APPIMAGE", "/home/user/Apps/Sauri-0.3.0-linux-x86_64.AppImage");
+    const appImage = path.join(config, "Sauri-0.3.0-linux-x86_64.AppImage");
+    fs.writeFileSync(appImage, "app");
+    vi.stubEnv("APPIMAGE", appImage);
     linux.setLaunchAtLogin(true, { setLoginItemSettings: vi.fn() });
     const entry = fs.readFileSync(path.join(config, "autostart", AUTOSTART_FILE), "utf8");
-    expect(entry).toContain('Exec="/home/user/Apps/Sauri-0.3.0-linux-x86_64.AppImage"');
+    expect(entry).toContain(`Exec="${appImage}"`);
     expect(entry).not.toContain(process.execPath);
     fs.rmSync(config, { recursive: true, force: true });
   });
