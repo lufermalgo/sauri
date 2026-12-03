@@ -177,6 +177,53 @@ describe("pg-watch start log", () => {
   });
 });
 
+describe.runIf(process.platform === "win32")("temporary probe (to be removed): deleting a held start log", () => {
+  it("reports what each step does", async () => {
+    const report: Record<string, unknown> = { node: process.versions.node, uv: process.versions.uv };
+    for (const holderKind of ["own-open", "inherited"]) {
+      for (const remove of ["rmSync", "unlinkSync"]) {
+        const file = path.join(dir, `${holderKind}-${remove}`, "start.log");
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, "x\n");
+        let holder;
+        if (holderKind === "own-open") {
+          holder = spawn(process.execPath, ["-e", `require("node:fs").openSync(${JSON.stringify(file)}, "a"); console.log("open"); setInterval(() => {}, 1000);`], { stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
+          await new Promise((resolve) => holder.stdout.once("data", resolve));
+        } else {
+          const fd = fs.openSync(file, "a");
+          holder = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: ["ignore", fd, fd], windowsHide: true, detached: true });
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          fs.closeSync(fd);
+        }
+        const step: Record<string, unknown> = {};
+        try {
+          if (remove === "rmSync") fs.rmSync(file, { force: true });
+          else fs.unlinkSync(file);
+          step.remove = "ok";
+        } catch (error) {
+          step.remove = (error as NodeJS.ErrnoException).code;
+        }
+        step.existsAfter = fs.existsSync(file);
+        try {
+          fs.closeSync(fs.openSync(file, "a"));
+          step.reopen = "ok";
+        } catch (error) {
+          step.reopen = (error as NodeJS.ErrnoException).code;
+        }
+        try {
+          fs.renameSync(file, `${file}.previous`);
+          step.renameAfter = "ok";
+        } catch (error) {
+          step.renameAfter = (error as NodeJS.ErrnoException).code;
+        }
+        report[`${holderKind} ${remove}`] = step;
+        holder.kill();
+      }
+    }
+    expect(report).toEqual({});
+  });
+});
+
 describe("pg-watch with real processes", () => {
   // A fake postmaster, `node postgres.cjs -D <pgdata>`: writes postmaster.pid and a "signal" file (the real one's signal
   // pipe) while it lives, and shuts down cleanly when a "stop" file appears.
