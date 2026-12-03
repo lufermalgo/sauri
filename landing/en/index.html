@@ -21,7 +21,8 @@
         "version": "0.2.6",
         "downloadUrl": "https://github.com/lufermalgo/sauri/releases/download/v0.2.6/Sauri-0.2.6-linux-amd64.deb",
         "fileSize": "256 MB",
-        "sha256": "265f0a37a2f57c8b4212780102070dcd6e2a7264bb0edee5007c74d3c758e8f2"
+        "sha256": "265f0a37a2f57c8b4212780102070dcd6e2a7264bb0edee5007c74d3c758e8f2",
+        "appImage": { "version": "", "downloadUrl": "", "fileSize": "", "sha256": "" }
       }
     }
   </script>
@@ -74,7 +75,7 @@
   <link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon.png">
   <link rel="preload" as="image" href="../assets/meeting-detail.webp" type="image/webp">
   <link rel="stylesheet" href="../tokens.css?v=0.2.6-1">
-  <link rel="stylesheet" href="../styles.css?v=0.2.6-5">
+  <link rel="stylesheet" href="../styles.css?v=0.2.6-6">
 </head>
 <body>
   <a class="skip-link" href="#content">Skip to content</a>
@@ -422,8 +423,17 @@
             <p class="product__meta">For 64-bit Ubuntu 22.04 and 24.04<span data-platform-file hidden></span>.</p>
             <div class="product__actions" data-platform-ready>
               <a class="button button--primary" href="https://github.com/lufermalgo/sauri/releases/latest" data-platform-download>
-                <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-download"/></svg>Download for Linux
+                <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-download"/></svg><span data-appimage-swap="Download .deb">Download for Linux</span>
               </a>
+            </div>
+            <div class="platform-option" data-appimage-ready hidden>
+              <p class="platform-option__choice">The .deb is for Ubuntu 22.04 and 24.04 and the distributions based on them. The AppImage is for other distributions, such as Fedora, Debian, Arch or openSUSE. On Ubuntu 24.04, use the .deb.</p>
+              <div class="product__actions">
+                <a class="button button--secondary" href="https://github.com/lufermalgo/sauri/releases/latest" data-appimage-download>
+                  <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-download"/></svg>Download AppImage
+                </a>
+              </div>
+              <p class="product__meta">AppImage for 64-bit Linux<span data-appimage-file hidden></span>.</p>
             </div>
               <div class="notice" data-platform-ready>
                 <p><strong>Trial version.</strong> We test it from start to finish on freshly installed Ubuntu 22.04 and 24.04 computers, without a graphics card. We haven't yet tried it on an everyday desktop or with a graphics card. If something goes wrong, <a href="https://github.com/lufermalgo/sauri/issues">let us know</a>.</p>
@@ -433,14 +443,20 @@
               </div>
             <p class="download-note" data-download-note role="status" aria-live="polite"></p>
             <details class="product__sha" data-platform-sha hidden>
-              <summary>Check that the file is the original<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+              <summary><span data-appimage-swap="Check that the .deb is the original">Check that the file is the original</span><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
               <p>This is the file's SHA-256 fingerprint. Compare it with what <code>sha256sum &lt;file&gt;</code> gives in a terminal.</p>
               <code class="product__hash" data-platform-sha-value></code>
+            </details>
+            <details class="product__sha" data-appimage-sha hidden>
+              <summary>Check that the AppImage is the original<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+              <p>This is the AppImage's SHA-256 fingerprint. Compare it with what <code>sha256sum &lt;file&gt;</code> gives in a terminal.</p>
+              <code class="product__hash" data-appimage-sha-value></code>
             </details>
             <div class="platform-card__needs" role="group" aria-labelledby="needs-linux-title">
               <h4 id="needs-linux-title">What you need</h4>
               <ul class="needs__list">
                   <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-monitor"/></svg><p><strong>Ubuntu 22.04 or 24.04,</strong> 64-bit (x64).</p></li>
+                  <li data-appimage-ready hidden><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-monitor"/></svg><p><strong>Another 64-bit distribution</strong> with the AppImage: Fedora, Debian 12, Arch, openSUSE or another recent one.</p></li>
                   <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-zap"/></svg><p><strong>Graphics card optional.</strong> With an NVIDIA card, or an AMD or Intel card that supports Vulkan, processing is fast. Without one, Sauri runs on the processor, more slowly.</p></li>
                   <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-memory"/></svg><p><strong>16 GB of memory recommended.</strong> It works with 8 GB, but more slowly.</p></li>
                   <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-hard-drive"/></svg><p><strong>About 10 GB free.</strong> The app takes about 0.9 GB, and the models and speaker recognition up to 7 GB more.</p></li>
@@ -846,6 +862,12 @@
               <h4>Your keys, in the keyring</h4>
               <p>If you connect an outside service, Sauri keeps its key in your desktop's keyring, where Ubuntu keeps your passwords. If your computer has no keyring, Sauri doesn't save the key and tells you so.</p>
             </li>
+            <li class="install__safe reveal" data-appimage-ready hidden>
+              <span class="icon-tile icon-tile--spark"><svg class="icon icon--filled" width="22" height="22" aria-hidden="true"><use href="#i-linux"/></svg></span>
+              <h4>If you downloaded the AppImage</h4>
+              <p>There is nothing to install: it is a single file. Keep it in a folder of yours, right-click it, choose Properties and turn on «Allow executing file as program». In a terminal, the same is <code>chmod +x Sauri-*.AppImage</code>. Then open it with a double click.</p>
+              <p>Sauri updates by replacing that file. On Ubuntu 24.04 use the .deb: the AppImage will ask you to when you open it.</p>
+            </li>
             <li class="install__safe reveal">
               <span class="icon-tile icon-tile--spark"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-check"/></svg></span>
               <h4>How do I know the file is the original?</h4>
@@ -1009,7 +1031,7 @@
     </div>
   </footer>
 
-  <script src="../release.js?v=0.2.6-5" defer></script>
+  <script src="../release.js?v=0.2.6-6" defer></script>
   <script src="../motion.js?v=0.2.5-1" defer></script>
   <script src="../lang.js?v=0.2.5-1" defer></script>
 </body>

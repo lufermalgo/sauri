@@ -4,8 +4,9 @@
 // turns its downloads on only with a real https downloadUrl; without one that system reads «Próximamente», with no
 // link. The split buttons (hero and closing) download the visitor's system and list every system in a menu; the
 // download cards stay alike; the first-use guide switch starts on the visitor's system. The checksum, version and
-// file size are shown only when set and well formed. The extension becomes «Agregar a Chrome» only with a real
-// store URL.
+// file size are shown only when set and well formed. Inside the Linux card, the AppImage ("linux.appImage") appears
+// as a second option under the .deb only when both have a real downloadUrl. The extension becomes «Agregar a Chrome»
+// only with a real store URL.
 (function () {
   var PLATFORMS = ["mac", "windows", "linux"];
 
@@ -41,6 +42,12 @@
     };
   }
 
+  // The Linux AppImage, the second option of the Linux card: "appImage" inside the "linux" entry.
+  function linuxAppImage(config) {
+    var linux = config && config.linux;
+    return platformRelease({ appImage: linux && typeof linux === "object" ? linux.appImage : null }, "appImage");
+  }
+
   // The visitor's desktop system, or null for phones, tablets, ChromeOS and anything unknown.
   function detectPlatform(nav) {
     if (!nav) return null;
@@ -53,7 +60,10 @@
     return null;
   }
 
-  var api = { PLATFORMS: PLATFORMS, realUrl: realUrl, platformRelease: platformRelease, detectPlatform: detectPlatform };
+  var api = {
+    PLATFORMS: PLATFORMS, realUrl: realUrl, platformRelease: platformRelease, linuxAppImage: linuxAppImage,
+    detectPlatform: detectPlatform
+  };
   if (typeof module === "object" && module.exports) module.exports = api;
   if (typeof document === "undefined") return;
 
@@ -160,6 +170,26 @@
     each("[data-platform-sha-value]", function (node) { node.textContent = release.sha256; }, card);
     show("[data-platform-sha]", release.ready && Boolean(release.sha256), card);
   });
+
+  // The AppImage under the .deb in the Linux card; once it is there, the .deb's texts name the .deb.
+  var appImage = linuxAppImage(config);
+  var appImageShown = releasesById.linux.ready && appImage.ready;
+  show("[data-appimage-ready]", appImageShown);
+  each("[data-appimage-download]", function (link) {
+    if (appImageShown) enable(link, appImage.downloadUrl);
+    else disable(link);
+    noteOnClick(link);
+  });
+  each("[data-appimage-file]", function (node) {
+    var file = appImageShown ? fileLabel(appImage) : "";
+    node.textContent = file ? ", " + file : "";
+    node.hidden = !file;
+  });
+  each("[data-appimage-sha-value]", function (node) { node.textContent = appImage.sha256; });
+  show("[data-appimage-sha]", appImageShown && Boolean(appImage.sha256));
+  if (appImageShown) {
+    each("[data-appimage-swap]", function (node) { node.textContent = node.getAttribute("data-appimage-swap"); });
+  }
 
   // The split buttons: the main part downloads the visitor's system (the Mac when the visitor's system is not out
   // yet, or is unknown); the chevron opens a menu with every system.
