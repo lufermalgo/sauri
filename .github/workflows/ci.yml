@@ -231,10 +231,9 @@ jobs:
         run: npm ci
       - name: "Desktop type check (tsc)"
         run: npm run typecheck --workspace=@sauri/desktop
-      # Blocking on Linux. On Windows the Mac-specific paths (file modes, POSIX helpers) are ported in unit W4 of
-      # #1272, which makes this step blocking there too.
-      - name: "Desktop tests (vitest) - non-blocking on Windows until W4, issue #1272"
-        continue-on-error: ${{ matrix.os == 'windows-latest' }}
+      # Blocking on both. Tests that need a POSIX host (file modes, signals, /bin/sh, macOS or Linux paths on disk)
+      # are pinned off Windows in the test itself, with the reason (rules/TESTING.md).
+      - name: "Desktop tests (vitest)"
         run: npm run test --workspace=@sauri/desktop
       - name: "Extension tests (vitest)"
         run: npm run test --workspace=sauri-extension

@@ -46,7 +46,8 @@ function randomTree(root: string, seed: number): void {
     fs.mkdirSync(current, { recursive: true });
     const files = Math.floor(next() * 6);
     for (let index = 0; index < files; index += 1) {
-      const size = next() < 0.2 ? 0 : Math.floor(next() * 300_000);
+      // Empty files and files spanning several 64 KiB stream chunks, small enough for a Windows runner's slower disk.
+      const size = next() < 0.2 ? 0 : Math.floor(next() * 100_000);
       const bytes = Buffer.alloc(size);
       for (let at = 0; at < size; at += 1) bytes[at] = Math.floor(next() * 256);
       fs.writeFileSync(path.join(current, `file ${index}-${Math.floor(next() * 1000)}.bin`), bytes);
@@ -79,6 +80,7 @@ function emptyDirs(root: string): string[] {
 }
 
 describe("copyAndVerify (property 9)", () => {
+  // 25 trees copied and hashed twice: real disk work, slower on a shared CI runner than vitest's 5 s default.
   it("leaves every file at the same relative path with the same size and SHA-256, for random trees", async () => {
     for (let seed = 1; seed <= 25; seed += 1) {
       const source = path.join(dir, `source-${seed}`);
@@ -92,7 +94,7 @@ describe("copyAndVerify (property 9)", () => {
       expect(emptyDirs(target)).toEqual(emptyDirs(source));
       expect((fs.readdirSync(target, { recursive: true }) as string[]).some((name) => name.endsWith(PART_SUFFIX))).toBe(false);
     }
-  });
+  }, 30_000);
 
   it("resumes an interrupted copy, replacing a half-written .part file", async () => {
     const source = path.join(dir, "source");
@@ -135,7 +137,8 @@ describe("copyAndVerify (property 9)", () => {
     ).rejects.toMatchObject({ code: "verify_failed", detail: "a.bin" });
   });
 
-  it("keeps the permission bits PostgreSQL requires", async () => {
+  // POSIX permission bits: Windows has none to carry over.
+  it.runIf(process.platform !== "win32")("keeps the permission bits PostgreSQL requires", async () => {
     const source = path.join(dir, "source");
     fs.mkdirSync(path.join(source, "pgdata"), { recursive: true });
     fs.chmodSync(path.join(source, "pgdata"), 0o700);
@@ -422,7 +425,8 @@ describe("checkTarget", () => {
     expect(checkTarget("recordings", folders, path.join(dir, "Fresh", "Recordings"), id)).toBeNull();
   });
 
-  it("refuses a folder Sauri cannot write to", () => {
+  // POSIX permission bits: Windows ignores the mode of a folder.
+  it.runIf(process.platform !== "win32")("refuses a folder Sauri cannot write to", () => {
     const { config, folders } = installation();
     const locked = path.join(dir, "Locked");
     fs.mkdirSync(locked);
