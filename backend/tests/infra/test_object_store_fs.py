@@ -197,3 +197,14 @@ async def test_save_stream_reads_large_upload_in_bounded_chunks(tmp_path: Path) 
     await store.save_stream(KEY, ChunkedStream(content))
     assert await store.get(KEY) == content
     assert len(reads) == 4
+
+
+async def test_a_link_as_the_last_part_of_a_key_still_cannot_leave_the_root(tmp_path: Path) -> None:
+    root = tmp_path / "root"
+    root.mkdir()
+    outside = tmp_path / "outside.txt"
+    outside.write_bytes(b"not a recording")
+    (root / "escape").symlink_to(outside)
+    store = FilesystemObjectStore(root)
+    with pytest.raises(ValueError, match="invalid_media_path"):
+        await store.get("escape")
