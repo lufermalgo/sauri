@@ -64,6 +64,12 @@ describe("pg-watch decisions", () => {
     expect(isOurPostmaster(OURS, config)).toBe(true);
     expect(isOurPostmaster(OURS.replaceAll("\\", "/").toUpperCase(), config)).toBe(true);
     expect(isOurPostmaster(`"${POSTGRES}" -D "D:\\other\\pgdata"`, config)).toBe(false);
+    // A folder whose path starts with ours is not ours, nor is a program whose path starts with ours.
+    expect(isOurPostmaster(`"${POSTGRES}" -D "${PGDATA}2" -p 41756`, config)).toBe(false);
+    expect(isOurPostmaster(`"${POSTGRES}" -D "${PGDATA}-old"`, config)).toBe(false);
+    expect(isOurPostmaster(`"${POSTGRES}.bak" -D "${PGDATA}"`, config)).toBe(false);
+    expect(isOurPostmaster(`"${POSTGRES}" -D "${PGDATA}\\"`, config)).toBe(true);
+    expect(isOurPostmaster(`"${POSTGRES}" -D ${PGDATA}`, config)).toBe(true);
     expect(isOurPostmaster(`"C:\\Program Files\\PostgreSQL\\16\\bin\\postgres.exe" -D "${PGDATA}"`, config)).toBe(false);
     expect(isOurPostmaster(null, config)).toBe(false);
     expect(readPostmasterPid(`4242\r\n${PGDATA}\r\n`)).toEqual({ pid: 4242, dataDir: PGDATA });
