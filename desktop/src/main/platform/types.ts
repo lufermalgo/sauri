@@ -99,6 +99,8 @@ export interface UpdateStrategy {
    * file (shell.openPath).
    */
   openInstaller?(file: string): Promise<string>;
+  /** After a swap, once the new version has started: removes what the swap kept to go back (absent: nothing kept). */
+  settle?(current: string): void;
 }
 
 export interface Platform {
@@ -169,6 +171,11 @@ export interface Platform {
   readonly deletesAfterExit?: boolean;
   /** The installed app's folder for this executable, or null; absent where the app is a macOS-style bundle. */
   installedApp?(execPath: string, env: NodeJS.ProcessEnv): string | null;
+  /**
+   * A detached command that opens Sauri again once `pid` has exited, for an app Electron's own relaunch cannot
+   * restart (an AppImage, whose mount goes away with the old process); null or absent: `app.relaunch`.
+   */
+  relaunchCommand?(pid: number, args: string[], env: NodeJS.ProcessEnv): AfterExitCommand | null;
   /** Ports the system reserves, where no service can listen (absent: none). */
   excludedPortRanges?(): Promise<PortRange[]>;
   /** Extra environment of the host and LLM engines: where provider keys are kept (absent: none). */

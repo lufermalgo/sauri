@@ -79,6 +79,17 @@ case "$APPDIR" in
   */appimage_extracted_*) ;;
   *) exec "$APPDIR/sauri" "$@" ;;
 esac
+parent_pid() {  # this script's parent now: /proc (field 4, after the command name), ps only where /proc is missing
+  local stat
+  if stat="$(cat "/proc/$$/stat" 2>/dev/null)"; then
+    stat="${stat##*") "}"
+    stat="${stat#* }"
+    printf '%s' "${stat%% *}"
+  else
+    stat="$(ps -o ppid= -p "$$" 2>/dev/null)"
+    printf '%s' "${stat// /}"
+  fi
+}
 runtime="$PPID"
 "$APPDIR/sauri" "$@" &
 app=$!
@@ -89,8 +100,7 @@ stop() {
 }
 trap stop TERM INT HUP
 while kill -0 "$app" 2>/dev/null; do
-  parent="$(ps -o ppid= -p "$$" 2>/dev/null)"
-  parent="${parent// /}"
+  parent="$(parent_pid)"
   [ -z "$parent" ] || [ "$parent" = "$runtime" ] || stop
   sleep 1 &
   wait "$!"

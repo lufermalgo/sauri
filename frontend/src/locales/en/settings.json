@@ -220,6 +220,7 @@
       "processing_other": "{{count}} meetings are being processed. Try again when they finish.",
       "status_unavailable": "We couldn't check whether meetings are being processed, so we didn't update.",
       "not_writable": "Sauri can't be replaced in the folder it's in. Open the file {{path}}, drag the Sauri that appears to Applications and open it again.",
+      "not_writable_linux": "Sauri can't replace itself in the folder it's in. The new version is at {{path}}: copy it to where you keep your apps, allow it to run as a program and open it.",
       "migration_failed": "The database couldn't be prepared for the new version. We restored the copy: you keep the current version and your data didn't change.",
       "installer_failed": "We couldn't open your system's installer, so Sauri keeps the current version. You can install the file {{path}} yourself and open Sauri again.",
       "generic": "We couldn't install the update. You keep the current version and your data didn't change."

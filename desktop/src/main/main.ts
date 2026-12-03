@@ -312,7 +312,9 @@ function updateDeps(): Omit<ApplyDeps, "log"> {
       updater?.stop();
       tray?.destroy();
       log.close();
-      app.relaunch({ execPath: process.execPath, args: process.argv.slice(1) });
+      const command = platform.relaunchCommand?.(process.pid, process.argv.slice(1), process.env);
+      if (command) startAfterExit(command);
+      else app.relaunch({ execPath: process.execPath, args: process.argv.slice(1) });
       app.exit(0);
     },
   };
@@ -510,6 +512,7 @@ async function startServices(): Promise<void> {
   }
   // The window opens as soon as the API answers; the portal shows that the engines are still starting.
   started = true;
+  settleUpdate();
   openPortalWindow();
   setupWindow?.hide();
   clearInterval(poll);
@@ -523,6 +526,17 @@ async function startServices(): Promise<void> {
   await services.startBackground();
   log.line(`services: ${JSON.stringify(services.summary())}`);
   await refreshTray();
+}
+
+/** This version started: what an update kept to go back is no longer needed (the AppImage's previous file). */
+function settleUpdate(): void {
+  const bundle = appBundleOf(process.execPath, app.isPackaged);
+  if (!bundle || !platform.update.settle) return;
+  try {
+    platform.update.settle(bundle.path);
+  } catch (error) {
+    log.line(`update: the previous version could not be removed (${error instanceof Error ? error.message : String(error)})`);
+  }
 }
 
 /** Stops every service; asks first when meetings are being processed (Requirement 8.4). */
