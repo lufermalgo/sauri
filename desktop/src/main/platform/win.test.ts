@@ -1,4 +1,4 @@
-import type { ChildProcess } from "node:child_process";
+import { type ChildProcess, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -155,6 +155,7 @@ describe("win service environment (Requirement 8.5, P6)", () => {
       NUMBA_CACHE_DIR: `${LOCAL}\\Sauri\\cache\\numba`,
       PYTHONUTF8: "1",
       SAURI_STOP_ON_STDIN_EOF: "1",
+      PSModulePath: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\Modules",
     });
   });
 
@@ -169,6 +170,7 @@ describe("win service environment (Requirement 8.5, P6)", () => {
     "NUMBA_CACHE_DIR",
     "PYTHONUTF8",
     "SAURI_STOP_ON_STDIN_EOF",
+    "PSModulePath",
   ]);
 
   it.each([
@@ -197,6 +199,22 @@ describe("win service environment (Requirement 8.5, P6)", () => {
       `${root}\\System32\\WindowsPowerShell\\v1.0`,
     ]);
     expect(out.HOME).toBe(readEnv(env, "USERPROFILE") ?? PROFILE);
+    // Without it, every Windows PowerShell the services start (pg-watch's command line query) takes 18 to 30 s.
+    expect(out.PSModulePath).toBe(`${root}\\System32\\WindowsPowerShell\\v1.0\\Modules`);
+  });
+
+  it.runIf(process.platform === "win32")("lets PowerShell read a live process's command line from the services' environment", () => {
+    const env = win.baseEnv({ ...input, env: process.env });
+    const powershell = `${env.SYSTEMROOT}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
+    const query = `(Get-CimInstance Win32_Process -Filter "ProcessId=${process.pid}").CommandLine`;
+    const result = spawnSync(powershell, ["-NoProfile", "-NonInteractive", "-Command", query], {
+      env,
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 60_000,
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout.toLowerCase()).toContain(path.basename(process.execPath).toLowerCase());
   });
 
   it.each([
