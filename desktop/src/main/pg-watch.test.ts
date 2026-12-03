@@ -3,10 +3,12 @@
 // live postmaster (the real one asks its signal pipe; the fake postmaster keeps a "signal" file while it lives).
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearStartLog, isOurPostmaster, readPostmasterPid, watch, type WatchConfig, type WatchDeps } from "./pg-watch.ts";
+import { isOurPostmaster, readPostmasterPid, watch, type WatchConfig, type WatchDeps } from "./pg-watch.ts";
 import { Supervisor } from "./supervisor.ts";
 
 let dir: string;
@@ -131,6 +133,18 @@ describe("pg-watch decisions", () => {
 });
 
 describe("pg-watch start log", () => {
+  /** The watcher runs as Sauri.exe with ELECTRON_RUN_AS_NODE: its Node, not the test runner's, deletes and opens files. */
+  function watcherRuntime(): string[] {
+    try {
+      const pkg = path.dirname(createRequire(import.meta.url).resolve("electron/package.json"));
+      const binary = path.join(pkg, "dist", fs.readFileSync(path.join(pkg, "path.txt"), "utf8").trim());
+      if (fs.existsSync(binary)) return [binary];
+    } catch {
+      // No Electron here: the test runner's Node.
+    }
+    return [process.execPath, ...("typescript" in process.features ? [] : ["--experimental-strip-types"])];
+  }
+
   it("a server left behind that still holds the start log never stops the next start from writing it", async () => {
     // The postmaster inherits the start log from pg_ctl, so after a crash it keeps the file open (as Node opens files:
     // shared for reading, writing and deleting).
@@ -140,11 +154,23 @@ describe("pg-watch start log", () => {
     const holder = spawn(process.execPath, ["-e", `require("node:fs").openSync(${JSON.stringify(file)}, "a"); console.log("open"); setInterval(() => {}, 1000);`], { stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
     try {
       await new Promise((resolve) => holder.stdout.once("data", resolve));
-      clearStartLog(file);
-      const fd = fs.openSync(file, "a");
-      fs.writeSync(fd, "the next start\n");
-      fs.closeSync(fd);
-      expect(fs.readFileSync(file, "utf8")).toContain("the next start");
+      const module = pathToFileURL(path.join(import.meta.dirname, "pg-watch.ts")).href;
+      const script = `
+        import fs from "node:fs";
+        const { prepareStartLog } = await import(${JSON.stringify(module)});
+        const fd = fs.openSync(prepareStartLog(${JSON.stringify(file)}), "a");
+        fs.writeSync(fd, "the next start\\n");
+        fs.closeSync(fd);`;
+      const [runtime, ...flags] = watcherRuntime();
+      const next = spawnSync(runtime, [...flags, "--input-type=module", "-e", script], {
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+        encoding: "utf8",
+        windowsHide: true,
+      });
+      expect(next.stderr).toBe("");
+      expect(next.status).toBe(0);
+      const written = fs.readdirSync(path.dirname(file)).map((name) => fs.readFileSync(path.join(path.dirname(file), name), "utf8"));
+      expect(written.join("")).toContain("the next start");
     } finally {
       holder.kill();
     }

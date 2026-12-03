@@ -151,18 +151,19 @@ function liveDeps(config: WatchConfig): WatchDeps {
 export async function main(argv: string[]): Promise<number> {
   const config = JSON.parse(argv[0] ?? "{}") as WatchConfig;
   fs.mkdirSync(path.dirname(config.startLog), { recursive: true });
-  clearStartLog(config.startLog);
-  return watch(config, liveDeps(config));
+  const startLog = prepareStartLog(config.startLog);
+  return watch({ ...config, startLog }, liveDeps({ ...config, startLog }));
 }
 
 /**
- * Only the server's current start is kept in the start log: the log collector holds everything after it. A server
- * left behind may still hold the file open; then it stays, and the next start empties it.
+ * Only the server's current start is kept in the start log: the log collector holds everything after it. Returns the
+ * file this start writes. The old one is deleted: a server left behind may still hold it open.
  */
-export function clearStartLog(file: string): void {
+export function prepareStartLog(file: string): string {
   try {
     fs.rmSync(file, { force: true });
   } catch {
     // Still in use.
   }
+  return file;
 }
