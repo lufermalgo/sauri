@@ -90,9 +90,9 @@ async function evaluateInSetup(expression) {
   return evaluateIn((target) => target.url.startsWith("file:") && target.url.includes("setup"), expression);
 }
 
-/** The portal window: the page the app loads from its own API. */
+/** The portal window: the page the app loads from its own API (as localhost, its window's origin). */
 async function evaluateInPortal(expression) {
-  return evaluateIn((target) => target.url.startsWith(`${API}/`), expression);
+  return evaluateIn((target) => new RegExp(`^http://(localhost|127\\.0\\.0\\.1):${API_PORT}/`).test(target.url), expression);
 }
 
 async function evaluateIn(match, expression) {
@@ -277,7 +277,9 @@ async function main() {
         throw new Error("PostgreSQL did not shut down cleanly (postmaster.pid is still there)");
       }
       if (fs.readFileSync("/proc/mounts", "utf8").includes("/.mount_Sauri")) throw new Error("the AppImage is still mounted");
-      return { signalled: signalled.length, fuse_server: signalled.some(({ line }) => / -o ro,offset=/.test(line)) };
+      // The FUSE server is a fork of the AppImage's runtime that never execs: its command line is the AppImage file.
+      const appImage = fs.realpathSync(APP);
+      return { signalled: signalled.length, fuse_server: signalled.some(({ line }) => line.split(" ")[0] === appImage) };
     });
     return;
   }
