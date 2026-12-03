@@ -350,6 +350,7 @@ describe("services on Windows", () => {
         "-c log_filename=postgresql-%a.log -c log_rotation_age=1440 -c log_rotation_size=0 -c log_truncate_on_rotation=on",
       ].join(" "),
       startLog: path.join(logs, "start.log"),
+      readyFile: path.join(ctx.paths.runDir, "postgres.ready"),
     });
     expect(spec.processMarker).toBe(pgDataDir(ctx.folders));
     expect(postgresAddressArgs(ctx)).toEqual(["-h", "127.0.0.1", "-p", "18106"]);
