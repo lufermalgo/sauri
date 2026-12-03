@@ -74,7 +74,8 @@ function addSecretTool(runtime) {
   }
   // It resolves its own libsecret, and only the system's glib and D-Bus.
   const resolved = run("ldd", [bin]);
-  if (!resolved.includes(path.join(lib, "libsecret-1.so.0")) || /not found/.test(resolved)) {
+  const found = /libsecret-1\.so\.0 => (\S+)/.exec(resolved)?.[1];
+  if (!found || path.resolve(found) !== path.join(lib, "libsecret-1.so.0") || /not found/.test(resolved)) {
     die(`the bundled secret-tool does not resolve its libraries:\n${resolved}`);
   }
 }
