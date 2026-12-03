@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isOurPostmaster, readPostmasterPid, watch, type WatchConfig, type WatchDeps } from "./pg-watch.ts";
+import { clearStartLog, isOurPostmaster, readPostmasterPid, watch, type WatchConfig, type WatchDeps } from "./pg-watch.ts";
 import { Supervisor } from "./supervisor.ts";
 
 let dir: string;
@@ -127,6 +127,27 @@ describe("pg-watch decisions", () => {
     expect(m.calls.filter((call) => call.startsWith("stop"))).toEqual([]);
     expect(m.live.has(55)).toBe(true);
     expect(m.lines[0]).toContain("stale");
+  });
+});
+
+describe("pg-watch start log", () => {
+  it("a server left behind that still holds the start log never stops the next start from writing it", async () => {
+    // The postmaster inherits the start log from pg_ctl, so after a crash it keeps the file open (as Node opens files:
+    // shared for reading, writing and deleting).
+    const file = path.join(dir, "logs", "start.log");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, "the server's start\n");
+    const holder = spawn(process.execPath, ["-e", `require("node:fs").openSync(${JSON.stringify(file)}, "a"); console.log("open"); setInterval(() => {}, 1000);`], { stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
+    try {
+      await new Promise((resolve) => holder.stdout.once("data", resolve));
+      clearStartLog(file);
+      const fd = fs.openSync(file, "a");
+      fs.writeSync(fd, "the next start\n");
+      fs.closeSync(fd);
+      expect(fs.readFileSync(file, "utf8")).toContain("the next start");
+    } finally {
+      holder.kill();
+    }
   });
 });
 
