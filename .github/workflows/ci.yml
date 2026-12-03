@@ -233,6 +233,12 @@ jobs:
         run: npm run typecheck --workspace=@sauri/desktop
       # Blocking on both. Tests that need a POSIX host (file modes, signals, /bin/sh, macOS or Linux paths on disk)
       # are pinned off Windows in the test itself, with the reason (rules/TESTING.md).
+      # The PostgreSQL watcher runs as Sauri.exe (Electron's Node, built with libc++): its file deletes behave unlike
+      # Node's own on Windows, so its tests run that step under Electron. The package fetches its binary on first use.
+      - name: "Fetch the Electron binary (Windows)"
+        if: runner.os == 'Windows'
+        working-directory: desktop
+        run: node -e "require('electron')"
       - name: "Desktop tests (vitest)"
         run: npm run test --workspace=@sauri/desktop
       - name: "Extension tests (vitest)"
