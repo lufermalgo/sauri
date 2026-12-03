@@ -172,7 +172,8 @@ export const linux: Platform = {
       return;
     }
     fs.mkdirSync(p.dirname(file), { recursive: true });
-    fs.writeFileSync(file, autostartEntry(process.execPath), { mode: 0o644 });
+    // An AppImage runs from a mount that changes on every start: the file to start is $APPIMAGE.
+    fs.writeFileSync(file, autostartEntry(process.env.APPIMAGE || process.execPath), { mode: 0o644 });
   },
 
   update,
