@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isOurPostmaster, readPostmasterPid, watch, type WatchConfig, type WatchDeps } from "./pg-watch.ts";
+import { isOurPostmaster, prepareStartLog, readPostmasterPid, watch, type WatchConfig, type WatchDeps } from "./pg-watch.ts";
 import { Supervisor } from "./supervisor.ts";
 
 let dir: string;
@@ -146,6 +146,15 @@ describe("pg-watch start log", () => {
     if (process.platform === "win32") throw new Error("the Electron binary is missing: run `node -e \"require('electron')\"` in desktop/");
     return [process.execPath, ...("typescript" in process.features ? [] : ["--experimental-strip-types"])];
   }
+
+  it("each start writes a fresh start log and keeps the last one beside it", () => {
+    const file = path.join(dir, "logs", "start.log");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, "the last start\n");
+    expect(prepareStartLog(file)).toBe(file);
+    expect(fs.readFileSync(file, "utf8")).toBe("");
+    expect(fs.readFileSync(`${file}.previous`, "utf8")).toBe("the last start\n");
+  });
 
   it("a server left behind that still holds the start log never stops the next start from writing it", async () => {
     // The postmaster inherits the start log from pg_ctl, so after a crash it keeps the file open (as Node opens files:

@@ -157,13 +157,19 @@ export async function main(argv: string[]): Promise<number> {
 
 /**
  * Only the server's current start is kept in the start log: the log collector holds everything after it. Returns the
- * file this start writes. The old one is deleted: a server left behind may still hold it open.
+ * file this start writes. The last one is set aside, never deleted: a server left behind may still hold it, and the
+ * app's Node (Electron's) deletes with DeleteFileW, which leaves a held file pending deletion and unopenable (EPERM).
  */
 export function prepareStartLog(file: string): string {
   try {
-    fs.rmSync(file, { force: true });
+    fs.renameSync(file, `${file}.previous`);
   } catch {
-    // Still in use.
+    // Absent, or refused: this start appends to it.
   }
-  return file;
+  try {
+    fs.closeSync(fs.openSync(file, "a"));
+    return file;
+  } catch {
+    return file.replace(/(\.log)?$/, `-${process.pid}.log`);
+  }
 }
