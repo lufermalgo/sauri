@@ -94,8 +94,14 @@ def test_each_page_names_every_system_in_its_release_config(page: str) -> None:
     config = json.loads(block.group(1))
     for platform in ("windows", "linux"):
         assert set(config[platform]) == {"version", "downloadUrl", "fileSize", "sha256"}
-    # A system the page offers has a tab in each switch and a panel for each tab.
     for platform in ("mac", "windows", "linux"):
-        assert html.count(f'data-os="{platform}"') == 2
+        # One download card per system, and every system in both split-button menus (hero and closing).
+        assert html.count(f'data-platform="{platform}"') == 1
+        assert html.count(f'data-split-item="{platform}"') == 2
+        # The first-use guide has a tab per system, and each tab controls a panel.
+        assert html.count(f'data-os="{platform}"') == 1
         for controlled in re.findall(rf'aria-controls="([^"]+)"[^>]*data-os="{platform}"', html):
             assert f'id="{controlled}" role="tabpanel"' in html
+    # Each split button names a menu that exists.
+    for menu in re.findall(r'aria-haspopup="menu" aria-expanded="false" aria-controls="([^"]+)"', html):
+        assert f'id="{menu}"' in html
