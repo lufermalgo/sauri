@@ -11,6 +11,7 @@ import sys
 import textwrap
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -325,7 +326,7 @@ async def test_install_shutdown_in_process_keeps_the_callback_on_the_loop_thread
 
 
 QUERIES_STDIN_WHILE_WATCHED = """
-    import os, sys, time
+    import os, sys, threading, time
     os.environ["SAURI_STOP_ON_STDIN_EOF"] = "1"
     from sauri_engine_common.portable import watch_stdin_for_shutdown
 
@@ -334,29 +335,78 @@ QUERIES_STDIN_WHILE_WATCHED = """
     # What a DLL's start-up code does while it is loaded (numpy's, in the speaker engine): ask about the handle.
     if sys.platform == "win32":
         import ctypes, msvcrt
-        ctypes.windll.kernel32.GetFileType(msvcrt.get_osfhandle(0))
+        def query():
+            ctypes.windll.kernel32.GetFileInformationByHandle(msvcrt.get_osfhandle(0), ctypes.create_string_buffer(64))
     else:
-        os.fstat(0)
-    print("queried", flush=True)
+        def query():
+            os.fstat(0)
+    probe = threading.Thread(target=query, daemon=True)
+    probe.start()
+    probe.join(10)
+    print("blocked" if probe.is_alive() else "queried", flush=True)
+    if probe.is_alive():
+        os._exit(1)
     for _ in range(300):  # stdin's end then stops it (short sleeps: the stop arrives as SIGINT between them)
         time.sleep(0.1)
 """
 
 
+def app_like_stdin() -> tuple[int, Callable[[], None]]:
+    """Stdin as the app hands it to its services: on Windows a libuv pipe (a named pipe whose child end is
+    synchronous, unlike an anonymous pipe); elsewhere a plain pipe. Returns the child's stdin and how to close it."""
+    if not WINDOWS:
+        return subprocess.PIPE, lambda: None
+    import ctypes
+    import msvcrt
+    import uuid
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateNamedPipeW.restype = wintypes.HANDLE
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    name = rf"\\.\pipe\sauri-test-{uuid.uuid4().hex}"
+    pipe_access_duplex, file_flag_overlapped, first_instance = 0x3, 0x40000000, 0x00080000
+    server = kernel32.CreateNamedPipeW(
+        name, pipe_access_duplex | file_flag_overlapped | first_instance, 0, 1, 65536, 65536, 0, None,
+    )
+    generic_read, generic_write, open_existing = 0x80000000, 0x40000000, 3
+    client = kernel32.CreateFileW(name, generic_read | generic_write, 0, None, open_existing, 0, None)
+    assert server and client and server != -1 and client != -1
+    fd = msvcrt.open_osfhandle(client, os.O_RDONLY)
+
+    def close() -> None:
+        os.close(fd)
+        kernel32.CloseHandle(wintypes.HANDLE(server))
+
+    return fd, close
+
+
 def test_the_process_can_still_query_stdin_while_its_end_is_awaited() -> None:
-    child = python_child(QUERIES_STDIN_WHILE_WATCHED)
-    assert child.stdout is not None and child.stdin is not None
+    stdin, close = app_like_stdin()
+    env = {**os.environ, "PYTHONPATH": str(ENGINE_COMMON)}
+    child = subprocess.Popen(
+        [sys.executable, "-c", textwrap.dedent(QUERIES_STDIN_WHILE_WATCHED)], stdin=stdin, stdout=subprocess.PIPE,
+        text=True, env=env,
+    )
+    stdout = child.stdout
+    assert stdout is not None
+    closed = False
     try:
         lines: list[str] = []
-        reader = threading.Thread(target=lambda: lines.append(child.stdout.readline().strip()), daemon=True)
+        reader = threading.Thread(target=lambda: lines.append(stdout.readline().strip()), daemon=True)
         reader.start()
-        reader.join(timeout=15)
-        assert lines == ["queried"], "querying stdin blocked behind the watcher's read"
-        child.stdin.close()
-        child.wait(timeout=20)
+        reader.join(timeout=30)
+        assert lines == ["queried"], "querying stdin waited behind the stop watcher's read"
+        if child.stdin is not None:
+            child.stdin.close()
+        close()
+        closed = True
+        child.wait(timeout=20)  # the end of stdin stopped it
     finally:
         if child.poll() is None:
             child.kill()
+        if not closed:
+            close()
 
 
 UVICORN_APP = """
@@ -394,110 +444,3 @@ def test_a_uvicorn_service_stops_in_order_when_stdin_ends(tmp_path: Path) -> Non
     lines += child.stdout.readlines()
     assert any("stopped in order" in line for line in lines), "".join(lines)
 
-
-# --- temporary Windows probe (to be removed) ---
-import json  # noqa: E402
-import uuid  # noqa: E402
-
-PROBE_CHILD = """
-    import ctypes, json, msvcrt, os, sys, threading, time
-    from ctypes import wintypes
-    def read():
-        while sys.stdin.buffer.read(4096):
-            pass
-    threading.Thread(target=read, daemon=True).start()
-    time.sleep(0.5)
-    k = ctypes.windll.kernel32
-    h = msvcrt.get_osfhandle(0)
-    def fpos():
-        new = ctypes.c_longlong()
-        k.SetFilePointerEx(h, ctypes.c_longlong(0), ctypes.byref(new), 1)
-    def info():
-        buf = ctypes.create_string_buffer(64)
-        k.GetFileInformationByHandle(h, buf)
-    def size():
-        v = ctypes.c_longlong()
-        k.GetFileSizeEx(h, ctypes.byref(v))
-    def mode():
-        v = wintypes.DWORD()
-        k.GetConsoleMode(h, ctypes.byref(v))
-    def peek():
-        v = wintypes.DWORD()
-        k.PeekNamedPipe(h, None, 0, None, ctypes.byref(v), None)
-    def state():
-        v = wintypes.DWORD()
-        k.GetNamedPipeHandleStateW(h, ctypes.byref(v), None, None, None, None, 0)
-    def dup():
-        out = wintypes.HANDLE()
-        p = k.GetCurrentProcess()
-        k.DuplicateHandle(p, h, p, ctypes.byref(out), 0, True, 2)
-    def child_inherits():
-        import subprocess
-        subprocess.run(["cmd.exe", "/c", "exit 0"], timeout=30)
-    probes = [
-        ("GetFileType", lambda: k.GetFileType(h)),
-        ("SetFilePointerEx", fpos), ("GetFileInformationByHandle", info), ("GetFileSizeEx", size),
-        ("GetConsoleMode", mode), ("PeekNamedPipe", peek), ("GetNamedPipeHandleState", state),
-        ("DuplicateHandle", dup), ("os.fstat", lambda: os.fstat(0)), ("isatty", lambda: os.isatty(0)),
-        ("subprocess inheriting stdin", child_inherits),
-        ("CDLL msvcrt", lambda: ctypes.CDLL("msvcrt")),
-        ("import _decimal", lambda: __import__("_decimal")), ("import _sqlite3", lambda: __import__("_sqlite3")),
-        ("import _lzma", lambda: __import__("_lzma")), ("import pyexpat", lambda: __import__("pyexpat")),
-    ]
-    results = {}
-    for name, probe in probes:
-        t = threading.Thread(target=probe, daemon=True)
-        t.start(); t.join(8)
-        results[name] = "HANG" if t.is_alive() else "ok"
-    print(json.dumps(results), flush=True)
-    os._exit(0)
-"""
-
-
-def run_child(stdin: object) -> dict[str, str]:
-    child = subprocess.Popen(
-        [sys.executable, "-c", textwrap.dedent(PROBE_CHILD)], stdin=stdin, stdout=subprocess.PIPE, text=True,
-    )
-    try:
-        out, _ = child.communicate(timeout=240)
-    except subprocess.TimeoutExpired:
-        child.kill()
-        out, _ = child.communicate()
-    return json.loads(out.strip().splitlines()[-1]) if out.strip() else {"child": "no output"}
-
-
-def libuv_like_pipe() -> tuple[int, int]:
-    """A named pipe as libuv makes it for a child's stdio: overlapped server end, synchronous client end."""
-    import ctypes
-    from ctypes import wintypes
-
-    k = ctypes.WinDLL("kernel32", use_last_error=True)
-    k.CreateNamedPipeW.restype = wintypes.HANDLE
-    k.CreateFileW.restype = wintypes.HANDLE
-    name = rf"\\.\pipe\sauri-probe-{uuid.uuid4().hex}"
-    server = k.CreateNamedPipeW(name, 0x00000003 | 0x40000000 | 0x00080000, 0, 1, 65536, 65536, 0, None)
-
-    class SA(ctypes.Structure):
-        _fields_ = [
-            ("nLength", wintypes.DWORD), ("lpSecurityDescriptor", wintypes.LPVOID), ("bInheritHandle", wintypes.BOOL),
-        ]
-
-    sa = SA(ctypes.sizeof(SA), None, True)
-    client = k.CreateFileW(name, 0x80000000 | 0x40000000, 0, ctypes.byref(sa), 3, 0, None)
-    import msvcrt
-
-    return server, msvcrt.open_osfhandle(client, os.O_RDONLY)
-
-
-@pytest.mark.skipif(sys.platform != "win32", reason="Windows probe")
-def test_probe_which_operations_hang() -> None:
-    anonymous = subprocess.PIPE
-    results = {"anonymous pipe": None, "libuv-like pipe": None}
-    child_results = run_child(anonymous)
-    results["anonymous pipe"] = child_results
-    server, fd = libuv_like_pipe()
-    try:
-        results["libuv-like pipe"] = run_child(fd)
-    finally:
-        os.close(fd)
-    pytest.fail(json.dumps(results, indent=1))
