@@ -74,14 +74,21 @@ export async function watch(config: WatchConfig, deps: WatchDeps): Promise<numbe
   const running = () => deps.pgCtl(["status", "-D", config.pgdata]) === 0;
   const left = readPostmasterPid(deps.readFile(pidFile));
   if (left && running()) {
-    if (!isOurPostmaster(deps.processCommand(left.pid), config)) {
+    const command = deps.processCommand(left.pid);
+    if (command !== null && !isOurPostmaster(command, config)) {
       // pg_ctl found a server at that PID, but not ours on this folder: the pid file is stale (the PID went to
       // another PostgreSQL). It is never stopped; only our stale lock goes, so our server can start.
       deps.log(`postmaster.pid points at PID ${left.pid}, which is not this data folder's server; removing the stale file`);
       deps.removeFile(pidFile);
     } else {
       // A Sauri that crashed leaves its server running: stop it in order, so this start uses our current settings.
-      deps.log(`a server left behind (PID ${left.pid}) is still running; stopping it first`);
+      // Unknown counts as ours: our own pid file names it and pg_ctl sees a postmaster there, while dropping the lock
+      // of a running server only leaves two servers fighting over one folder.
+      deps.log(
+        command === null
+          ? `could not read the command line of PID ${left.pid}, which our postmaster.pid names; stopping that server first`
+          : `a server left behind (PID ${left.pid}) is still running; stopping it first`,
+      );
       if (deps.pgCtl(["stop", "-D", config.pgdata, "-w", "-t", "60", "-m", "fast"]) !== 0) {
         deps.log("the server left behind did not stop");
         return 1;
@@ -130,7 +137,8 @@ function liveDeps(config: WatchConfig): WatchDeps {
       fs.rmSync(file, { force: true });
     },
     processCommand(pid) {
-      // Only asked when pg_ctl says a server runs at that PID, so a slow PowerShell start is rare.
+      // Only asked when pg_ctl says a server runs at that PID. The services' environment carries PSModulePath, so
+      // PowerShell starts quickly; a query that still fails returns null, which never counts as another server.
       const result =
         process.platform === "win32"
           ? spawnSync(

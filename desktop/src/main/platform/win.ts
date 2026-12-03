@@ -373,6 +373,8 @@ export const win: Platform = {
       PYTHONUTF8: "1",
       // The services stop when Electron closes their stdin (design D2).
       SAURI_STOP_ON_STDIN_EOF: "1",
+      // Without it Windows PowerShell rebuilds its module cache on every start: 18 to 30 s instead of a fraction of one.
+      PSModulePath: w.join(root, "System32", "WindowsPowerShell", "v1.0", "Modules"),
     });
     return out;
   },
