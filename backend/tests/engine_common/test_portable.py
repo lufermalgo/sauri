@@ -9,7 +9,9 @@ import stat
 import subprocess
 import sys
 import textwrap
+import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -323,6 +325,90 @@ async def test_install_shutdown_in_process_keeps_the_callback_on_the_loop_thread
             loop.remove_signal_handler(sig)
 
 
+QUERIES_STDIN_WHILE_WATCHED = """
+    import os, sys, threading, time
+    os.environ["SAURI_STOP_ON_STDIN_EOF"] = "1"
+    from sauri_engine_common.portable import watch_stdin_for_shutdown
+
+    watch_stdin_for_shutdown()
+    time.sleep(0.5)  # the watcher is waiting on stdin by now
+    # What a DLL's start-up code does while it is loaded (numpy's, in the speaker engine): ask about the handle.
+    if sys.platform == "win32":
+        import ctypes, msvcrt
+        def query():
+            ctypes.windll.kernel32.GetFileInformationByHandle(msvcrt.get_osfhandle(0), ctypes.create_string_buffer(64))
+    else:
+        def query():
+            os.fstat(0)
+    probe = threading.Thread(target=query, daemon=True)
+    probe.start()
+    probe.join(10)
+    print("blocked" if probe.is_alive() else "queried", flush=True)
+    if probe.is_alive():
+        os._exit(1)
+    for _ in range(300):  # stdin's end then stops it (short sleeps: the stop arrives as SIGINT between them)
+        time.sleep(0.1)
+"""
+
+
+def app_like_stdin() -> tuple[int, Callable[[], None]]:
+    """Stdin as the app hands it to its services: on Windows a libuv pipe (a named pipe whose child end is
+    synchronous, unlike an anonymous pipe); elsewhere a plain pipe. Returns the child's stdin and how to close it."""
+    if not WINDOWS:
+        return subprocess.PIPE, lambda: None
+    import ctypes
+    import msvcrt
+    import uuid
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateNamedPipeW.restype = wintypes.HANDLE
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    name = rf"\\.\pipe\sauri-test-{uuid.uuid4().hex}"
+    pipe_access_duplex, file_flag_overlapped, first_instance = 0x3, 0x40000000, 0x00080000
+    server = kernel32.CreateNamedPipeW(
+        name, pipe_access_duplex | file_flag_overlapped | first_instance, 0, 1, 65536, 65536, 0, None,
+    )
+    generic_read, generic_write, open_existing = 0x80000000, 0x40000000, 3
+    client = kernel32.CreateFileW(name, generic_read | generic_write, 0, None, open_existing, 0, None)
+    assert server and client and server != -1 and client != -1
+    fd = msvcrt.open_osfhandle(client, os.O_RDONLY)
+
+    def close() -> None:
+        os.close(fd)
+        kernel32.CloseHandle(wintypes.HANDLE(server))
+
+    return fd, close
+
+
+def test_the_process_can_still_query_stdin_while_its_end_is_awaited() -> None:
+    stdin, close = app_like_stdin()
+    env = {**os.environ, "PYTHONPATH": str(ENGINE_COMMON)}
+    child = subprocess.Popen(
+        [sys.executable, "-c", textwrap.dedent(QUERIES_STDIN_WHILE_WATCHED)], stdin=stdin, stdout=subprocess.PIPE,
+        text=True, env=env,
+    )
+    stdout = child.stdout
+    assert stdout is not None
+    closed = False
+    try:
+        lines: list[str] = []
+        reader = threading.Thread(target=lambda: lines.append(stdout.readline().strip()), daemon=True)
+        reader.start()
+        reader.join(timeout=30)
+        assert lines == ["queried"], "querying stdin waited behind the stop watcher's read"
+        if child.stdin is not None:
+            child.stdin.close()
+        close()
+        closed = True
+        child.wait(timeout=20)  # the end of stdin stopped it
+    finally:
+        if child.poll() is None:
+            child.kill()
+        if not closed:
+            close()
+
+
 UVICORN_APP = """
     from contextlib import asynccontextmanager
     from fastapi import FastAPI
@@ -357,3 +443,4 @@ def test_a_uvicorn_service_stops_in_order_when_stdin_ends(tmp_path: Path) -> Non
     assert child.wait(timeout=30) == 0
     lines += child.stdout.readlines()
     assert any("stopped in order" in line for line in lines), "".join(lines)
+
