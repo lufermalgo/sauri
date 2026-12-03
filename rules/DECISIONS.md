@@ -88,3 +88,7 @@ libraries before Electron starts and, instead of running unsandboxed, says what 
 `.deb`); its messages come from `desktop/src/locales` (`appimage.*`). The AppImage has no AppArmor profile and no
 kernel port reservation (D-010): both need root. *Rejected:* a `pkexec`-installed AppArmor profile for
 `/tmp/.mount_Sauri*` (asks for the administrator password and leaves a broad profile; the `.deb` does it properly).
+*Signals:* mounted, the type2 runtime execs `AppRun` and `AppRun` execs Sauri, so the AppImage's process is Sauri and
+a stop reaches it directly; the FUSE server unmounts only when every process holding its keepalive pipe has exited.
+Run extracted (no FUSE), the runtime stays as the parent, waits and passes no signal on, so `AppRun` stays between
+them there: it passes a stop on and stops Sauri when the runtime goes away.

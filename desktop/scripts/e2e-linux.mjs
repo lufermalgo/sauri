@@ -15,6 +15,8 @@
 //   SAURI_E2E_SCRIPT           the dialogue's script, one turn per line: the transcript must cover it
 //   SAURI_E2E_CASE             busy-port: another program holds the API port before Sauri opens; the app must say
 //                              which port in its window and its log, then quit leaving nothing behind
+//                              session-stop: once the services run, every Sauri process gets SIGTERM at once, the
+//                              AppImage's FUSE server too, as a logout or shutdown does; the database must stop cleanly
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
@@ -208,6 +210,29 @@ async function main() {
     return;
   }
 
+  if (CASE === "session-stop") {
+    await stage("a session stop signals every process at once", async () => {
+      const signalled = sauriProcesses();
+      for (const { pid } of signalled) {
+        try {
+          process.kill(pid, "SIGTERM");
+        } catch {
+          // already gone
+        }
+      }
+      const deadline = Date.now() + 120_000;
+      while (signalled.some(({ pid }) => fs.existsSync(`/proc/${pid}`)) && Date.now() < deadline) await sleep(1000);
+      const left = sauriProcesses().map(({ line }) => line);
+      if (left.length) throw new Error(`processes left behind:\n${left.join("\n")}`);
+      if (fs.existsSync(`${HOME}/Sauri/Database/pgdata/postmaster.pid`)) {
+        throw new Error("PostgreSQL did not shut down cleanly (postmaster.pid is still there)");
+      }
+      if (fs.readFileSync("/proc/mounts", "utf8").includes("/.mount_Sauri")) throw new Error("the AppImage is still mounted");
+      return { signalled: signalled.length, fuse_server: signalled.some(({ line }) => / -o ro,offset=/.test(line)) };
+    });
+    return;
+  }
+
   if (DIAR) {
     await stage("place an unpublished speaker component", async () => {
       const target = path.join(HOME, ".local", "share", "sauri", "components", "diar");
@@ -326,7 +351,8 @@ async function main() {
 
 async function cleanQuit() {
   await stage("clean quit", async () => {
-    process.kill(mainProcessPid(), "SIGTERM");
+    // The process that was started: for an extracted AppImage, the runtime, which must still stop Sauri cleanly.
+    app.kill("SIGTERM");
     await waitFor("the app to exit", 120_000, () => app.exitCode !== null || app.signalCode !== null, 1000);
     const left = execFileSync("sh", ["-c", "pgrep -af '[r]esources/runtime/' || true"]).toString().trim();
     if (left) throw new Error(`processes left behind:\n${left}`);
@@ -337,26 +363,9 @@ async function cleanQuit() {
   });
 }
 
-/**
- * The app's Electron main process. Run extracted (a container), the AppImage runtime waits on it without passing
- * signals on, so the quit goes to the app itself, as a desktop's logout does; for the .deb it is the spawned process.
- */
-function mainProcessPid() {
-  for (const pid of fs.readdirSync("/proc").filter((entry) => /^\d+$/.test(entry))) {
-    let args;
-    try {
-      args = fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0");
-    } catch {
-      continue;
-    }
-    if (/\/sauri$/.test(args[0]) && !args.some((arg) => arg.startsWith("--type="))) return Number(pid);
-  }
-  return app.pid;
-}
-
-/** Command lines of the running Sauri processes (the app, Chrome's helpers, the services), from /proc. */
-function sauriCommandLines() {
-  const lines = [];
+/** The running Sauri processes (the app, Chrome's helpers, the services, the AppImage's FUSE server), from /proc. */
+function sauriProcesses() {
+  const found = [];
   for (const pid of fs.readdirSync("/proc").filter((entry) => /^\d+$/.test(entry))) {
     let line;
     try {
@@ -364,9 +373,13 @@ function sauriCommandLines() {
     } catch {
       continue;
     }
-    if (/sauri/i.test(line) && !line.includes("e2e-linux.mjs")) lines.push(line);
+    if (/sauri/i.test(line) && !line.includes("e2e-linux.mjs")) found.push({ pid: Number(pid), line });
   }
-  return lines;
+  return found;
+}
+
+function sauriCommandLines() {
+  return sauriProcesses().map(({ line }) => line);
 }
 
 function spawnText(command, args) {

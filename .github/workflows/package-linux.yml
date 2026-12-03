@@ -194,6 +194,17 @@ jobs:
           export SAURI_E2E_HOME="$RUNNER_TEMP/busy-port-home" SAURI_E2E_APP="$APPIMAGE_FILE"
           mkdir -p "$SAURI_E2E_HOME"
           xvfb-run -a node desktop/scripts/e2e-linux.mjs
+      - name: "A logout or shutdown stops every process at once, the AppImage's FUSE server too: the database stops cleanly"
+        env:
+          SAURI_E2E_FIXTURE: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.opus
+          SAURI_E2E_SCRIPT: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.txt
+          SAURI_E2E_LABEL: AppImage on ubuntu-22.04, session stop
+          SAURI_E2E_CASE: session-stop
+          SAURI_E2E_APPIMAGE_MOUNT: "1"
+        run: |
+          export SAURI_E2E_HOME="$RUNNER_TEMP/session-stop-home" SAURI_E2E_APP="$APPIMAGE_FILE"
+          mkdir -p "$SAURI_E2E_HOME"
+          xvfb-run -a node desktop/scripts/e2e-linux.mjs
       - name: Process the synthetic recording end to end on the CPU
         env:
           SAURI_E2E_FIXTURE: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.opus
@@ -219,6 +230,9 @@ jobs:
             ${{ runner.temp }}/busy-port-home/e2e-report.json
             ${{ runner.temp }}/busy-port-home/app.log
             ${{ runner.temp }}/busy-port-home/.local/state/sauri/logs
+            ${{ runner.temp }}/session-stop-home/e2e-report.json
+            ${{ runner.temp }}/session-stop-home/app.log
+            ${{ runner.temp }}/session-stop-home/.local/state/sauri/logs
           retention-days: 7
 
   appimage-distros:
