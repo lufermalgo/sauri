@@ -354,7 +354,11 @@ async function cleanQuit() {
     // The process that was started: for an extracted AppImage, the runtime, which must still stop Sauri cleanly.
     app.kill("SIGTERM");
     await waitFor("the app to exit", 120_000, () => app.exitCode !== null || app.signalCode !== null, 1000);
-    const left = execFileSync("sh", ["-c", "pgrep -af '[r]esources/runtime/' || true"]).toString().trim();
+    // An extracted AppImage's runtime exits first; Sauri then stops its services, which must all be gone in time.
+    const remaining = () => execFileSync("sh", ["-c", "pgrep -af '[r]esources/runtime/' || true"]).toString().trim();
+    const deadline = Date.now() + 120_000;
+    while (remaining() && Date.now() < deadline) await sleep(1000);
+    const left = remaining();
     if (left) throw new Error(`processes left behind:\n${left}`);
     // PostgreSQL removes its pid file only after a clean shutdown.
     const pidFile = `${HOME}/Sauri/Database/pgdata/postmaster.pid`;
