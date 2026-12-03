@@ -36,12 +36,17 @@ describe("config", () => {
     expect(fs.existsSync(file)).toBe(false);
   });
 
-  it("round-trips every field through an atomic, private file", () => {
+  it("round-trips every field through an atomic file", () => {
     const config = complete();
     saveConfig(file, config);
     expect(loadConfig(file)).toEqual(config);
-    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
     expect(sauriFiles()).toEqual(["config.json"]);
+  });
+
+  // POSIX file modes: Windows keeps no mode bits on a file.
+  it.runIf(process.platform !== "win32")("keeps the saved file private to its owner", () => {
+    saveConfig(file, complete());
+    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
   });
 
   it("refuses a file written by a newer schema instead of rewriting it", () => {

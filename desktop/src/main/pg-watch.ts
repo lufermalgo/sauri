@@ -41,11 +41,23 @@ export function readPostmasterPid(text: string | null): { pid: number; dataDir: 
 /** A command line as text to search in: one kind of separator, one case, no quotes. */
 const flat = (text: string) => text.replace(/[\\/]+/g, "/").replace(/"/g, "").toLowerCase();
 
-/** Whether a process is our postmaster: our postgres executable, started on our data folder. */
+/** Whether `text` holds `value` as a whole item: followed by a space, the end, or a closing separator and then those. */
+function holds(text: string, value: string): boolean {
+  for (let at = text.indexOf(value); at >= 0; at = text.indexOf(value, at + 1)) {
+    const rest = text.slice(at + value.length);
+    if (rest === "" || rest.startsWith(" ") || /^\/( |$)/.test(rest)) return true;
+  }
+  return false;
+}
+
+/**
+ * Whether a process is our postmaster: our postgres executable, started with `-D` on exactly our data folder (not a
+ * folder whose path starts with ours, like `pgdata2`).
+ */
 export function isOurPostmaster(command: string | null, config: Pick<WatchConfig, "postgres" | "pgdata">): boolean {
   if (!command) return false;
   const text = flat(command);
-  return text.includes(flat(config.postgres)) && text.includes(flat(config.pgdata).replace(/\/$/, ""));
+  return holds(text, flat(config.postgres)) && holds(text, `-d ${flat(config.pgdata).replace(/\/$/, "")}`);
 }
 
 /**
