@@ -1,9 +1,10 @@
 // Menu-bar icon (Requirement 8.2): the Sauri isotype in four states told apart by shape (template images are
-// monochrome; see tray-icon.ts) and by the status line of its menu.
-import { Menu, type MenuItemConstructorOptions, nativeImage, Tray } from "electron";
+// monochrome; see tray-icon.ts) and by the status line of its menu. On Windows it is the notification-area icon.
+import { Menu, type MenuItemConstructorOptions, nativeImage, nativeTheme, Tray } from "electron";
 import { type Locale, plural, t } from "../i18n.ts";
+import { currentPlatform, type Platform } from "./platform/index.ts";
 import type { ServiceSummary } from "./services.ts";
-import { ICON_SIZE, iconPixels } from "./tray-icon.ts";
+import { BLACK, ICON_SIZE, iconPixels, WHITE, WINDOWS_TRAY_SIZES } from "./tray-icon.ts";
 
 export type TrayState = "starting" | "ready" | "processing" | "error";
 
@@ -29,9 +30,20 @@ export function trayStatus(
   return { state: "ready", label: t(locale, "tray.status.ready") + suffix };
 }
 
-function icon(state: TrayState): Electron.NativeImage {
+function icon(state: TrayState, platform: Platform): Electron.NativeImage {
+  if (platform.id === "win") return windowsIcon(state, nativeTheme.shouldUseDarkColorsForSystemIntegratedUI);
   const image = nativeImage.createFromBitmap(iconPixels(state), { width: ICON_SIZE, height: ICON_SIZE, scaleFactor: 2 });
   image.setTemplateImage(true);
+  return image;
+}
+
+/** White on a dark taskbar, black on a light one, at 16 and 32 px so Windows never scales a blurry copy. */
+export function windowsIcon(state: TrayState, darkTaskbar: boolean): Electron.NativeImage {
+  const color = darkTaskbar ? WHITE : BLACK;
+  const image = nativeImage.createEmpty();
+  for (const size of WINDOWS_TRAY_SIZES) {
+    image.addRepresentation({ scaleFactor: size / 16, width: size, height: size, buffer: iconPixels(state, size, color) });
+  }
   return image;
 }
 
@@ -57,12 +69,20 @@ export class SauriTray {
   constructor(
     private locale: Locale,
     private readonly actions: TrayActions,
+    private readonly platform: Platform = currentPlatform(),
   ) {
     this.status = { state: "starting", label: t(locale, "tray.status.starting") };
-    this.tray = new Tray(icon("starting"));
+    this.tray = new Tray(icon("starting", platform));
     this.tray.on("double-click", () => actions.open());
+    if (platform.id === "win") {
+      // A left click opens Sauri on Windows (the menu comes with a right click); the colour follows the taskbar.
+      this.tray.on("click", () => actions.open());
+      nativeTheme.on("updated", this.redraw);
+    }
     this.render();
   }
+
+  private readonly redraw = () => this.tray.setImage(icon(this.status.state, this.platform));
 
   setLocale(locale: Locale): void {
     this.locale = locale;
@@ -71,7 +91,7 @@ export class SauriTray {
 
   update(status: TrayStatus): void {
     if (status.state === this.status.state && status.label === this.status.label) return;
-    if (status.state !== this.status.state) this.tray.setImage(icon(status.state));
+    if (status.state !== this.status.state) this.tray.setImage(icon(status.state, this.platform));
     this.status = status;
     this.render();
   }
@@ -107,6 +127,7 @@ export class SauriTray {
   }
 
   destroy(): void {
+    nativeTheme.off("updated", this.redraw);
     this.tray.destroy();
   }
 }

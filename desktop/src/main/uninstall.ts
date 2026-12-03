@@ -6,7 +6,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { type AppPaths, FOLDER_KINDS, type FolderKind, readMarker, type UserFolders } from "./paths.ts";
-import { currentPlatform, type Platform } from "./platform/index.ts";
+import { type AfterExitCommand, currentPlatform, type Platform } from "./platform/index.ts";
 
 export type FolderVerdict = "ok" | "missing" | "symlink" | "marker_missing" | "foreign" | "unsafe_location" | "symlink_escape";
 
@@ -124,15 +124,30 @@ export function checkUserFolder(kind: FolderKind, dir: string, installId: string
   return "ok";
 }
 
-/** The `.app` the process runs from (installed app only), and whether this user may move it. */
-export function appBundleOf(execPath: string, packaged: boolean): AppBundleTarget | null {
+/**
+ * The app the process runs from (installed app only), and whether this user may move it: the `.app` on macOS, the
+ * per-user install folder on Windows.
+ */
+export function appBundleOf(
+  execPath: string,
+  packaged: boolean,
+  platform: Platform = currentPlatform(),
+  env: NodeJS.ProcessEnv = process.env,
+): AppBundleTarget | null {
   if (!packaged) return null;
-  const bundle = path.resolve(execPath, "..", "..", "..");
-  if (!bundle.endsWith(".app")) return null;
+  let bundle: string;
+  if (platform.installedApp) {
+    const folder = platform.installedApp(execPath, env);
+    if (!folder) return null;
+    bundle = folder;
+  } else {
+    bundle = path.resolve(execPath, "..", "..", "..");
+    if (!bundle.endsWith(".app")) return null;
+  }
   let writable = true;
   try {
     fs.accessSync(bundle, fs.constants.W_OK);
-    fs.accessSync(path.dirname(bundle), fs.constants.W_OK);
+    fs.accessSync(platform.path.dirname(bundle), fs.constants.W_OK);
   } catch {
     // A read-only disk image, App Translocation or /Applications owned by another user.
     writable = false;
@@ -211,8 +226,9 @@ export function afterExitSweep(
   pid: number,
   targets: string[],
   platform: Platform = currentPlatform(),
-): { command: string; args: string[] } | null {
-  return platform.afterExitSweep(pid, targets);
+  opts: { appDir?: string } = {},
+): AfterExitCommand | null {
+  return platform.afterExitSweep(pid, targets, opts);
 }
 
 export interface UninstallChoice {
@@ -230,13 +246,21 @@ export interface UninstallDeps {
   trashFolders: (folders: FolderTarget[]) => Promise<boolean>;
   stopServices: () => Promise<void>;
   trash: (target: string) => Promise<void>;
+  /**
+   * Windows (`Platform.deletesAfterExit`): files in use cannot go while Sauri runs, so an internal path that cannot
+   * be removed now waits for the after-exit sweep, and the app is removed by its own uninstaller after exit.
+   */
+  afterExit?: boolean;
 }
 
 export interface UninstallReport {
   removed: string[];
+  /** Internal paths the after-exit sweep removes (`afterExit`). */
+  deferred: string[];
   trashed: string[];
   kept: string[];
   failed: { path: string; error: string }[];
+  /** The app is gone, or (`afterExit`) its uninstaller runs once Sauri has exited. */
   appRemoved: boolean;
 }
 
@@ -251,13 +275,15 @@ export async function runUninstall(deps: UninstallDeps): Promise<UninstallReport
   const trashFolders = movable.length > 0 ? await deps.trashFolders(plan.folders) : false;
 
   await deps.stopServices();
-  const report: UninstallReport = { removed: [], trashed: [], kept: [], failed: [], appRemoved: false };
+  const report: UninstallReport = { removed: [], deferred: [], trashed: [], kept: [], failed: [], appRemoved: false };
   for (const target of plan.internal) {
     try {
       removeOwnedTree(target.path);
       report.removed.push(target.path);
     } catch (error) {
-      report.failed.push({ path: target.path, error: error instanceof Error ? error.message : String(error) });
+      // A link is refused here and by the sweep alike: only a file in use waits.
+      if (deps.afterExit && !(error instanceof UninstallError)) report.deferred.push(target.path);
+      else report.failed.push({ path: target.path, error: error instanceof Error ? error.message : String(error) });
     }
   }
   for (const folder of plan.folders) {
@@ -273,7 +299,9 @@ export async function runUninstall(deps: UninstallDeps): Promise<UninstallReport
       report.failed.push({ path: folder.path, error: error instanceof Error ? error.message : String(error) });
     }
   }
-  if (choice.removeApp && plan.appBundle?.writable) {
+  if (choice.removeApp && plan.appBundle?.writable && deps.afterExit) {
+    report.appRemoved = true;
+  } else if (choice.removeApp && plan.appBundle?.writable) {
     try {
       await deps.trash(plan.appBundle.path);
       report.appRemoved = true;

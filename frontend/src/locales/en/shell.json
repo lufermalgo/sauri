@@ -36,8 +36,10 @@
   "desktop": {
     "update": "Sauri {{version}} · Restart",
     "update_linux": "Sauri {{version}} · Install",
+    "update_windows": "Sauri {{version}} · Install",
     "updateLabel": "Install Sauri {{version}} and restart",
     "updateLabel_linux": "Install Sauri {{version}} with the system installer",
+    "updateLabel_windows": "Install Sauri {{version}} with its installer",
     "updating": "Updating to Sauri {{version}}…",
     "starting": "Getting the engines ready…",
     "startingHint": "New meetings start processing as soon as they finish starting.",

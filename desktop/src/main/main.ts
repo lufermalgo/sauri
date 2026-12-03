@@ -2,9 +2,7 @@
 // the menu-bar icon; the engines and then the worker start behind the open window. Closing the window keeps the
 // services running; quitting asks first when meetings are being processed.
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { app, BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain, Menu, nativeTheme, shell } from "electron";
 import { formatGigabytes, type Locale, type MessageKey, plural, setTextOs, t } from "../i18n.ts";
@@ -15,10 +13,19 @@ import { ABOUT_WINDOW_SIZE, aboutView, isRepositoryUrl } from "./about.ts";
 import { ABOUT_CHANNELS } from "../shared/about-api.ts";
 import { setLaunchAtLogin } from "./autostart.ts";
 import { type AppConfig, ConfigError, loadConfig, phaseADone, saveConfig } from "./config.ts";
-import { appPaths, FOLDER_KINDS, type FolderKind, folderProblems, PathError, type UserFolders } from "./paths.ts";
+import {
+  appPaths,
+  devRuntimeDir,
+  FOLDER_KINDS,
+  type FolderKind,
+  folderProblems,
+  PathError,
+  type UserFolders,
+} from "./paths.ts";
 import { currentPlatform } from "./platform/index.ts";
+import { startAfterExit } from "./platform/run.ts";
 import { folderUsage, relocate } from "./relocate.ts";
-import { busyPorts, DEFAULT_API_PORT, portPlan } from "./ports.ts";
+import { DEFAULT_API_PORT, portPlan, unavailablePorts } from "./ports.ts";
 import {
   bundleLayout,
   checkDatabaseAddress,
@@ -31,6 +38,7 @@ import {
   resourcesLayout,
   type ServiceContext,
   startupPortsToCheck,
+  databaseLeftRunning,
 } from "./services.ts";
 import { releaseSource } from "./releases.ts";
 import { UpdateController } from "./update-menu.ts";
@@ -51,6 +59,7 @@ import {
 } from "./uninstall.ts";
 
 const DIST = import.meta.dirname;
+const platform = currentPlatform();
 setTextOs(osFamily(process.platform));
 const dev = process.env.SAURI_DEV === "1" || !app.isPackaged;
 // SAURI_DESKTOP_HOME and SAURI_API_PORT isolate a test run (a temporary home, another port block) in development
@@ -64,8 +73,7 @@ function resolveLayout(): Layout {
   if (!dev) return resourcesLayout(process.resourcesPath);
   const repo = path.resolve(DIST, "..", "..");
   return {
-    runtimeDir:
-      process.env.SAURI_RUNTIME_DIR ?? path.join(os.homedir(), "Library", "Caches", "sauri-runtime-build", "runtime-current"),
+    runtimeDir: devRuntimeDir(process.env, platform),
     sourceRoot: repo,
     portalDir: process.env.SAURI_PORTAL_DIR ?? path.join(repo, "desktop", ".dev-portal"),
   };
@@ -80,6 +88,7 @@ if (!single) app.quit();
 
 const layout = resolveLayout();
 const log = new RotatingLog(path.join(paths.logsDir, "desktop.log"));
+platform.useLog?.((line) => log.line(line));
 let config: AppConfig;
 let core: Core | undefined;
 let tray: SauriTray | undefined;
@@ -325,7 +334,7 @@ function createUpdater(): UpdateController {
       if (updater) sendToPortal(PORTAL_CHANNELS.updateChanged, updater.status());
     },
     platform: currentPlatform,
-    openPath: (file) => shell.openPath(file),
+    openPath: (file) => platform.update.openInstaller?.(file) ?? shell.openPath(file),
     // Services are already stopped; this closes the tray and the log and exits without asking.
     quit: () => void quitFlow(false),
   });
@@ -448,7 +457,9 @@ async function startServices(): Promise<void> {
     const kind = t(locale(), `folder.${problem.kind}`).toLowerCase();
     return showError(t(locale(), `error.folder.${problem.reason}`, { kind, path: problem.path }));
   }
-  const busy = await busyPorts(startupPortsToCheck(ports));
+  // Our own PostgreSQL holds its port after the first-run setup, or after a crash (its server outlives Sauri).
+  const ownDatabaseRunning = core?.databaseRunning === true || (await databaseLeftRunning(context(folders)));
+  const busy = await unavailablePorts(startupPortsToCheck(ports, platform, { ownDatabaseRunning }), platform);
   if (busy.length > 0) return showError(t(locale(), "error.ports", { ports: busy.join(", ") }));
   try {
     checkDatabaseAddress(paths);
@@ -631,19 +642,30 @@ async function uninstallFlow(): Promise<void> {
       log.close();
     },
     trash: (target) => shell.trashItem(target),
+    afterExit: platform.deletesAfterExit === true,
   });
   if (!report) return;
   const bundle = appBundleOf(process.execPath, app.isPackaged);
-  const appLeft = bundle && !report.appRemoved ? bundle.path : null;
+  // Electron may write its profile and logs again while it exits: remove them once more after the exit.
+  // Windows: the app's own uninstaller removes it once Sauri has exited, so the summary waits for that to be started.
+  const appDir = platform.deletesAfterExit && report.appRemoved && bundle ? bundle.path : undefined;
+  let sweepFailed = "";
+  try {
+    const sweep = afterExitSweep(process.pid, internalPaths(paths, dev ? undefined : APP_ID), platform, { appDir });
+    if (sweep) sweepFailed = startAfterExit(sweep);
+  } catch (error) {
+    sweepFailed = error instanceof Error ? error.message : String(error);
+  }
+  if (sweepFailed) log.line(`uninstall: after-exit sweep not started (${sweepFailed})`);
+  // Without its sweep the Windows app stays: say so, with its folder, instead of "removed".
+  const appRemoved = report.appRemoved && !(appDir && sweepFailed);
+  const appLeft = bundle && !appRemoved ? bundle.path : null;
   await dialog.showMessageBox({
     type: "info",
     message: t(locale(), "uninstall.done.title"),
-    detail: uninstallSummary(report, appLeft),
+    detail: uninstallSummary({ ...report, appRemoved }, appLeft),
     buttons: [t(locale(), "uninstall.done.close")],
   });
-  // Electron may write its profile and logs again while it exits: remove them once more after the exit.
-  const sweep = afterExitSweep(process.pid, internalPaths(paths, dev ? undefined : APP_ID));
-  if (sweep) spawn(sweep.command, sweep.args, { detached: true, stdio: "ignore" }).unref();
   app.exit(0);
 }
 

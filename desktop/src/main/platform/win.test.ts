@@ -12,11 +12,14 @@ import {
   databaseUrl,
   engineEnv,
   postgresAddressArgs,
+  PG_WATCH_SCRIPT,
   postgresSpec,
+  databaseLeftRunning,
   type ServiceContext,
   startupPortsToCheck,
 } from "../services.ts";
 import { internalPaths, withinOwnedRoots } from "../uninstall.ts";
+import { mac } from "./mac.ts";
 import { PlatformError } from "./types.ts";
 import { readEnv, WIN_INHERITED_VARIABLES, win, winCommandLineQuery, winForceStopCommand } from "./win.ts";
 
@@ -149,6 +152,7 @@ describe("win service environment (Requirement 8.5, P6)", () => {
       PYTHONSAFEPATH: "1",
       PYTHONUNBUFFERED: "1",
       PYTHONPYCACHEPREFIX: `${LOCAL}\\Sauri\\cache\\pycache`,
+      NUMBA_CACHE_DIR: `${LOCAL}\\Sauri\\cache\\numba`,
       PYTHONUTF8: "1",
       SAURI_STOP_ON_STDIN_EOF: "1",
     });
@@ -162,6 +166,7 @@ describe("win service environment (Requirement 8.5, P6)", () => {
     "PYTHONSAFEPATH",
     "PYTHONUNBUFFERED",
     "PYTHONPYCACHEPREFIX",
+    "NUMBA_CACHE_DIR",
     "PYTHONUTF8",
     "SAURI_STOP_ON_STDIN_EOF",
   ]);
@@ -242,22 +247,20 @@ describe("win executables, processes and database", () => {
     }
   });
 
-  it("creates a private folder (the ACL comes with W4)", () => {
+  it.runIf(process.platform !== "win32")("creates the folder and only logs when the ACL cannot be set (D11)", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-win-"));
+    const lines: string[] = [];
+    win.useLog?.((line) => lines.push(line));
     try {
+      // whoami.exe and icacls.exe do not exist here: the folder is still made and nothing throws.
       win.makePrivateDir(path.join(dir, "a", "b"));
       expect(fs.statSync(path.join(dir, "a", "b")).isDirectory()).toBe(true);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain("private folder ACL not applied");
     } finally {
+      win.useLog?.(() => undefined);
       fs.rmSync(dir, { recursive: true, force: true });
     }
-  });
-
-  it.each([
-    ["update.unpack", () => win.update.unpack("a.zip", "b")],
-    ["update.swap", () => win.update.swap("a", "b")],
-  ])("%s is not available before its unit, and never answers with a macOS value", (_name, call) => {
-    expect(call).toThrow(PlatformError);
-    expect(call).toThrow("not_implemented_on_windows");
   });
 
   // main.ts calls these at start-up and during an uninstall: they must never throw in a packaged Windows app.
@@ -270,28 +273,20 @@ describe("win executables, processes and database", () => {
     ]);
   });
 
-  it("has no second sweep after exit yet, so the uninstall exits normally", () => {
-    expect(win.afterExitSweep(1234, ["C:\\x"])).toBeNull();
+  it("downloads the installer, which is the staged update it hands over instead of swapping (D10)", async () => {
+    expect(win.update.install).toBe("installer");
+    expect(win.update.assetName("0.3.0")).toBe("Sauri-0.3.0-win-x64.exe");
+    expect(win.update.bundleMarker("C:\\u\\Sauri-0.3.0-win-x64.exe")).toBe("C:\\u\\Sauri-0.3.0-win-x64.exe");
+    await expect(win.update.swap("C:\\a", "C:\\b")).rejects.toThrow(PlatformError);
+    expect(win.deletesAfterExit).toBe(true);
   });
 
-  it("names its release asset and its staged app's files, so an update check finds nothing instead of failing", () => {
-    expect(win.update.assetName("0.3.0")).toBe("Sauri-0.3.0-win-x64.zip");
-    expect(win.update.bundleMarker("C:\\u\\app")).toBe("C:\\u\\app\\Sauri.exe");
-    expect(win.update.resourcesDir("C:\\u\\app")).toBe("C:\\u\\app\\resources");
-  });
-
-  // Windows paths only resolve on Windows, so this one runs on the Windows CI machine.
-  it.runIf(process.platform === "win32")("reads a staged app's version from resources\\build.json", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-win-staged-"));
-    try {
-      expect(await win.update.stagedVersion(dir)).toBeNull();
-      fs.mkdirSync(path.join(dir, "resources"));
-      fs.writeFileSync(path.join(dir, "resources", "build.json"), JSON.stringify({ version: "0.3.0" }));
-      expect(await win.update.stagedVersion(dir)).toBe("0.3.0");
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
-  });
+  // PowerShell reads the version resource (and starts slowly), so this one runs on the Windows CI machine.
+  it.runIf(process.platform === "win32")("reads an installer's version from its version resource", async () => {
+    // node.exe carries the same ProductVersion field as the NSIS installer.
+    expect(await win.update.stagedVersion(process.execPath)).toBe(process.versions.node);
+    expect(await win.update.stagedVersion(path.join(os.tmpdir(), "no-such-installer.exe"))).toBeNull();
+  }, 60_000);
 });
 
 describe("services on Windows", () => {
@@ -306,21 +301,57 @@ describe("services on Windows", () => {
     };
   }
 
-  it("stops PostgreSQL with its own fast shutdown, never a kill first (Requirement 8.2)", () => {
-    const ctx = context();
-    const spec = postgresSpec(ctx);
-    expect(spec.stopCommand).toEqual({
-      command: `${RUNTIME}\\pg\\bin\\pg_ctl.exe`,
-      args: ["stop", "-D", pgDataDir(ctx.folders), "-m", "fast", "-w"],
-      env: spec.env,
-    });
+  it("asks pg_ctl whether a crashed Sauri left our PostgreSQL running, only when its pid file is there", async () => {
+    const database = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-left-running-"));
+    try {
+      const ctx = { ...context(), folders: { ...context().folders, database } };
+      const answers: string[][] = [];
+      const status = (code: number) => async (command: string, args: string[]) => {
+        answers.push([command, ...args]);
+        return { code, stdout: "" };
+      };
+      expect(await databaseLeftRunning(ctx, status(0))).toBe(false);
+      expect(answers).toEqual([]);
+      fs.mkdirSync(pgDataDir(ctx.folders), { recursive: true });
+      fs.writeFileSync(path.join(pgDataDir(ctx.folders), "postmaster.pid"), "4242\n");
+      expect(await databaseLeftRunning(ctx, status(0))).toBe(true);
+      expect(answers[0]).toEqual([`${RUNTIME}\\pg\\bin\\pg_ctl.exe`, "status", "-D", pgDataDir(ctx.folders)]);
+      expect(await databaseLeftRunning(ctx, status(3))).toBe(false);
+      expect(await databaseLeftRunning({ ...ctx, platform: mac }, status(0))).toBe(false);
+    } finally {
+      fs.rmSync(database, { recursive: true, force: true });
+    }
   });
 
-  it("runs PostgreSQL on 127.0.0.1 at api + 6, never on a socket (D6)", () => {
+  it("stops PostgreSQL with its own fast shutdown, never a kill first, and an immediate one before a kill (Requirement 8.2)", () => {
     const ctx = context();
     const spec = postgresSpec(ctx);
-    expect(spec.command).toBe(`${RUNTIME}\\pg\\bin\\postgres.exe`);
-    expect(spec.args).toEqual(["-D", pgDataDir(ctx.folders), "-p", "18106", "-c", "listen_addresses=127.0.0.1"]);
+    const { ELECTRON_RUN_AS_NODE, ...env } = spec.env;
+    expect(ELECTRON_RUN_AS_NODE).toBe("1");
+    const pgCtl = `${RUNTIME}\\pg\\bin\\pg_ctl.exe`;
+    expect(spec.stopCommand).toEqual({ command: pgCtl, args: ["stop", "-D", pgDataDir(ctx.folders), "-m", "fast", "-w"], env });
+    expect(spec.forceStopCommand).toEqual({ command: pgCtl, args: ["stop", "-D", pgDataDir(ctx.folders), "-m", "immediate", "-w"], env });
+  });
+
+  it("runs PostgreSQL on 127.0.0.1 at api + 6 through pg_ctl, watched by Sauri itself as Node (D6)", () => {
+    const ctx = context();
+    const spec = postgresSpec(ctx);
+    expect(spec.command).toBe(process.execPath);
+    expect(spec.args[0]).toBe(PG_WATCH_SCRIPT);
+    const logs = path.join(ctx.paths.logsDir, "postgres");
+    expect(JSON.parse(spec.args[1])).toEqual({
+      pgCtl: [`${RUNTIME}\\pg\\bin\\pg_ctl.exe`],
+      postgres: `${RUNTIME}\\pg\\bin\\postgres.exe`,
+      pgdata: pgDataDir(ctx.folders),
+      options: [
+        "-p 18106 -c listen_addresses=127.0.0.1",
+        "-c logging_collector=on",
+        `-c "log_directory=${logs.replace(/\\/g, "/")}"`,
+        "-c log_filename=postgresql-%a.log -c log_rotation_age=1440 -c log_rotation_size=0 -c log_truncate_on_rotation=on",
+      ].join(" "),
+      startLog: path.join(logs, "start.log"),
+    });
+    expect(spec.processMarker).toBe(pgDataDir(ctx.folders));
     expect(postgresAddressArgs(ctx)).toEqual(["-h", "127.0.0.1", "-p", "18106"]);
     expect(databaseUrl(ctx)).toBe("postgresql+asyncpg://sauri@127.0.0.1:18106/sauri");
     expect(coreEnv(ctx, { api: true }).DATABASE_URL).toBe("postgresql+asyncpg://sauri@127.0.0.1:18106/sauri");
@@ -328,6 +359,8 @@ describe("services on Windows", () => {
 
   it("checks PostgreSQL's port before starting, and no socket path length", () => {
     expect(startupPortsToCheck(portPlan(18100), win)).toEqual([18100, 18101, 18102, 18103, 18104, 18105, 18106]);
+    // After the first-run setup our own PostgreSQL holds 18106: not a reason to stop.
+    expect(startupPortsToCheck(portPlan(18100), win, { ownDatabaseRunning: true })).toEqual([18100, 18101, 18102, 18103, 18104, 18105]);
     const long = { ...context().paths, runDir: `C:\\${"x".repeat(200)}\\run` };
     expect(() => checkDatabaseAddress(long, win)).not.toThrow();
   });
@@ -353,7 +386,8 @@ describe("stopping a service on Windows", () => {
     try {
       const stopCommand = { command: process.execPath, args: ["-e", `require("fs").writeFileSync(${JSON.stringify(marker)}, "ok")`], env: {} };
       expect(win.requestStop({ pid: 1 }, { signal: "SIGINT", group: false, stopCommand })).toBe(true);
-      await vi.waitFor(() => expect(fs.existsSync(marker)).toBe(true));
+      // A fresh node process can take seconds to start on a busy runner.
+      await vi.waitFor(() => expect(fs.existsSync(marker)).toBe(true), { timeout: 20_000, interval: 50 });
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
