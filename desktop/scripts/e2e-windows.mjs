@@ -166,7 +166,13 @@ async function installModel(id) {
   const model = listing.models.find((item) => item.id === id);
   if (!model) throw new Error(`the catalog has no ${id}`);
   if (model.state === "installed") return { already: true };
-  const job = await api("POST", `/api/v1/engines/local/models/${encodeURIComponent(id)}/install`);
+  // The welcome page may start its own install at any moment: wait for that job, then ask again.
+  const job = await api("POST", `/api/v1/engines/local/models/${encodeURIComponent(id)}/install`).catch(async (error) => {
+    if (error.status !== 409 || !error.message.includes("job_active")) throw error;
+    await waitFor("the welcome page's install", 40 * 60_000, async () => !(await api("GET", "/api/v1/engines/local/models")).active_job, 5000);
+    return null;
+  });
+  if (job === null) return installModel(id);
   const done = await waitFor(`install of ${id}`, 40 * 60_000, async () => {
     const state = await api("GET", `/api/v1/engines/local/jobs/${encodeURIComponent(job.id)}`);
     return state.state === "running" || state.state === "queued" ? undefined : state;
