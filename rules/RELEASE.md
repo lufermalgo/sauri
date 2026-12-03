@@ -119,13 +119,22 @@ swap would interrupt the work.
 ### Windows (built in CI, not published yet)
 
 The Windows package is made only on GitHub runners, by `.github/workflows/package-windows.yml` (run it by hand with
-`gh workflow run "Windows package" --ref <branch>`): the speaker models are exported once on Linux, the runtime is
-built on `windows-2022` (`build-runtime-windows.sh`, checked by `verify-runtime-windows.sh`), then
-`desktop/scripts/package-windows.sh <runtime>` makes `Sauri-<v>-win-x64.exe` (per-user NSIS installer, no
-elevation; installed apps download it as their update and the person runs it) and its `.sha256`, and checks the packaged
-runtime, no torch and the 200-character path budget. The `e2e` job installs it with `/S` on a clean `windows-2025`,
-runs `desktop/scripts/e2e-windows.mjs` (CPU only: transcription, speakers, summary, `Sauri.exe --quit`, silent
-uninstall) and writes the stage times to the run summary. Everything stays an artifact of the run for 7 days.
+`gh workflow run "Windows package" --ref <branch>`).
+
+- **Inputs.** The speaker models are exported once on Linux. The runtime (CPU and Vulkan) is built on `windows-2022`
+  (`build-runtime-windows.sh`, checked by `verify-runtime-windows.sh`), and the CUDA backends next to it.
+- **Installer.** `desktop/scripts/package-windows.sh <runtime>` makes `Sauri-<v>-win-x64.exe` (per-user NSIS
+  installer, no elevation) and its `.sha256`. It checks the packaged runtime, that there is no torch and the
+  200-character path budget. Installed apps download that same `.exe` as their update, check it, and start it once
+  Sauri has quit.
+- **Components.** `diar-0.1.0-windows-x64.tar.gz` (speakers) and `gpu-cuda-windows-x64.tar.gz` (CUDA) are built
+  beside the installer, each with its `.sha256`. Speakers also come with its catalog entry.
+- **End to end.** The `e2e` job runs on a clean `windows-2025`, once as the runner's administrator and once as a new
+  standard account. It installs with `/S`, checks the PostgreSQL watcher on real PostgreSQL, and runs
+  `desktop/scripts/e2e-windows.mjs`. That script works on the CPU only: first run, models, a crash with the database
+  left running, transcription, speakers, summary, `Sauri.exe --quit` and silent uninstall. It writes the stage times
+  to the run summary.
+- Everything stays an artifact of the run for 7 days.
 
 ## 3. Publish the GitHub Release
 
