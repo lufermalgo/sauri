@@ -12,6 +12,7 @@ on:
     paths:
       - ".github/workflows/package-windows.yml"
       - "desktop/scripts/*windows*"
+      - "desktop/scripts/cuda-standin/**"
       - "desktop/scripts/stage.mjs"
       - "desktop/scripts/verify-package.mjs"
       - "desktop/electron-builder.json"
@@ -227,7 +228,7 @@ jobs:
       - name: Build the installer
         run: bash desktop/scripts/package-windows.sh "$RUNNER_TEMP/runtime"
       # The future release asset of the speaker component (same name, tag and catalog entry shape as Linux's
-      # package-diar-component.sh); the end-to-end test places it as if downloaded.
+      # package-diar-component.sh); the end-to-end test downloads the published one, as a person's install does.
       - name: Pack the speaker component
         env:
           DIAR_VERSION: "0.1.0"
@@ -349,11 +350,22 @@ jobs:
           Start-Sleep -Seconds 5
           if (Get-Process -Name Sauri -ErrorAction SilentlyContinue) { throw "the silent install started Sauri" }
           netsh int ipv4 show excludedportrange protocol=tcp
-      - name: Unpack the speaker component
+      # The runner has no NVIDIA card: a ggml-cuda.dll that only leaves a marker shows the engines find the CUDA
+      # component and its libraries where the app installs it. The speaker component comes from its release.
+      - name: Build the CUDA stand-in
+        shell: pwsh
         run: |
-          mkdir -p "$(cygpath -u "$RUNNER_TEMP")/diar"
-          cd "$(cygpath -u "$RUNNER_TEMP")/diar"
-          tar -xzf ../pkg/diar-*-windows-x64.tar.gz
+          $build = "$env:RUNNER_TEMP\cuda-standin-build"
+          cmake -S desktop/scripts/cuda-standin -B $build -A x64
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build $build --config Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $out = "$env:RUNNER_TEMP\cuda-standin"
+          New-Item -ItemType Directory -Force -Path "$out\whisper", "$out\llama" | Out-Null
+          Copy-Item "$build\Release\cudart64_12.dll" $out
+          Copy-Item "$build\Release\ggml-cuda.dll" "$out\whisper\"
+          Copy-Item "$build\Release\ggml-cuda.dll" "$out\llama\"
+          Get-ChildItem -Recurse $out | Select-Object FullName, Length
       - name: Set up Node.js (test script only)
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
@@ -372,7 +384,7 @@ jobs:
         if: ${{ !cancelled() && matrix.account == 'administrator' }}
         env:
           SAURI_E2E_FIXTURE: ${{ github.workspace }}\backend\tests\diar_engine\fixtures\two-voices-es.opus
-          SAURI_E2E_DIAR_COMPONENT: ${{ runner.temp }}\diar\diar
+          SAURI_E2E_CUDA_STANDIN: ${{ runner.temp }}\cuda-standin
           SAURI_E2E_HOME: ${{ runner.temp }}\e2e-home
           SAURI_E2E_LABEL: windows-2025
         run: |
@@ -384,7 +396,7 @@ jobs:
         shell: pwsh
         run: |
           $installer = (Get-ChildItem "$env:RUNNER_TEMP\pkg\Sauri-*-win-x64.exe" | Select-Object -First 1).FullName
-          & desktop/scripts/e2e-windows-as-user.ps1 -Installer $installer -DiarComponent "$env:RUNNER_TEMP\diar\diar" `
+          & desktop/scripts/e2e-windows-as-user.ps1 -Installer $installer -CudaStandIn "$env:RUNNER_TEMP\cuda-standin" `
             -Fixture backend/tests/diar_engine/fixtures/two-voices-es.opus -E2EScript desktop/scripts/e2e-windows.mjs
           exit $LASTEXITCODE
       # One artifact per drive: upload-artifact needs one folder above every path it keeps.

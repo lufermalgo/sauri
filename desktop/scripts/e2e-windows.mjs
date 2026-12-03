@@ -7,7 +7,10 @@
 // Environment:
 //   SAURI_E2E_APP              the installed executable (default %LOCALAPPDATA%\Programs\Sauri\Sauri.exe)
 //   SAURI_E2E_FIXTURE          the synthetic recording (backend/tests/diar_engine/fixtures/two-voices-es.opus)
-//   SAURI_E2E_DIAR_COMPONENT   the speaker component folder to place as if it had been downloaded
+//   SAURI_E2E_DIAR_COMPONENT   optional: a speaker component folder to place by hand (one not published yet);
+//                              without it the app downloads the published one, as a person's install does
+//   SAURI_E2E_CUDA_STANDIN     optional: the CUDA stand-in (desktop/scripts/cuda-standin) laid out as the CUDA
+//                              component; the run then checks that whisper.cpp and llama.cpp load it from there
 //   SAURI_E2E_HOME             an empty folder used as the app's home (SAURI_DESKTOP_HOME)
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -15,7 +18,9 @@ import path from "node:path";
 
 const HOME = path.resolve(must("SAURI_E2E_HOME"));
 const FIXTURE = must("SAURI_E2E_FIXTURE");
-const DIAR = must("SAURI_E2E_DIAR_COMPONENT");
+const DIAR = process.env.SAURI_E2E_DIAR_COMPONENT;
+const DIAR_COMPONENT = "diar-runtime-windows-x64";
+const CUDA_STANDIN = process.env.SAURI_E2E_CUDA_STANDIN;
 const LOCAL_APP_DATA = process.env.LOCALAPPDATA ?? path.join(process.env.USERPROFILE ?? "", "AppData", "Local");
 const APP = path.resolve(process.env.SAURI_E2E_APP ?? path.join(LOCAL_APP_DATA, "Programs", "Sauri", "Sauri.exe"));
 const INSTALL_DIR = path.dirname(APP);
@@ -204,16 +209,21 @@ async function main() {
     await waitFor("the API", 180_000, async () => (await fetch(`${API}/health`)).ok);
   });
 
-  await stage("place the speaker component", async () => {
-    const target = path.join(DATA_DIR, "components", "diar");
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.cpSync(DIAR, target, { recursive: true });
-    const component = measure(target, TEST_LOCAL);
-    if (component.longest_path_length > PATH_BUDGET) {
-      throw new Error(`the longest component path has ${component.longest_path_length} characters: ${component.longest_path}`);
-    }
-    return { component };
-  });
+  if (DIAR) {
+    await stage("place an unpublished speaker component", async () => {
+      const target = path.join(DATA_DIR, "components", "diar");
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.cpSync(DIAR, target, { recursive: true });
+    });
+  }
+
+  if (CUDA_STANDIN) {
+    await stage("place the CUDA stand-in as the CUDA component", async () => {
+      const target = path.join(DATA_DIR, "components", "cuda");
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.cpSync(CUDA_STANDIN, target, { recursive: true });
+    });
+  }
 
   await stage("install the recommended models", async () => {
     // The welcome page installs what the host recommends on its own; wait for that job, then finish its plan.
@@ -225,7 +235,13 @@ async function main() {
     const missing = CPU_TRANSCRIPTION.filter((id) => !plan.includes(id));
     if (missing.length > 0) throw new Error(`the CPU plan lacks ${missing.join(", ")}: ${JSON.stringify({ plan, recommended })}`);
     const sizes = {};
-    for (const id of [...CPU_TRANSCRIPTION, SUMMARY_MODEL]) sizes[id] = await installModel(id);
+    // The speaker component comes from its GitHub release, checked against the catalog like any download.
+    const ids = DIAR ? [...CPU_TRANSCRIPTION, SUMMARY_MODEL] : [...CPU_TRANSCRIPTION, SUMMARY_MODEL, DIAR_COMPONENT];
+    for (const id of ids) sizes[id] = await installModel(id);
+    const component = measure(path.join(DATA_DIR, "components", "diar"), TEST_LOCAL);
+    if (component.longest_path_length > PATH_BUDGET) {
+      throw new Error(`the longest component path has ${component.longest_path_length} characters: ${component.longest_path}`);
+    }
     // The summary runs on the small model whatever this runner's memory makes the host recommend.
     // The welcome page (WelcomeView) assigns the processes too: two first writes at once leave one with a 409.
     const assign = () => api("PUT", "/api/v1/engines/processes/summary", { provider_id: null, model: `local:${SUMMARY_MODEL}`, local_fallback: true });
@@ -234,7 +250,7 @@ async function main() {
       await sleep(2000);
       await assign();
     });
-    return { plan, recommended, sizes };
+    return { plan, recommended, sizes, component };
   });
 
   await stage("engines running", async () => {
@@ -328,6 +344,24 @@ async function main() {
     if (!summary || JSON.stringify(summary).length < 200) throw new Error("the summary is empty");
     return { characters: JSON.stringify(summary).length };
   });
+
+  if (CUDA_STANDIN) {
+    await stage("whisper.cpp and llama.cpp load the CUDA component before Vulkan", async () => {
+      // The stand-in's runtime library writes loaded-by-<program>.txt beside itself each time a program loads it.
+      const root = path.join(DATA_DIR, "components", "cuda");
+      const expected = { "whisper-cli.exe": "whisper", "llama-server.exe": "llama" };
+      const found = {};
+      for (const [program, backend] of Object.entries(expected)) {
+        const marker = path.join(root, `loaded-by-${program}.txt`);
+        if (!fs.existsSync(marker)) throw new Error(`${program} never loaded the CUDA component (no ${path.basename(marker)})`);
+        const fields = Object.fromEntries(fs.readFileSync(marker, "utf8").trim().split(/\r?\n/).map((line) => line.split("=")));
+        if (fields.backend !== backend) throw new Error(`${program} loaded the ${fields.backend} backend, not the ${backend} one`);
+        if (fields.vulkan_first !== "0") throw new Error(`${program} loaded Vulkan before CUDA, so CUDA would never be chosen`);
+        found[program] = fields;
+      }
+      return { found };
+    });
+  }
 
   await stage("quit with Sauri.exe --quit", async () => {
     // A second instance with the same home reaches the running one through the single-instance lock.

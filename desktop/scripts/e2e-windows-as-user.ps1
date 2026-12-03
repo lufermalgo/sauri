@@ -3,7 +3,7 @@
 # CI only (GitHub's Windows runners run elevated); everything it needs is copied to a folder that account can read.
 param(
   [Parameter(Mandatory)] [string] $Installer,
-  [Parameter(Mandatory)] [string] $DiarComponent,
+  [Parameter(Mandatory)] [string] $CudaStandIn,
   [Parameter(Mandatory)] [string] $Fixture,
   [Parameter(Mandatory)] [string] $E2EScript
 )
@@ -13,9 +13,7 @@ $ProgressPreference = "SilentlyContinue"
 $work = "C:\sauri-e2e-user"
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 Copy-Item $Installer "$work\Sauri-setup.exe"
-# The component's folder keeps its name ("diar") under $work\diar, as SAURI_E2E_DIAR_COMPONENT expects.
-New-Item -ItemType Directory -Force -Path "$work\diar" | Out-Null
-Copy-Item -Recurse $DiarComponent "$work\diar\"
+Copy-Item -Recurse $CudaStandIn "$work\cuda-standin"
 Copy-Item $Fixture "$work\two-voices-es.opus"
 Copy-Item $E2EScript "$work\e2e-windows.mjs"
 $node = (Get-Command node).Source
@@ -55,7 +53,7 @@ Start-Process -FilePath "$work\Sauri-setup.exe" -ArgumentList '/S' -Wait
 if (-not (Test-Path `$app)) { throw "Sauri.exe is not at `$app; Programs holds: " + ((Get-ChildItem "`$env:LOCALAPPDATA\Programs" -ErrorAction SilentlyContinue).Name -join ", ") }
 New-Item -ItemType Directory -Force -Path "$work\home" | Out-Null
 `$env:SAURI_E2E_FIXTURE = "$work\two-voices-es.opus"
-`$env:SAURI_E2E_DIAR_COMPONENT = "$work\diar\diar"
+`$env:SAURI_E2E_CUDA_STANDIN = "$work\cuda-standin"
 `$env:SAURI_E2E_HOME = "$work\home"
 `$env:SAURI_E2E_LABEL = "windows-2025, standard user"
 & "$node" "$work\e2e-windows.mjs"
