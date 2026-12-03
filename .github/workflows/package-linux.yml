@@ -177,7 +177,8 @@ jobs:
         run: |
           "$APPIMAGE_FILE" --appimage-extract >/dev/null
           test -x squashfs-root/resources/runtime/bin/secret-tool
-          ldd squashfs-root/resources/runtime/bin/secret-tool | grep -q "squashfs-root/resources/runtime/lib/libsecret-1.so.0"
+          linked="$(ldd squashfs-root/resources/runtime/bin/secret-tool | awk '/libsecret-1\.so\.0 =>/ {print $3}')"
+          test "$(readlink -f "$linked")" = "$(readlink -f squashfs-root/resources/runtime/lib/libsecret-1.so.0)"
       - name: Set up Node.js (test script only)
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
