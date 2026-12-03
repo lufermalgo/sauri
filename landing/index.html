@@ -87,7 +87,7 @@
   <link rel="apple-touch-icon" href="assets/brand/apple-touch-icon.png">
   <link rel="preload" as="image" href="assets/meeting-detail.webp" type="image/webp">
   <link rel="stylesheet" href="tokens.css?v=0.2.6-1">
-  <link rel="stylesheet" href="styles.css?v=0.2.6-3">
+  <link rel="stylesheet" href="styles.css?v=0.2.6-4">
 </head>
 <body>
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
@@ -376,14 +376,13 @@
           <p class="section__intro">Instala la app en tu equipo y agrega la extensión a Chrome para grabar tus reuniones. Después, Sauri busca versiones nuevas y te pregunta antes de instalarlas.</p>
         </header>
 
-        <!-- One card per system, all visible; release.js fills each from the release config and highlights the
-             visitor's system. -->
+        <!-- One card per system, all visible and alike (macOS, Linux, Windows); release.js fills each from the
+             release config. -->
         <div class="platforms">
           <article class="platform-card reveal" data-download-group data-platform="mac" aria-labelledby="dl-mac-title">
             <div class="platform-card__top">
               <span class="icon-tile"><svg class="icon icon--filled" width="22" height="22" aria-hidden="true"><use href="#i-apple"/></svg></span>
               <span class="platform-card__badges">
-                <span class="here-chip" data-os-here="mac" hidden>Tu sistema</span>
                 <span class="badge badge--ok" data-platform-ready>Disponible</span>
                 <span class="badge badge--wait" data-platform-soon hidden><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-hourglass"/></svg>Próximamente</span>
               </span>
@@ -425,7 +424,6 @@
             <div class="platform-card__top">
               <span class="icon-tile"><svg class="icon icon--filled" width="22" height="22" aria-hidden="true"><use href="#i-linux"/></svg></span>
               <span class="platform-card__badges">
-                <span class="here-chip" data-os-here="linux" hidden>Tu sistema</span>
                 <span class="badge badge--ok" data-platform-ready>Disponible</span>
                 <span class="badge badge--wait" data-platform-soon hidden><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-hourglass"/></svg>Próximamente</span>
               </span>
@@ -468,7 +466,6 @@
             <div class="platform-card__top">
               <span class="icon-tile"><svg class="icon icon--filled" width="22" height="22" aria-hidden="true"><use href="#i-windows"/></svg></span>
               <span class="platform-card__badges">
-                <span class="here-chip" data-os-here="windows" hidden>Tu sistema</span>
                 <span class="badge badge--ok" data-platform-ready hidden>Disponible</span>
                 <span class="badge badge--wait" data-platform-soon><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-hourglass"/></svg>Próximamente</span>
               </span>
@@ -1028,7 +1025,7 @@
     </div>
   </footer>
 
-  <script src="release.js?v=0.2.6-3" defer></script>
+  <script src="release.js?v=0.2.6-4" defer></script>
   <script src="motion.js?v=0.2.5-1" defer></script>
   <script src="lang.js?v=0.2.5-1" defer></script>
 </body>

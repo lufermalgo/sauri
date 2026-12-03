@@ -384,14 +384,9 @@ code { font-family: var(--lp-font-mono); font-size: 0.88em; padding: 2px 6px; bo
 .platforms { display: grid; gap: var(--lp-5); }
 @media (min-width: 960px) { .platforms { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .platform-card { position: relative; display: grid; gap: var(--lp-4); align-content: start; padding: clamp(24px, 2.4vw, 32px);
-  background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--lp-radius); box-shadow: var(--lp-shadow-card);
-  transition: border-color 180ms var(--lp-ease), box-shadow 180ms var(--lp-ease); }
-/* The visitor's system: a lavender edge and a «Tu sistema» chip, nothing louder. */
-.platform-card.is-here { border-color: var(--ds-accent-muted); box-shadow: 0 0 0 1px var(--ds-accent-muted), var(--lp-shadow-card); }
+  background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--lp-radius); box-shadow: var(--lp-shadow-card); }
 .platform-card__top { display: flex; align-items: center; justify-content: space-between; gap: var(--lp-3); }
 .platform-card__badges { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--lp-2); }
-.here-chip { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: var(--lp-pill);
-  background: var(--ds-accent); color: var(--ds-accent-fg); font-size: var(--lp-text-xs); font-weight: 650; line-height: 1.4; }
 .platform-card__heading { display: grid; gap: 2px; }
 .platform-card h3 { font-family: var(--lp-font-display); font-size: clamp(1.5rem, 1.3rem + 0.6vw, 1.75rem); letter-spacing: -0.02em; line-height: 1.15; font-weight: 700; }
 .platform-card__kind { color: var(--ds-fg-subtle); font-size: var(--lp-text-sm); font-weight: 600; }

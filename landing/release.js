@@ -3,7 +3,7 @@
 // and the extension «En revisión». Each system's entry ("mac" keeps the top-level keys, then "windows" and "linux")
 // turns its downloads on only with a real https downloadUrl; without one that system reads «Próximamente», with no
 // link. The split buttons (hero and closing) download the visitor's system and list every system in a menu; the
-// download cards highlight the visitor's system; the first-use guide switch starts on it. The checksum, version and
+// download cards stay alike; the first-use guide switch starts on the visitor's system. The checksum, version and
 // file size are shown only when set and well formed. The extension becomes «Agregar a Chrome» only with a real
 // store URL.
 (function () {
@@ -159,7 +159,6 @@
     }, card);
     each("[data-platform-sha-value]", function (node) { node.textContent = release.sha256; }, card);
     show("[data-platform-sha]", release.ready && Boolean(release.sha256), card);
-    card.classList.toggle("is-here", id === visitor);
   });
   if (visitor) show('[data-os-here="' + visitor + '"]', true);
 
