@@ -363,8 +363,9 @@ jobs:
         if: matrix.account == 'administrator'
         shell: pwsh
         run: node desktop/scripts/pg-watch-windows-check.mjs "$env:LOCALAPPDATA\Programs\Sauri\resources\runtime"
+      # Runs even when the watcher check failed, so one failure never hides the other's result.
       - name: Process the synthetic recording end to end on the CPU, quit and uninstall
-        if: matrix.account == 'administrator'
+        if: ${{ !cancelled() && matrix.account == 'administrator' }}
         env:
           SAURI_E2E_FIXTURE: ${{ github.workspace }}\backend\tests\diar_engine\fixtures\two-voices-es.opus
           SAURI_E2E_DIAR_COMPONENT: ${{ runner.temp }}\diar\diar

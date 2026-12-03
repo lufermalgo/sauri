@@ -67,7 +67,19 @@ function watcher(target) {
   child.stderr.on("data", (chunk) => (out += chunk));
   const exited = new Promise((resolve) => child.once("exit", (code) => resolve(code)));
   children.push(child);
-  return { child, exited, output: () => out };
+  return { child, exited, output: () => out, startLog: config.startLog };
+}
+
+// `pg_ctl status` says "running" as soon as postmaster.pid names a live PID, while the server may still be starting;
+// a stop sent then cancels the start. The watcher logs "server running" only after `pg_ctl start -w` returned.
+async function ready(w, extra = () => true) {
+  await until("our server", async () => {
+    if ((await Promise.race([w.exited, sleep(0).then(() => "running")])) !== "running") {
+      const log = fs.existsSync(w.startLog) ? fs.readFileSync(w.startLog, "utf8") : "(no start log)";
+      throw new Error(`the watcher ended before the server ran: ${w.output()}\n${log}`);
+    }
+    return w.output().includes("server running") && extra();
+  });
 }
 
 async function check(name, run) {
@@ -84,7 +96,7 @@ try {
   await check("a stale pid file whose PID is gone", async () => {
     fs.writeFileSync(path.join(ours.pgdata, "postmaster.pid"), `999999\n${ours.pgdata}\n`);
     const w = watcher(ours);
-    await until("our server", () => status(ours.pgdata) === 0);
+    await ready(w);
     pg("pg_ctl", ["stop", "-D", ours.pgdata, "-m", "fast", "-w"]);
     const code = await w.exited;
     if (code !== 0) throw new Error(`the watcher ended with ${code} after a clean stop: ${w.output()}`);
@@ -99,7 +111,7 @@ try {
     children.push(stranger);
     fs.writeFileSync(path.join(ours.pgdata, "postmaster.pid"), `${stranger.pid}\n${ours.pgdata}\n`);
     const w = watcher(ours);
-    await until("our server", () => status(ours.pgdata) === 0);
+    await ready(w);
     if (!alive(stranger.pid)) throw new Error("the unrelated process was ended");
     if (w.output().includes("stopping it first")) throw new Error(`the watcher tried to stop it: ${w.output()}`);
     pg("pg_ctl", ["stop", "-D", ours.pgdata, "-m", "fast", "-w"]);
@@ -114,7 +126,7 @@ try {
     const otherPid = postmasterPid(other.pgdata);
     fs.writeFileSync(path.join(ours.pgdata, "postmaster.pid"), `${otherPid}\n${ours.pgdata}\n`);
     const w = watcher(ours);
-    await until("our server", () => status(ours.pgdata) === 0 && postmasterPid(ours.pgdata) !== otherPid);
+    await ready(w, () => postmasterPid(ours.pgdata) !== otherPid);
     if (status(other.pgdata) !== 0 || postmasterPid(other.pgdata) !== otherPid) throw new Error("the other server was touched");
     pg("pg_ctl", ["stop", "-D", ours.pgdata, "-m", "fast", "-w"]);
     await w.exited;
@@ -124,13 +136,13 @@ try {
 
   await check("a crash leaves the server running; the next watcher stops it in order and starts it again", async () => {
     const first = watcher(ours);
-    await until("our server", () => status(ours.pgdata) === 0);
+    await ready(first);
     const left = postmasterPid(ours.pgdata);
     spawnSync("taskkill.exe", ["/F", "/PID", String(first.child.pid)], { windowsHide: true });
     await first.exited;
     if (status(ours.pgdata) !== 0) throw new Error("the server did not outlive its watcher");
     const second = watcher(ours);
-    await until("a fresh server", () => status(ours.pgdata) === 0 && postmasterPid(ours.pgdata) !== left);
+    await ready(second, () => postmasterPid(ours.pgdata) !== left);
     if (!second.output().includes("stopping it first")) throw new Error(`no fast stop first: ${second.output()}`);
     return { left_behind_pid: left, fresh_pid: postmasterPid(ours.pgdata) };
   });
