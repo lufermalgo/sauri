@@ -151,12 +151,25 @@ function liveDeps(config: WatchConfig): WatchDeps {
 export async function main(argv: string[]): Promise<number> {
   const config = JSON.parse(argv[0] ?? "{}") as WatchConfig;
   fs.mkdirSync(path.dirname(config.startLog), { recursive: true });
-  // Only the server's current start is kept: the log collector holds everything after it. A server left behind may
-  // still hold the file open; then it stays, and the next start empties it.
+  const startLog = prepareStartLog(config.startLog);
+  return watch({ ...config, startLog }, liveDeps({ ...config, startLog }));
+}
+
+/**
+ * Only the server's current start is kept in the start log: the log collector holds everything after it. Returns the
+ * file this start writes. The last one is set aside, never deleted: a server left behind may still hold it, and the
+ * app's Node (Electron's) deletes with DeleteFileW, which leaves a held file pending deletion and unopenable (EPERM).
+ */
+export function prepareStartLog(file: string): string {
   try {
-    fs.rmSync(config.startLog, { force: true });
+    fs.renameSync(file, `${file}.previous`);
   } catch {
-    // Still in use.
+    // Absent, or refused: this start appends to it.
   }
-  return watch(config, liveDeps(config));
+  try {
+    fs.closeSync(fs.openSync(file, "a"));
+    return file;
+  } catch {
+    return file.replace(/(\.log)?$/, `-${process.pid}.log`);
+  }
 }
