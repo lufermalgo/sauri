@@ -13,7 +13,9 @@ $ProgressPreference = "SilentlyContinue"
 $work = "C:\sauri-e2e-user"
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 Copy-Item $Installer "$work\Sauri-setup.exe"
-Copy-Item -Recurse $DiarComponent "$work\diar"
+# The component's folder keeps its name ("diar") under $work\diar, as SAURI_E2E_DIAR_COMPONENT expects.
+New-Item -ItemType Directory -Force -Path "$work\diar" | Out-Null
+Copy-Item -Recurse $DiarComponent "$work\diar\"
 Copy-Item $Fixture "$work\two-voices-es.opus"
 Copy-Item $E2EScript "$work\e2e-windows.mjs"
 $node = (Get-Command node).Source
@@ -45,6 +47,8 @@ if (-not `$env:LOCALAPPDATA) { `$env:LOCALAPPDATA = "`$profileDir\AppData\Local"
 `$env:TEMP = "`$env:LOCALAPPDATA\Temp"
 `$env:TMP = `$env:TEMP
 `$env:USERNAME = "$name"
+# The runner's step summary belongs to the administrator; this script's caller writes the report there.
+Remove-Item Env:GITHUB_STEP_SUMMARY -ErrorAction SilentlyContinue
 if (-not `$env:LOCALAPPDATA) { throw "no local application data folder for this account" }
 Start-Process -FilePath "$work\Sauri-setup.exe" -ArgumentList '/S' -Wait
 `$app = "`$env:LOCALAPPDATA\Programs\Sauri\Sauri.exe"

@@ -358,6 +358,33 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
+      # What the speaker engine does at start (the runtime check runs it without warmup): UMAP's numba compile and a
+      # first clustering, on the installed Python and the downloaded component. Python stacks every 2 minutes if slow.
+      - name: Warm up the speaker clustering as the engine does at start
+        if: matrix.account == 'administrator'
+        timeout-minutes: 25
+        run: |
+          py="$(cygpath -u "$LOCALAPPDATA")/Programs/Sauri/resources/runtime/python/python.exe"
+          comp="$(cygpath -w "$RUNNER_TEMP")\diar\diar"
+          src="$(cygpath -w "$GITHUB_WORKSPACE")\backend\diar-engine"
+          PYTHONPATH="$src;$comp" PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 NUMBA_CACHE_DIR="$(cygpath -w "$RUNNER_TEMP")\numba" \
+            PYTHONPYCACHEPREFIX="$(cygpath -w "$RUNNER_TEMP")\pycache" SAURI_DIAR_ONNX_MODELS="$comp\sauri-onnx-models" \
+            "$py" -c "
+          import faulthandler, os, sys, time
+          faulthandler.dump_traceback_later(120, repeat=True)
+          print('cpus', os.cpu_count(), flush=True)
+          t = time.monotonic()
+          import numba, umap, hdbscan, onnxruntime
+          print('imports', round(time.monotonic() - t, 1), 's; numba', numba.__version__, 'threading layer config', numba.config.THREADING_LAYER, flush=True)
+          t = time.monotonic()
+          from onnx_diarizer import OnnxDiarizer
+          OnnxDiarizer(mer_cos=0.78, min_duration_on=0.0, min_duration_off=0.0, warmup=True)
+          print('warmup', round(time.monotonic() - t, 1), 's', flush=True)
+          try:
+              print('threading layer', numba.threading_layer())
+          except ValueError:
+              print('no parallel numba code ran')
+          "
       # The PostgreSQL watcher against the installed runtime's real PostgreSQL: stale pid files and crashes.
       - name: Check the PostgreSQL watcher on real PostgreSQL
         timeout-minutes: 15
