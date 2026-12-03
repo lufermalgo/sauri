@@ -27,6 +27,7 @@ Owner intends public Chrome Web Store distribution; owner handles registration, 
 ## Version history
 | Version | Date | Changes | Status |
 | --- | --- | --- | --- |
+| 0.9.4 | 2026-12-03 | Texts name the computer's operating system (macOS, Windows or Linux) instead of assuming macOS, now that the desktop app runs on all three. No permission or manifest change besides the version. | Draft |
 | 0.9.2 | 2026-11-19 | Finds the desktop app on its new port 41750 and, during the transition, on 8000. Adds the host pattern `http://localhost:41750/*`: same host as before, so Chrome shows no new permission warning (see the permission documents). | Draft |
 | 0.9.1 | 2026-11-18 | Automatic desktop pairing without sign-in; offline queue retained; notifications permission removed. | Draft |
 
