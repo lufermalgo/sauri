@@ -22,6 +22,7 @@ import stat
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Final
@@ -295,10 +296,53 @@ def _watch_stdin(on_eof: Callable[[], None]) -> None:
 
     def wait() -> None:
         try:
-            while stream is not None and stream.read(4096):
-                pass
+            if stream is not None and not _wait_for_pipe_end(stream.fileno()):
+                while stream.read(4096):
+                    pass
         except (OSError, ValueError):
             pass
         on_eof()
 
     threading.Thread(target=wait, name="stop-on-stdin-eof", daemon=True).start()
+
+
+if sys.platform == "win32":
+    _ERROR_BROKEN_PIPE: Final = 109
+    _ERROR_NO_DATA: Final = 232
+    _PIPE_POLL_SECONDS: Final = 0.2
+
+    _kernel32.PeekNamedPipe.argtypes = [
+        wintypes.HANDLE, wintypes.LPVOID, wintypes.DWORD, wintypes.LPDWORD, wintypes.LPDWORD, wintypes.LPDWORD,
+    ]
+    _kernel32.PeekNamedPipe.restype = wintypes.BOOL
+
+    def _wait_for_pipe_end(fd: int) -> bool:
+        """Return when the pipe on ``fd`` is closed; False at once when ``fd`` is not a pipe.
+
+        Never a blocking read: on the libuv named pipe the app gives as stdin, a pending read makes
+        GetFileInformationByHandle, SetFilePointerEx and GetFileSizeEx on it wait, and a DLL loaded meanwhile queries
+        them under the loader lock, so the whole process hangs (the speaker engine importing numpy). Peeking does not
+        wait as long as no read is pending.
+        """
+        handle = msvcrt.get_osfhandle(fd)
+        first = True
+        while True:
+            available = wintypes.DWORD()
+            if not _kernel32.PeekNamedPipe(handle, None, 0, None, ctypes.byref(available), None):
+                error = ctypes.get_last_error()
+                if error in (_ERROR_BROKEN_PIPE, _ERROR_NO_DATA):
+                    return True
+                if first:
+                    return False
+                raise OSError(error, "PeekNamedPipe failed")
+            first = False
+            if available.value:
+                os.read(fd, available.value)  # only what is there: returns at once
+            else:
+                time.sleep(_PIPE_POLL_SECONDS)
+
+else:
+
+    def _wait_for_pipe_end(fd: int) -> bool:
+        """Elsewhere a blocking read does not hold the process up: the caller reads until the end."""
+        return False
