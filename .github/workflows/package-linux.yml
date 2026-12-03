@@ -14,6 +14,7 @@ on:
       - desktop/scripts/package-appimage.mjs
       - desktop/scripts/e2e-linux.mjs
       - desktop/scripts/e2e-linux-container.sh
+      - desktop/scripts/e2e-next-appimage.mjs
       - desktop/scripts/stage.mjs
       - desktop/electron-builder.json
       - desktop/src/main/platform/linux.ts
@@ -171,7 +172,7 @@ jobs:
       - name: Install what an Ubuntu desktop already has (FUSE 3, a display)
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q fuse3 xvfb
+          sudo apt-get install -y -q fuse3 xvfb squashfs-tools
           test -e /dev/fuse
       - name: Extract a copy for the engine evidence (the running app uses its own mount)
         working-directory: ${{ runner.temp }}
@@ -205,6 +206,28 @@ jobs:
           export SAURI_E2E_HOME="$RUNNER_TEMP/session-stop-home" SAURI_E2E_APP="$APPIMAGE_FILE"
           mkdir -p "$SAURI_E2E_HOME"
           xvfb-run -a node desktop/scripts/e2e-linux.mjs
+      - name: "The AppImage updates itself: a newer one from a loopback release feed replaces its file and opens"
+        env:
+          SAURI_E2E_FIXTURE: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.opus
+          SAURI_E2E_SCRIPT: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.txt
+          SAURI_E2E_LABEL: AppImage on ubuntu-22.04, self-update
+          SAURI_E2E_CASE: update
+          SAURI_E2E_APPIMAGE_MOUNT: "1"
+        run: |
+          # The same app declaring a newer version, built from this run's AppImage (test only, never published).
+          cp -a "$RUNNER_TEMP/squashfs-root" "$RUNNER_TEMP/next-root"
+          next="$(node desktop/scripts/e2e-next-appimage.mjs "$APPIMAGE_FILE" "$RUNNER_TEMP/next-root" "$RUNNER_TEMP/next")"
+          rm -rf "$RUNNER_TEMP/next-root"
+          # The person's copy, in a folder they own; the run's file stays for the test below.
+          mkdir -p "$RUNNER_TEMP/Apps"
+          cp "$APPIMAGE_FILE" "$RUNNER_TEMP/Apps/"
+          export SAURI_E2E_APP="$RUNNER_TEMP/Apps/$(basename "$APPIMAGE_FILE")"
+          export SAURI_E2E_UPDATE="$RUNNER_TEMP/next/Sauri-$next-linux-x86_64.AppImage"
+          export SAURI_E2E_HOME="$RUNNER_TEMP/update-home"
+          mkdir -p "$SAURI_E2E_HOME"
+          xvfb-run -a node desktop/scripts/e2e-linux.mjs
+          ! grep -q '/.mount_Sauri' /proc/mounts
+          test ! -e "$RUNNER_TEMP/Apps/.$(basename "$APPIMAGE_FILE")-previous"
       - name: Process the synthetic recording end to end on the CPU
         env:
           SAURI_E2E_FIXTURE: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.opus
@@ -233,6 +256,9 @@ jobs:
             ${{ runner.temp }}/session-stop-home/e2e-report.json
             ${{ runner.temp }}/session-stop-home/app.log
             ${{ runner.temp }}/session-stop-home/.local/state/sauri/logs
+            ${{ runner.temp }}/update-home/e2e-report.json
+            ${{ runner.temp }}/update-home/app.log
+            ${{ runner.temp }}/update-home/.local/state/sauri/logs
           retention-days: 7
 
   appimage-distros:

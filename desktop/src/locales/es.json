@@ -213,7 +213,7 @@
   "update.failed.processing_other": "Hay {count} reuniones procesándose. Cuando terminen, vuelve a intentarlo.",
   "update.failed.not_writable": "Sauri no puede reemplazarse en la carpeta donde está. Abre el archivo {path}, arrastra la Sauri que aparece a Aplicaciones y ábrela otra vez.",
   "update.failed.not_writable.windows": "Sauri no puede reemplazarse en la carpeta donde está. Abre el archivo {path}, sigue los pasos para instalar la versión nueva y abre Sauri otra vez.",
-  "update.failed.not_writable.linux": "Sauri no puede reemplazarse en la carpeta donde está. Instala el archivo {path} y abre Sauri otra vez.",
+  "update.failed.not_writable.linux": "Sauri no puede reemplazarse en la carpeta donde está. La versión nueva está en {path}: cópiala donde guardas tus aplicaciones, permite ejecutarla como programa y ábrela.",
   "update.failed.migration_failed": "La base de datos no se pudo preparar para la versión nueva. Restauramos la copia: sigues con la versión actual y tus datos no cambiaron.",
   "update.failed.generic": "No pudimos instalar la actualización. Sigues con la versión actual y tus datos no cambiaron.",
   "error.migration": "No pudimos preparar la base de datos para esta versión de Sauri ({code}). No se inició nada; abre los registros para ver el detalle.",

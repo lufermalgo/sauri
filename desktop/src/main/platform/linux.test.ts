@@ -6,7 +6,7 @@ import { defaultFolders } from "../paths.ts";
 import { portPlan } from "../ports.ts";
 import { apiSpec, databaseUrl, engineEnv, postgresSpec, type ServiceContext } from "../services.ts";
 import { internalPaths, withinOwnedRoots } from "../uninstall.ts";
-import { AUTOSTART_FILE, autostartEntry, linux, xdgBases } from "./linux.ts";
+import { AUTOSTART_FILE, autostartEntry, linux, linuxUpdate, xdgBases } from "./linux.ts";
 import { PlatformError } from "./types.ts";
 
 const p = path.posix;
@@ -146,18 +146,20 @@ describe("linux open at login", () => {
   posixHost("starts the AppImage file at login, not its temporary mount", () => {
     const config = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-autostart-"));
     vi.stubEnv("XDG_CONFIG_HOME", config);
-    vi.stubEnv("APPIMAGE", "/home/user/Apps/Sauri-0.3.0-linux-x86_64.AppImage");
+    const appImage = path.join(config, "Sauri-0.3.0-linux-x86_64.AppImage");
+    fs.writeFileSync(appImage, "app");
+    vi.stubEnv("APPIMAGE", appImage);
     linux.setLaunchAtLogin(true, { setLoginItemSettings: vi.fn() });
     const entry = fs.readFileSync(path.join(config, "autostart", AUTOSTART_FILE), "utf8");
-    expect(entry).toContain('Exec="/home/user/Apps/Sauri-0.3.0-linux-x86_64.AppImage"');
+    expect(entry).toContain(`Exec="${appImage}"`);
     expect(entry).not.toContain(process.execPath);
     fs.rmSync(config, { recursive: true, force: true });
   });
 });
 
 describe("linux updates", () => {
-  it("names the .deb and never swaps an app in place", () => {
-    expect(linux.update.assetName("0.3.0")).toBe("Sauri-0.3.0-linux-amd64.deb");
-    expect(() => linux.update.swap("/opt/Sauri", "/tmp/staged")).toThrow(PlatformError);
+  it("installed from the .deb, names the .deb and never swaps an app in place", () => {
+    expect(linuxUpdate({}).assetName("0.3.0")).toBe("Sauri-0.3.0-linux-amd64.deb");
+    expect(() => linuxUpdate({}).swap("/opt/Sauri", "/tmp/staged")).toThrow(PlatformError);
   });
 });

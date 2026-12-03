@@ -33,13 +33,14 @@ export function startAfterExit(command: AfterExitCommand): string {
 export function run(
   command: string,
   args: string[],
-  opts: { windowsHide?: boolean; env?: NodeJS.ProcessEnv } = {},
+  opts: { windowsHide?: boolean; env?: NodeJS.ProcessEnv; cwd?: string } = {},
 ): Promise<{ code: number | null; stdout: string }> {
   return new Promise((resolve) => {
     const child = spawn(command, args, {
       stdio: ["ignore", "pipe", "ignore"],
       ...(opts.windowsHide ? { windowsHide: true } : {}),
       ...(opts.env ? { env: opts.env } : {}),
+      ...(opts.cwd ? { cwd: opts.cwd } : {}),
     });
     const out: Buffer[] = [];
     child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
