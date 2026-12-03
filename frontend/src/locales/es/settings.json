@@ -207,10 +207,13 @@
     "upToDate": "Tienes la versión más reciente.",
     "ready": "Sauri {{version}} está descargada y comprobada. Al reiniciar, Sauri guarda una copia de tu base de datos, la prepara para la versión nueva y se abre otra vez. Si algo falla, todo queda como estaba.",
     "ready_linux": "Sauri {{version}} está descargada y comprobada. Al instalarla, Sauri se cerrará y se abrirá el instalador de tu sistema, que te pedirá tu contraseña. Cuando termine, abre Sauri otra vez. Tus reuniones se conservan.",
+    "ready_windows": "Sauri {{version}} está descargada y comprobada. Al instalarla, Sauri se cerrará y se abrirá su instalador. Cuando termine, Sauri se abre con la versión nueva. Tus reuniones se conservan.",
     "apply": "Reiniciar y actualizar a {{version}}",
     "apply_linux": "Instalar Sauri {{version}}",
+    "apply_windows": "Instalar Sauri {{version}}",
     "applying": "Instalando Sauri {{version}}. Sauri se cerrará y se abrirá sola en unos segundos…",
     "applying_linux": "Abriendo el instalador de Sauri {{version}}. Sauri se cerrará; cuando el instalador termine, ábrela otra vez.",
+    "applying_windows": "Abriendo el instalador de Sauri {{version}}. Sauri se cerrará y se abrirá otra vez cuando el instalador termine.",
     "checkFailed": "No pudimos buscar actualizaciones ahora. Lo intentaremos más tarde.",
     "errors": {
       "processing_one": "Hay {{count}} reunión procesándose. Cuando termine, vuelve a intentarlo.",

@@ -12,6 +12,7 @@ import { PlatformError } from "./types.ts";
 const p = path.posix;
 const HOME = "/home/ana";
 const RUNTIME = "/opt/Sauri/resources/runtime";
+const posixHost = it.runIf(process.platform !== "win32");
 
 describe("linux platform paths", () => {
   it("keeps config, data, logs and cache in the XDG defaults", () => {
@@ -95,7 +96,8 @@ describe("linux services", () => {
     for (const key of ["LD_PRELOAD", "PYTHONPATH", "SECRET_TOKEN"]) expect(env[key]).toBeUndefined();
   });
 
-  it("keeps PostgreSQL on a private socket and stops services by process group", () => {
+  // The service code joins runtime paths with the host's path module: Linux values only come out on a POSIX host.
+  posixHost("keeps PostgreSQL on a private socket and stops services by process group", () => {
     const ctx = context();
     expect(databaseUrl(ctx)).toContain(`host=${encodeURIComponent(ctx.paths.runDir)}`);
     expect(postgresSpec(ctx).command).toBe(`${RUNTIME}/pg/bin/postgres`);
@@ -104,12 +106,13 @@ describe("linux services", () => {
     expect(linux.killGroupAfterExit).toBe(true);
   });
 
-  it("points the speaker engine at the ONNX models its component carries", () => {
+  posixHost("points the speaker engine at the ONNX models its component carries", () => {
     const ctx = context();
     expect(engineEnv(ctx, "diar").SAURI_DIAR_ONNX_MODELS).toBe(`${ctx.paths.componentsDir}/diar/sauri-onnx-models`);
   });
 
-  it("reads a process's command line", async () => {
+  // Reads the process table the POSIX way.
+  posixHost("reads a process's command line", async () => {
     expect(await linux.commandLine(process.pid)).not.toBe("");
     expect(await linux.commandLine(-1)).toBe("");
   });
@@ -125,7 +128,8 @@ describe("linux open at login", () => {
     expect(autostartEntry("/opt/Sauri/sauri")).toContain("Type=Application");
   });
 
-  it("writes and removes the XDG autostart entry", () => {
+  // XDG variables must be POSIX absolute paths; on Windows the entry would land in the runner's real home.
+  posixHost("writes and removes the XDG autostart entry", () => {
     const config = fs.mkdtempSync(path.join(os.tmpdir(), "sauri-autostart-"));
     vi.stubEnv("XDG_CONFIG_HOME", config);
     const file = path.join(config, "autostart", AUTOSTART_FILE);

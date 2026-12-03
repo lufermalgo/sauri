@@ -1,5 +1,6 @@
 // Loopback ports (Requirement 3.6) and the check that none is taken before anything starts (3.7).
 import net from "node:net";
+import { currentPlatform, type Platform, type PortRange } from "./platform/index.ts";
 
 /**
  * Base of the installed app's block (41750–41755): uncommon, so it does not collide with the usual development
@@ -57,4 +58,22 @@ export async function isPortFree(port: number, host = "127.0.0.1"): Promise<bool
 export async function busyPorts(ports: number[], host = "127.0.0.1"): Promise<number[]> {
   const free = await Promise.all(ports.map((port) => isPortFree(port, host)));
   return ports.filter((_, index) => !free[index]);
+}
+
+/** The ports of `ports` that fall inside one of `ranges` (both ends included). */
+export function portsInRanges(ports: number[], ranges: PortRange[]): number[] {
+  return ports.filter((port) => ranges.some((range) => port >= range.start && port <= range.end));
+}
+
+/**
+ * Ports Sauri cannot use: taken by another program, or reserved by the system (Windows keeps ranges for Hyper-V and
+ * others even while nothing listens there). Sorted, each once.
+ */
+export async function unavailablePorts(
+  ports: number[],
+  platform: Platform = currentPlatform(),
+  host = "127.0.0.1",
+): Promise<number[]> {
+  const [busy, ranges] = await Promise.all([busyPorts(ports, host), platform.excludedPortRanges?.() ?? []]);
+  return [...new Set([...busy, ...portsInRanges(ports, ranges)])].sort((a, b) => a - b);
 }

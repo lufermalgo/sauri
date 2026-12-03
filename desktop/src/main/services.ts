@@ -7,7 +7,8 @@ import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import { type AppPaths, ensurePrivateDir, pgDataDir, socketPath, type UserFolders } from "./paths.ts";
-import { currentPlatform, type Platform } from "./platform/index.ts";
+import { currentPlatform, hideWindow, type Platform } from "./platform/index.ts";
+import { run } from "./platform/run.ts";
 import type { ServicesStatus } from "../shared/portal-api.ts";
 import { type PortPlan, portsToCheck } from "./ports.ts";
 import { loopbackDownloadEnv, releasesRepo } from "./releases.ts";
@@ -83,10 +84,30 @@ export function postgresPort(ports: PortPlan, platform: Platform = currentPlatfo
 }
 
 /** Ports that must be free before anything starts: the block, plus PostgreSQL's when it listens on TCP. */
-export function startupPortsToCheck(ports: PortPlan, platform: Platform = currentPlatform()): number[] {
+export function startupPortsToCheck(
+  ports: PortPlan,
+  platform: Platform = currentPlatform(),
+  opts: { ownDatabaseRunning?: boolean } = {},
+): number[] {
   const list = portsToCheck(ports);
-  if (platform.database.transport !== "tcp") return list;
+  // Our own PostgreSQL, still up after the first-run setup, holds its port: that is not another program.
+  if (platform.database.transport !== "tcp" || opts.ownDatabaseRunning) return list;
   return [...list, postgresPort(ports, platform)].sort((a, b) => a - b);
+}
+
+/**
+ * Windows: whether our PostgreSQL is still running, left by a Sauri that crashed (its server outlives it). pg_ctl asks
+ * the postmaster itself; the watcher then stops it and starts a fresh one, so its port is not someone else's.
+ */
+export async function databaseLeftRunning(
+  ctx: ServiceContext,
+  runCommand: typeof run = run,
+): Promise<boolean> {
+  if (platformOf(ctx).database.transport !== "tcp") return false;
+  const pgdata = pgDataDir(ctx.folders);
+  if (!fs.existsSync(path.join(pgdata, "postmaster.pid"))) return false;
+  const status = await runCommand(exe(ctx, ["pg", "bin"], "pg_ctl"), ["status", "-D", pgdata], { windowsHide: true });
+  return status.code === 0;
 }
 
 /** Fails with `socket_path_too_long` when the platform's PostgreSQL socket would not fit; TCP has no such limit. */
@@ -264,6 +285,8 @@ export function engineEnv(ctx: ServiceContext, name: EngineName): Record<string,
   } else {
     env.SAURI_ENGINE_TOKEN_FILE = secretFile(paths, "engine_token");
   }
+  // The two engines that read provider keys learn where the platform keeps them (Windows: DPAPI files).
+  if (name === "host" || name === "llm") Object.assign(env, platformOf(ctx).providerSecretsEnv?.(paths) ?? {});
   if (name === "asr") {
     env.WHISPER_CLI = whisperTool(ctx, "whisper-cli");
     env.SAURI_ASR_VAD_CLI = whisperTool(ctx, "whisper-vad-speech-segments");
@@ -295,28 +318,55 @@ function postgresListenArgs(ctx: ServiceContext): string[] {
   return ["-k", ctx.paths.runDir, "-p", port, "-c", "listen_addresses=", "-c", "unix_socket_permissions=0700"];
 }
 
+/** Where the PostgreSQL watcher is (dist/pg-watch.cjs, next to the bundled main process). */
+export const PG_WATCH_SCRIPT = path.join(import.meta.dirname, "pg-watch.cjs");
+
 export function postgresSpec(ctx: ServiceContext): ServiceSpec {
   const pgdata = pgDataDir(ctx.folders);
   const listen = postgresListenArgs(ctx);
   const env = baseEnv(ctx);
-  return {
+  const common = {
     name: "postgres",
-    command: exe(ctx, ["pg", "bin"], "postgres"),
-    args: ["-D", pgdata, ...listen],
     env,
     logFile: path.join(ctx.paths.logsDir, "postgres.log"),
     pidFile: path.join(ctx.paths.runDir, "postgres.pid"),
     processMarker: pgdata,
     health: () =>
-      commandHealth(exe(ctx, ["pg", "bin"], "pg_isready"), ["-q", ...postgresAddressArgs(ctx), "-U", DB_USER, "-d", "postgres"], env),
-    // SIGINT is PostgreSQL's fast shutdown; only the postmaster is signalled.
-    stopSignal: "SIGINT",
+      commandHealth(
+        exe(ctx, ["pg", "bin"], "pg_isready"),
+        ["-q", ...postgresAddressArgs(ctx), "-U", DB_USER, "-d", "postgres"],
+        env,
+        platformOf(ctx),
+      ),
     stopTimeoutMs: 30_000,
     killGroup: false,
-    // Windows has no signals: the same fast shutdown through pg_ctl.
-    ...(platformOf(ctx).database.transport === "tcp"
-      ? { stopCommand: { command: exe(ctx, ["pg", "bin"], "pg_ctl"), args: ["stop", "-D", pgdata, "-m", "fast", "-w"], env } }
-      : {}),
+  };
+  if (platformOf(ctx).database.transport !== "tcp") {
+    // SIGINT is PostgreSQL's fast shutdown; only the postmaster is signalled.
+    return { ...common, command: exe(ctx, ["pg", "bin"], "postgres"), args: ["-D", pgdata, ...listen], stopSignal: "SIGINT" };
+  }
+  // Windows: PostgreSQL will not run under an elevated token, and only pg_ctl drops it; pg_ctl exits once the server
+  // is up, so the supervised process is a watcher that starts the server through it and waits for it (pg-watch.ts).
+  const pgCtl = exe(ctx, ["pg", "bin"], "pg_ctl");
+  const serverLogs = path.join(ctx.paths.logsDir, "postgres");
+  const options = [
+    ...listen,
+    // The server's own log, rotated daily over a week, under Sauri's logs (one file per weekday, overwritten).
+    "-c", "logging_collector=on",
+    "-c", `"log_directory=${serverLogs.replace(/\\/g, "/")}"`,
+    "-c", "log_filename=postgresql-%a.log",
+    "-c", "log_rotation_age=1440",
+    "-c", "log_rotation_size=0",
+    "-c", "log_truncate_on_rotation=on",
+  ].join(" ");
+  const config = { pgCtl: [pgCtl], postgres: exe(ctx, ["pg", "bin"], "postgres"), pgdata, options, startLog: path.join(serverLogs, "start.log") };
+  return {
+    ...common,
+    command: process.execPath,
+    args: [PG_WATCH_SCRIPT, JSON.stringify(config)],
+    env: { ...env, ELECTRON_RUN_AS_NODE: "1" },
+    stopCommand: { command: pgCtl, args: ["stop", "-D", pgdata, "-m", "fast", "-w"], env },
+    forceStopCommand: { command: pgCtl, args: ["stop", "-D", pgdata, "-m", "immediate", "-w"], env },
   };
 }
 
@@ -598,11 +648,16 @@ export function enginePlans(ctx: ServiceContext, names: readonly EngineName[] = 
 export function runOnce(
   command: string,
   args: string[],
-  opts: { env: Record<string, string>; cwd?: string; log: RotatingLog; timeoutMs?: number },
+  opts: { env: Record<string, string>; cwd?: string; log: RotatingLog; timeoutMs?: number; platform?: Platform },
 ): Promise<{ code: number | null; stdout: string }> {
   return new Promise((resolve) => {
     opts.log.line(`running ${path.basename(command)} ${args[0] ?? ""}`);
-    const child = spawn(command, args, { env: opts.env, cwd: opts.cwd, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(command, args, {
+      env: opts.env,
+      cwd: opts.cwd,
+      stdio: ["ignore", "pipe", "pipe"],
+      ...hideWindow(opts.platform ?? currentPlatform()),
+    });
     const out: Buffer[] = [];
     child.stdout.on("data", (chunk: Buffer) => {
       out.push(chunk);
@@ -621,6 +676,16 @@ export function runOnce(
     });
   });
 }
+
+/**
+ * Over TCP only the `sauri` role may connect, only from 127.0.0.1 and only with its password (design D6): initdb's
+ * own file also allows every role, IPv6 and replication.
+ */
+export const TCP_PG_HBA = [
+  "# Written by Sauri: only the sauri role, only from this computer, only with its password.",
+  `host all ${DB_USER} ${PG_TCP_HOST}/32 scram-sha-256`,
+  "",
+].join("\n");
 
 /** `initdb` into a temporary folder renamed at the end: an interrupted run never leaves a half cluster. */
 export async function initDatabase(ctx: ServiceContext, log: RotatingLog): Promise<void> {
@@ -642,9 +707,10 @@ export async function initDatabase(ctx: ServiceContext, log: RotatingLog): Promi
       "UTF8",
       "--no-locale",
     ],
-    { env: baseEnv(ctx), log },
+    { env: baseEnv(ctx), log, platform: platformOf(ctx) },
   );
   if (result.code !== 0) throw new CoreError("initdb_failed");
+  if (platformOf(ctx).database.transport === "tcp") fs.writeFileSync(path.join(staging, "pg_hba.conf"), TCP_PG_HBA);
   fs.rmSync(pgdata, { recursive: true, force: true });
   fs.renameSync(staging, pgdata);
 }
@@ -656,14 +722,19 @@ function pgClientEnv(ctx: ServiceContext): Record<string, string> {
 /** Creates the `sauri` database on first use, then applies the Alembic chain. */
 export async function prepareDatabase(ctx: ServiceContext, log: RotatingLog): Promise<void> {
   const server = [...postgresAddressArgs(ctx), "-U", DB_USER];
+  const platform = platformOf(ctx);
   const exists = await runOnce(
     exe(ctx, ["pg", "bin"], "psql"),
     [...server, "-d", "postgres", "-tAc", `SELECT 1 FROM pg_database WHERE datname = '${DB_NAME}'`],
-    { env: pgClientEnv(ctx), log },
+    { env: pgClientEnv(ctx), log, platform },
   );
   if (exists.code !== 0) throw new CoreError("database_unreachable");
   if (exists.stdout.trim() !== "1") {
-    const created = await runOnce(exe(ctx, ["pg", "bin"], "createdb"), [...server, DB_NAME], { env: pgClientEnv(ctx), log });
+    const created = await runOnce(exe(ctx, ["pg", "bin"], "createdb"), [...server, DB_NAME], {
+      env: pgClientEnv(ctx),
+      log,
+      platform,
+    });
     if (created.code !== 0) throw new CoreError("createdb_failed");
   }
   const migrated = await runOnce(python(ctx), ["-m", "alembic", "upgrade", "head"], {
@@ -671,6 +742,7 @@ export async function prepareDatabase(ctx: ServiceContext, log: RotatingLog): Pr
     cwd: backendDir(ctx),
     log,
     timeoutMs: 600_000,
+    platform,
   });
   if (migrated.code !== 0) throw new CoreError("migration_failed");
 }
@@ -683,6 +755,7 @@ export async function bootstrapLocalUser(ctx: ServiceContext, name: string, log:
     env: coreEnv(ctx, { api: false }),
     cwd: backendDir(ctx),
     log,
+    platform: platformOf(ctx),
   });
   const id = result.stdout.trim().split("\n").pop() ?? "";
   if (result.code !== 0 || !UUID.test(id)) throw new CoreError("bootstrap_failed");
