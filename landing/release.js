@@ -160,7 +160,6 @@
     each("[data-platform-sha-value]", function (node) { node.textContent = release.sha256; }, card);
     show("[data-platform-sha]", release.ready && Boolean(release.sha256), card);
   });
-  if (visitor) show('[data-os-here="' + visitor + '"]', true);
 
   // The split buttons: the main part downloads the visitor's system (the Mac when the visitor's system is not out
   // yet, or is unknown); the chevron opens a menu with every system.

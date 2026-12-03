@@ -431,10 +431,6 @@ code { font-family: var(--lp-font-mono); font-size: 0.88em; padding: 2px 6px; bo
 .os-tab__name .icon { color: var(--ds-accent-text); }
 .os-tab__status { color: var(--ds-fg-subtle); font-size: var(--lp-text-xs); line-height: 1.3; }
 .os-tab[aria-selected="true"] .os-tab__status { color: var(--ds-fg-muted); }
-.os-tab__here {
-  position: absolute; top: calc(-1 * var(--lp-3)); left: 50%; transform: translateX(-50%); padding: 0 var(--lp-2); border-radius: var(--lp-pill);
-  background: var(--ds-accent); color: var(--ds-accent-fg); font-size: 0.6875rem; font-weight: 650; line-height: 1.6; white-space: nowrap;
-}
 @media (max-width: 419px) { .os-tab__name .icon { display: none; } }
 .os-panel { display: grid; gap: var(--lp-5); }
 .os-panel:focus-visible { border-radius: var(--lp-radius); }
