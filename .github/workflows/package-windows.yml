@@ -358,32 +358,49 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
-      # The speaker engine's start (stdin watcher, keep-awake, UMAP warmup) outside the app, from Node with a stdin
-      # pipe held open as the app holds it; then the same without the stdin watcher. Python stacks every minute.
+      # The speaker engine's start outside the app, from Node with a stdin pipe held open as the app holds it, three
+      # ways: no stdin watcher, the watcher the engines use (sauri_engine_common), and the former blocking read.
+      # Python stacks every minute; Node ends a variant still running after 4 minutes.
       - name: Warm up the speaker engine as the app starts it
         if: matrix.account == 'administrator'
-        timeout-minutes: 20
+        timeout-minutes: 25
         shell: pwsh
         env:
           WARMUP: |
             import faulthandler, os, sys, threading, time
             faulthandler.dump_traceback_later(60, repeat=True)
-            def give_up():
-                print('no warmup after 300 s; stacks:', flush=True)
-                faulthandler.dump_traceback(all_threads=True)
-                os._exit(3)
-            threading.Timer(300, give_up).start()
-            if sys.argv[1] == 'watcher':
+            variant = sys.argv[1]
+            print(variant, 'started', flush=True)
+            if variant == 'engines':
                 os.environ['SAURI_STOP_ON_STDIN_EOF'] = '1'
                 from sauri_engine_common.portable import watch_stdin_for_shutdown
                 watch_stdin_for_shutdown()
+            elif variant == 'blocking':
+                def read():
+                    while sys.stdin.buffer.read(4096):
+                        pass
+                threading.Thread(target=read, daemon=True).start()
+            time.sleep(0.5)
+            if sys.platform == 'win32':
+                import ctypes, msvcrt
+                probe = threading.Thread(target=lambda: ctypes.windll.kernel32.GetFileType(msvcrt.get_osfhandle(0)), daemon=True)
+                probe.start(); probe.join(10)
+                print(variant, 'GetFileType', 'blocked' if probe.is_alive() else 'answered', flush=True)
+            t = time.monotonic()
+            import numpy
+            print(variant, 'numpy imported in', round(time.monotonic() - t, 1), 's', flush=True)
             from sauri_engine_common.keep_awake import KeepAwake
             from onnx_diarizer import OnnxDiarizer
             t = time.monotonic()
             with KeepAwake():
                 OnnxDiarizer(mer_cos=0.78, min_duration_on=0.0, min_duration_off=0.0, warmup=True)
-            print(sys.argv[1], 'warmup', round(time.monotonic() - t, 1), 's', flush=True)
+            print(variant, 'warmup', round(time.monotonic() - t, 1), 's', flush=True)
             os._exit(0)
+          RUNNER: |
+            const [py, variant] = process.argv.slice(1);
+            const child = require("child_process").spawn(py, ["-c", process.env.WARMUP, variant], { stdio: ["pipe", "inherit", "inherit"], windowsHide: true });
+            const timer = setTimeout(() => { console.log(`${variant}: still running after 240 s, ended`); child.kill(); }, 240_000);
+            child.on("exit", (code) => { clearTimeout(timer); process.exit(code ?? 1); });
         run: |
           $py = "$env:LOCALAPPDATA\Programs\Sauri\resources\runtime\python\python.exe"
           $comp = "$env:RUNNER_TEMP\diar\diar"
@@ -391,13 +408,14 @@ jobs:
           $env:PYTHONNOUSERSITE = "1"; $env:PYTHONUNBUFFERED = "1"; $env:PYTHONUTF8 = "1"
           $env:SAURI_DIAR_ONNX_MODELS = "$comp\sauri-onnx-models"
           $failed = 0
-          foreach ($variant in "watcher", "plain") {
+          foreach ($variant in "none", "engines", "blocking") {
             $env:NUMBA_CACHE_DIR = "$env:RUNNER_TEMP\numba-$variant"
             $env:PYTHONPYCACHEPREFIX = "$env:RUNNER_TEMP\pycache-$variant"
             Write-Output "--- $variant"
-            # A libuv pipe on stdin, kept open until Python exits: what the app gives its services.
-            node -e "const c = require('child_process').spawn(process.argv[1], ['-c', process.env.WARMUP, process.argv[2]], { stdio: ['pipe', 'inherit', 'inherit'], windowsHide: true }); c.on('exit', (code) => process.exit(code ?? 1));" $py $variant
-            if ($LASTEXITCODE -ne 0) { $failed = 1; Write-Output "$variant ended with $LASTEXITCODE" }
+            node -e $env:RUNNER $py $variant
+            # The former blocking read is expected to hang; the other two must finish.
+            if ($LASTEXITCODE -ne 0 -and $variant -ne "blocking") { $failed = 1 }
+            Write-Output "$variant ended with $LASTEXITCODE"
           }
           exit $failed
       # The PostgreSQL watcher against the installed runtime's real PostgreSQL: stale pid files and crashes.
