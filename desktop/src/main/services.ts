@@ -12,6 +12,7 @@ import { run } from "./platform/run.ts";
 import type { ServicesStatus } from "../shared/portal-api.ts";
 import { type PortPlan, portsToCheck } from "./ports.ts";
 import { loopbackDownloadEnv, releasesRepo } from "./releases.ts";
+import { databaseReadiness } from "./pg-watch.ts";
 import { commandHealth, httpHealth, RotatingLog, type ServiceSpec, Supervisor } from "./supervisor.ts";
 
 /** Over a socket PostgreSQL listens on no TCP port; the number only names its socket file. */
@@ -359,9 +360,11 @@ export function postgresSpec(ctx: ServiceContext): ServiceSpec {
     "-c", "log_rotation_size=0",
     "-c", "log_truncate_on_rotation=on",
   ].join(" ");
-  const config = { pgCtl: [pgCtl], postgres: exe(ctx, ["pg", "bin"], "postgres"), pgdata, options, startLog: path.join(serverLogs, "start.log") };
+  const readyFile = path.join(ctx.paths.runDir, "postgres.ready");
+  const config = { pgCtl: [pgCtl], postgres: exe(ctx, ["pg", "bin"], "postgres"), pgdata, options, startLog: path.join(serverLogs, "start.log"), readyFile };
   return {
     ...common,
+    health: databaseReadiness(common.health, { readyFile, pidFile: common.pidFile }),
     command: process.execPath,
     args: [PG_WATCH_SCRIPT, JSON.stringify(config)],
     env: { ...env, ELECTRON_RUN_AS_NODE: "1" },

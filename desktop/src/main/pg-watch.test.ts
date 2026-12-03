@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isOurPostmaster, prepareStartLog, readPostmasterPid, watch, type WatchConfig, type WatchDeps } from "./pg-watch.ts";
+import { databaseReadiness, isOurPostmaster, prepareStartLog, readPostmasterPid, watch, type WatchConfig, type WatchDeps } from "./pg-watch.ts";
 import { Supervisor } from "./supervisor.ts";
 
 let dir: string;
@@ -287,6 +287,35 @@ describe("pg-watch with real processes", () => {
           throw new Error(`${error.message}\nsupervisor: ${supervisor.state}\ncalls: ${calls(ours).join(", ")}\nlog:\n${log() || "(none)"}`);
         });
       expect(calls(ours)).toEqual(["start", "start"]);
+    } finally {
+      await supervisor.stop();
+    }
+  }, 60_000);
+
+  it("after a Sauri crash, the database counts as ready only once the watcher has replaced the server left running", async () => {
+    // The server left behind still answers (pg_isready), but the watcher is about to stop it in order: services that
+    // connect to it now lose their connections.
+    expect(pgCtl(ours, "start")).toBe(0);
+    const left = pidOf(ours) as number;
+    const run = path.join(dir, "run");
+    fs.mkdirSync(run, { recursive: true });
+    const files = { readyFile: path.join(run, "postgres.ready"), pidFile: path.join(run, "postgres.pid") };
+    const supervisor = new Supervisor(
+      {
+        name: "postgres",
+        command: process.execPath,
+        args: [...typescript, runner, JSON.stringify({ ...config(), readyFile: files.readyFile })],
+        env: { ...process.env } as Record<string, string>,
+        logFile: path.join(dir, "postgres.log"),
+        pidFile: files.pidFile,
+        health: databaseReadiness(async () => pgCtl(ours, "status") === 0, files),
+      },
+      { healthIntervalMs: 20, readyAfterMs: 100, initialBackoffMs: 50 },
+    );
+    try {
+      await supervisor.start();
+      expect(await supervisor.waitReady(20_000)).toBe(true);
+      expect([pidOf(ours) !== left, pgCtl(ours, "status")]).toEqual([true, 0]);
     } finally {
       await supervisor.stop();
     }

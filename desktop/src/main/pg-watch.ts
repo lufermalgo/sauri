@@ -16,6 +16,8 @@ export interface WatchConfig {
   options: string;
   /** pg_ctl's own output and the server's until its log collector starts; emptied before each start. */
   startLog: string;
+  /** Written with this watcher's PID once its own start succeeded: how the app knows the server is the one it started. */
+  readyFile?: string;
   pollMs?: number;
 }
 
@@ -28,6 +30,8 @@ export interface WatchDeps {
   processCommand(pid: number): string | null;
   sleep(ms: number): Promise<void>;
   log(line: string): void;
+  /** Tells the app this start succeeded. */
+  started?(): void;
 }
 
 /** The first two lines of postmaster.pid: the postmaster's PID and its data directory. */
@@ -94,6 +98,7 @@ export async function watch(config: WatchConfig, deps: WatchDeps): Promise<numbe
     return 1;
   }
   deps.log(`server running (PID ${started.pid})`);
+  deps.started?.();
   while (running()) await deps.sleep(config.pollMs ?? 2000);
   // A clean shutdown removes postmaster.pid; a crash leaves it.
   const clean = deps.readFile(pidFile) === null;
@@ -144,6 +149,9 @@ function liveDeps(config: WatchConfig): WatchDeps {
     },
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     log: (line) => console.log(`[pg-watch] ${line}`),
+    started() {
+      if (config.readyFile) fs.writeFileSync(config.readyFile, `${process.pid}\n`);
+    },
   };
 }
 
@@ -172,4 +180,11 @@ export function prepareStartLog(file: string): string {
   } catch {
     return file.replace(/(\.log)?$/, `-${process.pid}.log`);
   }
+}
+
+/**
+ * Whether the database is ready for the app's other services. `isReady` asks the server itself (pg_isready).
+ */
+export function databaseReadiness(isReady: () => Promise<boolean>, _files: { readyFile: string; pidFile: string }): () => Promise<boolean> {
+  return isReady;
 }
