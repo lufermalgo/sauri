@@ -72,4 +72,27 @@ if command -v ldd >/dev/null 2>&1; then
   fi
 fi
 
-exec "$APPDIR/sauri" "$@"
+# Mounted (FUSE), the runtime has already exec'd into this script: exec makes the AppImage's process Sauri itself.
+# Run extracted (no FUSE), the runtime stays as our parent, waits, and passes no signal on: a stop sent to it would
+# leave Sauri running. So AppRun stays between them, passes a stop on, and stops Sauri when the runtime goes away.
+case "$APPDIR" in
+  */appimage_extracted_*) ;;
+  *) exec "$APPDIR/sauri" "$@" ;;
+esac
+runtime="$PPID"
+"$APPDIR/sauri" "$@" &
+app=$!
+stopped=""
+stop() {
+  [ -n "$stopped" ] || kill -TERM "$app" 2>/dev/null
+  stopped=1
+}
+trap stop TERM INT HUP
+while kill -0 "$app" 2>/dev/null; do
+  parent="$(ps -o ppid= -p "$$" 2>/dev/null)"
+  parent="${parent// /}"
+  [ -z "$parent" ] || [ "$parent" = "$runtime" ] || stop
+  sleep 1 &
+  wait "$!"
+done
+wait "$app"

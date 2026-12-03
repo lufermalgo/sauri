@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { run, startAfterExit } from "./run.ts";
+import { winCommandLineQuery } from "./win-process.ts";
 import {
   type AfterExitCommand,
   type AppPaths,
@@ -16,6 +17,8 @@ import {
 } from "./types.ts";
 
 const w = path.win32;
+
+export { winCommandLineQuery };
 
 /** The only parent variables a service inherits (design section 3, Requirement 8.5). */
 export const WIN_INHERITED_VARIABLES = [
@@ -66,20 +69,6 @@ function localAppData(env: NodeJS.ProcessEnv): string {
 const validPid = (pid: number) => Number.isInteger(pid) && pid > 0;
 
 let report: (text: string) => void = () => undefined;
-
-/** PowerShell's CIM query for a process's command line; null for a PID that is not a positive integer. */
-export function winCommandLineQuery(pid: number, env: NodeJS.ProcessEnv): { command: string; args: string[] } | null {
-  if (!validPid(pid)) return null;
-  return {
-    command: w.join(systemRoot(env), "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
-    args: [
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
-      `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").CommandLine`,
-    ],
-  };
-}
 
 /** `taskkill /PID <pid> /T /F`: the process and every descendant (design D3). */
 export function winForceStopCommand(pid: number, env: NodeJS.ProcessEnv): { command: string; args: string[] } | null {
