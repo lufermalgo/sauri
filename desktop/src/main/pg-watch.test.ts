@@ -157,8 +157,10 @@ describe("pg-watch with real processes", () => {
     const until = (done) => { const end = Date.now() + 20000; while (!done() && Date.now() < end) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50); return done(); };
     if (args[0] === "status") process.exit(running() ? 0 : 3);
     if (args[0] === "start") {
-      spawn(process.execPath, [path.join(__dirname, "postgres.cjs"), "-D", pgdata], { detached: true, stdio: "ignore", windowsHide: true }).unref();
-      process.exit(until(() => running()) ? 0 : 1);
+      const postmaster = spawn(process.execPath, [path.join(__dirname, "postgres.cjs"), "-D", pgdata], { detached: true, stdio: "ignore", windowsHide: true });
+      postmaster.unref();
+      // Like the real one, a postmaster that dies while starting fails the start at once.
+      process.exit(until(() => running() || !alive(postmaster.pid)) && running() ? 0 : 1);
     }
     if (args[0] === "stop") {
       if (!running()) process.exit(1);
@@ -215,14 +217,16 @@ describe("pg-watch with real processes", () => {
     );
     try {
       await supervisor.start();
-      await vi.waitFor(() => expect(pgCtl(ours, "status")).toBe(0), { timeout: 20_000, interval: 100 });
+      // Not just `pg_ctl status`: it reports a postmaster that is still starting, and a crash then fails the start
+      // instead. The crash under test comes after the watcher saw `pg_ctl start` succeed.
+      const log = () => (fs.existsSync(path.join(dir, "postgres.log")) ? fs.readFileSync(path.join(dir, "postgres.log"), "utf8") : "");
+      await vi.waitFor(() => expect(log()).toContain("[pg-watch] server running"), { timeout: 20_000, interval: 100 });
       const first = pidOf(ours) as number;
       process.kill(first, "SIGKILL"); // a crash: postmaster.pid and its signal file stay behind
       await vi
         .waitFor(() => expect([pidOf(ours) !== first, pgCtl(ours, "status")]).toEqual([true, 0]), { timeout: 20_000, interval: 100 })
         .catch((error: Error) => {
-          const log = fs.existsSync(path.join(dir, "postgres.log")) ? fs.readFileSync(path.join(dir, "postgres.log"), "utf8") : "(none)";
-          throw new Error(`${error.message}\nsupervisor: ${supervisor.state}\ncalls: ${calls(ours).join(", ")}\nlog:\n${log}`);
+          throw new Error(`${error.message}\nsupervisor: ${supervisor.state}\ncalls: ${calls(ours).join(", ")}\nlog:\n${log() || "(none)"}`);
         });
       expect(calls(ours)).toEqual(["start", "start"]);
     } finally {
