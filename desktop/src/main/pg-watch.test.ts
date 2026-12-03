@@ -185,10 +185,10 @@ describe.runIf(process.platform === "win32")("temporary probe (to be removed): d
         const file = path.join(dir, `${holderKind}-${remove}`, "start.log");
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, "x\n");
-        let holder;
+        let holder: ReturnType<typeof spawn>;
         if (holderKind === "own-open") {
           holder = spawn(process.execPath, ["-e", `require("node:fs").openSync(${JSON.stringify(file)}, "a"); console.log("open"); setInterval(() => {}, 1000);`], { stdio: ["ignore", "pipe", "ignore"], windowsHide: true });
-          await new Promise((resolve) => holder.stdout.once("data", resolve));
+          await new Promise((resolve) => holder.stdout?.once("data", resolve));
         } else {
           const fd = fs.openSync(file, "a");
           holder = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: ["ignore", fd, fd], windowsHide: true, detached: true });
