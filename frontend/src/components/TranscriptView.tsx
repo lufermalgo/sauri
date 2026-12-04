@@ -8,8 +8,10 @@ import {
   getSpeakerReview,
   getTranscript,
   newIdempotencyKey,
+  reassignParagraphSpeaker,
   submitSpeakerDisposition,
 } from "../api";
+import type { ParagraphSpeakerTarget } from "../api";
 import type { MeetingDiarization, MeetingState, MeetingTranscript, PlaybackManifest, SpeakerDisposition, SpeakerDispositionRequest, SpeakerReview } from "../api";
 import { MeetingPlaybackView } from "./MeetingPlaybackView";
 import type { MeetingSummary } from "@sauri/shared-types";
@@ -29,6 +31,7 @@ import { Avatar, Tabs, Skeleton, SkeletonLines } from "./ui";
 import { formatClock } from "./ui/TimeChip";
 import type { SpeakerRowModel } from "./SpeakerReviewPanel";
 import { SpeakerDock } from "./SpeakerDock";
+import { TurnSpeakerPicker } from "./TurnSpeakerPicker";
 import { useSpeakerDock } from "./useSpeakerDock";
 import "../styles/meeting.css";
 import { NO_SPEECH_CAUSE, detectProcessingStage, type SummarySignal } from "../processing-estimate";
@@ -357,6 +360,37 @@ function MeetingTranscriptView({ meetingId, onBack, onResolved }: TranscriptView
     }
   }
 
+  /** Queues moving one paragraph to another speaker. Resolves to null on success or to the message to show. */
+  function reassignParagraph(words: { first: number; last: number }, target: ParagraphSpeakerTarget): Promise<string | null> {
+    const run = saveQueue.current.then(() => applyParagraphSpeaker(words, target));
+    saveQueue.current = run;
+    return run;
+  }
+
+  async function applyParagraphSpeaker(
+    words: { first: number; last: number },
+    target: ParagraphSpeakerTarget,
+  ): Promise<string | null> {
+    const current = reviewRef.current;
+    if (!current) return t("speakerReview:notFound");
+    try {
+      await reassignParagraphSpeaker(meetingId, current.revisionId, words, target);
+      // Paragraphs regroup and a new speaker may appear: read all three again, as the view first did.
+      const [transcript, speakers, updatedReview] = await Promise.all([
+        getTranscript(meetingId), getDiarization(meetingId), getSpeakerReview(meetingId),
+      ]);
+      reviewRef.current = updatedReview;
+      setData(transcript);
+      setDiarization(speakers);
+      setReview(updatedReview);
+      setSpeakerNamesVersion((version) => version + 1);
+      return null;
+    } catch (err) {
+      return isReviewFailure(err, "conflict") ? t("speakerReview:conflict")
+        : isReviewFailure(err, "not_found") ? t("speakerReview:notFound") : t("speakerReview:saveFailed");
+    }
+  }
+
   /** Saves a typed name: "named" for a speaker that only had the generic label, "corrected" for a real name. */
   async function renameSpeaker(speakerId: string, name: string): Promise<string | null> {
     const generic = speakerRows.find((row) => row.speakerId === speakerId)?.generic ?? true;
@@ -477,6 +511,10 @@ function MeetingTranscriptView({ meetingId, onBack, onResolved }: TranscriptView
       disposition: item.disposition, interval: selectListeningInterval(intervalTurns, item.speakerId),
     };
   }) ?? [];
+  // In speaker order, so the choice reads the same every time the meeting opens.
+  const speakerNumber = (id: string) => diarization?.speakers.find((speaker) => speaker.id === id)?.sequence ?? Infinity;
+  const speakerOptions = speakerRows.map(({ speakerId, label, color }) => ({ speakerId, label, color }))
+    .sort((a, b) => speakerNumber(a.speakerId) - speakerNumber(b.speakerId));
   const pendingCount = review?.items.filter(item => item.disposition === null).length ?? 0;
   const stageSignals = meeting ? {
     processState: meeting.processState, hasTranscript: Boolean(data), diarizationNotFound,
@@ -606,6 +644,7 @@ function MeetingTranscriptView({ meetingId, onBack, onResolved }: TranscriptView
           {presentationTurns.map((turn) => {
             const isActive = activeTurnId === turn.id;
             const startTime = formatClock(turn.timestampMs ?? 0);
+            const words = turn.words;
             return (
               <li key={turn.id}
                 aria-current={isActive ? "true" : undefined}
@@ -636,12 +675,17 @@ function MeetingTranscriptView({ meetingId, onBack, onResolved }: TranscriptView
                       <span aria-hidden="true"> · ? </span>
                       <span className="meeting-sr-only">{t("transcript:ambiguous")}</span>
                     </span>}
+                    {turn.corrected && <span className="meeting-corrected">{t("transcript:corrected")}</span>}
                     <svg className="meeting-turn-play" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16">
                       <path d="M5 3 13 8 5 13Z" fill="currentColor" />
                     </svg>
                   </span>
                   <span id={`turn-${turn.id}-text`} className="meeting-turn-text">{turn.text}</span>
                 </button>
+                {words && review && speakerOptions.length > 0 && (
+                  <TurnSpeakerPicker speakerId={turn.speakerId} speakers={speakerOptions}
+                    onChoose={(target) => reassignParagraph(words, target)} />
+                )}
               </li>
             );
           })}

@@ -27,6 +27,7 @@ from sqlalchemy.orm import selectinload
 from app.auth.audit import record_access
 from app.auth.dependencies import get_current_user
 from app.auth.schemas import AuthenticatedUser
+from app.diarization.corrections import reassign_words
 from app.diarization.word_attribution import WordAttribution, WordTime, group_words_into_turns
 from app.infra.database import create_engine, create_session_factory
 from app.infra.http_errors import (
@@ -124,6 +125,26 @@ class DispositionInput(BaseModel):
     def validate_label(self) -> DispositionInput:
         if self.disposition in {"named", "corrected"} and not (self.label or "").strip():
             raise ValueError("A label is required for named or corrected dispositions")
+        return self
+
+
+class WordSpeakerInput(BaseModel):
+    """Body of PUT .../speaker-review/revisions/{revision_id}/words: who said words first..last."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    first_word_sequence: int = Field(ge=0, strict=True)
+    last_word_sequence: int = Field(ge=0, strict=True)
+    speaker_id: ResourceId | None = None
+    new_speaker_label: str | None = Field(default=None, max_length=64)
+
+    @model_validator(mode="after")
+    def validate_target(self) -> WordSpeakerInput:
+        if self.first_word_sequence > self.last_word_sequence:
+            raise ValueError("first_word_sequence must not be after last_word_sequence")
+        new_speaker = bool((self.new_speaker_label or "").strip())
+        if (self.speaker_id is not None) == new_speaker:
+            raise ValueError("Give either speaker_id or new_speaker_label")
         return self
 
 
@@ -520,6 +541,43 @@ async def put_speaker_disposition(
         await engine.dispose()
 
 
+@router.put("/{meeting_id}/speaker-review/revisions/{revision_id}/words")
+async def put_word_speaker(
+    meeting_id: ResourceId,
+    revision_id: RevisionId,
+    payload: WordSpeakerInput,
+    user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+) -> dict[str, Any]:
+    """Move a stretch of the transcript (words first..last) to another speaker, or to a new one.
+
+    Repeating the same request gives the same result: a new speaker's name finds the speaker created the first time.
+    """
+    engine = create_engine()
+    session_factory = create_session_factory(engine)
+    try:
+        async with session_factory() as session, session.begin():
+            await _get_authorized_meeting(
+                session,
+                meeting_id,
+                user,
+                f"PUT /api/v1/meetings/{meeting_id}/speaker-review/revisions/{revision_id}/words",
+            )
+            result = await reassign_words(
+                session, user.id, meeting_id, int(revision_id),
+                payload.first_word_sequence, payload.last_word_sequence,
+                speaker_id=payload.speaker_id, new_speaker_label=payload.new_speaker_label,
+            )
+            if result.outcome == "not_found":
+                raise api_error(status.HTTP_404_NOT_FOUND, NOT_FOUND)
+            if result.outcome == "conflict_stale_revision":
+                raise api_error(status.HTTP_409_CONFLICT, CONFLICT)
+            if result.outcome == "invalid_request":
+                raise api_error(422, INVALID_REQUEST)
+            return {"speaker_id": result.speaker_id, "created_speaker": result.created_speaker}
+    finally:
+        await engine.dispose()
+
+
 @router.get("/{meeting_id}/playback")
 async def get_playback_manifest(
     meeting_id: ResourceId,
@@ -732,9 +790,12 @@ async def _attributed_turns(
 
     word_times: list[WordTime] = []
     attributions: list[WordAttribution] = []
+    corrected: set[int] = set()
     for word in words:
         word_times.append(WordTime(word.sequence, word.text, word.start_ms, word.end_ms))
         assignment = assignments.get(word.id)
+        if assignment is not None and assignment.corrected:
+            corrected.add(word.sequence)
         state = assignment.state if assignment is not None else "unassigned"
         raw_label = (
             raw_label_by_speaker_id.get(assignment.speaker_id)
@@ -763,6 +824,11 @@ async def _attributed_turns(
                 "text": turn.text.strip(),
                 "word_count": turn.word_count,
                 "has_ambiguous": turn.has_ambiguous,
+                "first_word_sequence": turn.first_word_sequence,
+                "last_word_sequence": turn.last_word_sequence,
+                "corrected": any(
+                    turn.first_word_sequence <= sequence <= turn.last_word_sequence for sequence in corrected
+                ),
             }
         )
     return turns

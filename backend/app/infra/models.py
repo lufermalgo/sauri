@@ -425,6 +425,8 @@ class WordSpeakerAssignment(Base):
     candidates_json: Mapped[list[dict[str, object]] | None] = mapped_column(
         JSON, nullable=True
     )  # only when ambiguous
+    # True when the person moved these words to this speaker; carried to later speaker runs.
+    corrected: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
 
 
 # ---------------------------------------------------------------------------

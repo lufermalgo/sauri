@@ -150,3 +150,18 @@ two speakers; naming both the same is the fix, and is cheaper than recovering a 
 seed makes each long meeting take a few seconds more (up to about 15 s on the meetings measured) and gives the same speakers on every
 run. *Rejected:* one threshold for both lengths (no single value fixes both cases); 0.82 (in one of those meetings it
 still joined two voices that 0.85 keeps apart).
+
+## D-016
+
+**A paragraph's speaker is corrected on the words, and the correction outlives a new speaker run.** Moving a
+transcript paragraph to another speaker (`PUT .../speaker-review/revisions/{n}/words`) rewrites that range's word
+assignments in the active speaker revision, marks them `corrected`, and gives the transcript segments under those words
+the speaker who says most of them, because summaries read speakers per segment. A name that is not yet in the meeting
+adds a speaker, numbered after the last one. *Why:* paragraphs are not stored (they are regrouped from the words on
+every read), so the word range is the only stable thing to correct; changing the segments too makes the next summary
+attribute the text the same way the transcript does. *Consequence:* a new speaker run moves every corrected word to the
+new speaker matched with its old one (`carry_over.py`), or adds a speaker with the old name when there is no match; a
+new transcript keeps the mark through the time-overlap remap. An existing summary keeps its text, with the chosen
+names; it follows the correction when it is generated again. A speaker left without words stays in the review.
+*Rejected:* storing corrections apart and applying them at read time (every reader of speakers would need it).
+

@@ -17,7 +17,13 @@ export function displaySpeakerLabel(label: string, speakerId: string | undefined
     ? t("transcript:numberedSpeaker", { number }) : label;
 }
 
-export type PresentedTurn = PresentationTurn & { color: string; hasAmbiguous: boolean };
+export type PresentedTurn = PresentationTurn & {
+  color: string;
+  hasAmbiguous: boolean;
+  /** Word range of a word-level paragraph; absent for segment transcripts, which cannot be corrected per paragraph. */
+  words?: { first: number; last: number };
+  corrected?: boolean;
+};
 
 /**
  * The turns the transcript shows (and the text export contains): merged by speaker, with the names
@@ -40,6 +46,10 @@ export function presentTranscriptTurns(
         turn.speakerLabel || t("transcript:unknownSpeaker"), turn.speakerId ?? undefined, review),
     hasAmbiguous: turn.hasAmbiguous ?? false,
     color: speakerColor(diarization, turn.speakerId ?? undefined),
+    ...(turn.firstWordSequence === undefined || turn.lastWordSequence === undefined ? {} : {
+      words: { first: turn.firstWordSequence, last: turn.lastWordSequence },
+    }),
+    corrected: turn.corrected ?? false,
   }));
   return groupTranscriptTurns(
     data.turns,

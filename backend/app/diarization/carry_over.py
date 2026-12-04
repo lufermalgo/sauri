@@ -9,6 +9,8 @@ stretches of the same transcript, so the rule is deliberately strict:
   speakers' total speaking time;
 * anything else is left undecided, so the review shows as pending and the person
   confirms it. The previous revision and its review are never modified.
+
+Words the person moved to another speaker by hand are moved again in the new revision (``corrections``).
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.diarization.corrections import carry_over_corrections
 from app.infra.models import (
     Diarization,
     SpeakerAssignment,
@@ -109,7 +112,8 @@ async def carry_over_review(session: AsyncSession, meeting_id: str, revision: in
         old_totals[old_id] = old_totals.get(old_id, 0) + span
 
     carried = 0
-    for new_id, old_id in match_speakers(overlap, new_totals, old_totals).items():
+    matches = match_speakers(overlap, new_totals, old_totals)
+    for new_id, old_id in matches.items():
         old, item = old_items.get(old_id), new_items.get(new_id)
         if old is None or item is None or old.disposition is None:
             continue
@@ -120,10 +124,18 @@ async def carry_over_review(session: AsyncSession, meeting_id: str, revision: in
         carried += 1
     new_review.status = review_status({key: item.disposition for key, item in new_items.items()})
     await session.flush()
+    corrected_words = await carry_over_corrections(
+        session, previous, current, new_review, old_items, {old_id: new_id for new_id, old_id in matches.items()},
+    )
+    new_items = {
+        item.speaker_key: item
+        for item in await session.scalars(select(SpeakerReviewItem).where(SpeakerReviewItem.review_id == new_review.id))
+    }
     return {
         "revision": revision,
         "previous_revision": previous.processing_revision,
         "carried_over": carried,
+        "corrected_words_carried_over": corrected_words,
         "needs_review": new_review.status != "complete",
         "unmatched_speakers": sorted(key for key, item in new_items.items() if item.disposition is None),
     }

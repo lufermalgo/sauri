@@ -83,7 +83,7 @@ async def replace_transcript_content(
         ).order_by(Diarization.processing_revision.desc()).limit(1)
     )
     old_turns: list[Span[str]] = []
-    old_words: list[Span[tuple[str | None, str, list[dict[str, object]] | None]]] = []
+    old_words: list[Span[tuple[str | None, str, list[dict[str, object]] | None, bool]]] = []
     if latest is not None:
         old_turns = [
             Span(start, end, speaker_id)
@@ -94,11 +94,12 @@ async def replace_transcript_content(
             )).all()
         ]
         old_words = [
-            Span(start, end, (speaker_id, state, candidates))
-            for start, end, speaker_id, state, candidates in (await session.execute(
+            Span(start, end, (speaker_id, state, candidates, corrected))
+            for start, end, speaker_id, state, candidates, corrected in (await session.execute(
                 select(
                     TranscriptWord.start_ms, TranscriptWord.end_ms, WordSpeakerAssignment.speaker_id,
                     WordSpeakerAssignment.state, WordSpeakerAssignment.candidates_json,
+                    WordSpeakerAssignment.corrected,
                 )
                 .join(WordSpeakerAssignment, WordSpeakerAssignment.word_id == TranscriptWord.id)
                 .where(TranscriptWord.transcript_id == transcript.id, WordSpeakerAssignment.diarization_id == latest.id)
@@ -149,6 +150,7 @@ async def replace_transcript_content(
             speaker_id=attribution[0] if attribution else None,
             state=attribution[1] if attribution else "unassigned",
             candidates_json=attribution[2] if attribution else None,
+            corrected=attribution[3] if attribution else False,
         )
         for word, attribution in zip(new_words, word_attributions, strict=True)
     ] if old_words else [])

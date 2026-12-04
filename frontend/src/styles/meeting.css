@@ -220,6 +220,24 @@
 .meeting-turn-action:is(:hover, :focus-visible):not(:disabled) .meeting-turn-play { opacity: 1; }
 .meeting-turn-text { grid-column: 2; box-sizing: border-box; display: block; width: 100%; font-size: var(--ds-text-md); line-height: var(--ds-leading-relaxed); overflow-wrap: anywhere; }
 .meeting-turn--active { background: var(--ds-highlight); }
+/* Who said this paragraph: a small button beside the play icon, shown with the paragraph's hover or focus. */
+.meeting-turn { position: relative; }
+.meeting-turn-speaker { position: absolute; top: 4px; right: calc(var(--ds-space-2) + 30px); }
+.meeting-turn-speaker-trigger { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: var(--ds-radius-pill); color: var(--ds-fg-muted); background: var(--ds-surface); border: 1px solid var(--ds-border); cursor: pointer; opacity: 0; transition: opacity var(--ds-duration) var(--ds-ease); }
+.meeting-turn:is(:hover, :focus-within) .meeting-turn-speaker-trigger, .meeting-turn-speaker-trigger[aria-expanded="true"] { opacity: 1; }
+.meeting-turn-speaker-trigger:hover { color: var(--ds-fg); background: var(--ds-fill-hover); }
+.meeting-turn-speaker-panel { display: grid; gap: var(--ds-space-2); min-width: 15rem; }
+.meeting-turn-speaker-title { margin: 0; font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); }
+.meeting-turn-speaker-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 14rem; overflow-y: auto; }
+.meeting-turn-speaker-option { display: flex; align-items: center; gap: var(--ds-space-2); width: 100%; padding: 6px var(--ds-space-2); border: 0; border-radius: var(--ds-radius-sm); font: inherit; font-size: var(--ds-text-sm); text-align: left; color: inherit; background: transparent; cursor: pointer; }
+.meeting-turn-speaker-option:hover:not(:disabled) { background: var(--ds-fill-hover); }
+.meeting-turn-speaker-option[aria-pressed="true"] { font-weight: var(--ds-weight-semibold); }
+.meeting-turn-speaker-option > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.meeting-turn-speaker-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--meeting-speaker); }
+.meeting-turn-speaker-new { display: grid; gap: var(--ds-space-2); padding-top: var(--ds-space-2); border-top: 1px solid var(--ds-border); }
+.meeting-turn-speaker-new > .ui-button { justify-self: end; }
+.meeting-turn-speaker-error { margin: 0; color: var(--ds-danger-text); font-size: var(--ds-text-sm); }
+.meeting-corrected { color: var(--ds-fg-subtle); font-size: var(--ds-text-xs); }
 .meeting-speaker { font-weight: var(--ds-weight-semibold); }
 .meeting-ambiguous { color: var(--ds-speaker-unresolved); }
 .meeting-error { color: var(--ds-danger-text); overflow-wrap: anywhere; }
@@ -330,9 +348,11 @@
   .meeting-review-chip::after { content: ""; position: absolute; inset: -10px -4px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .meeting-turn-play { transition: none; }
+  .meeting-turn-play, .meeting-turn-speaker-trigger { transition: none; }
 }
 
 @media (pointer: coarse) {
   .meeting-turn-play { opacity: 1; min-width: var(--ds-target); min-height: var(--ds-target); box-sizing: border-box; }
+  .meeting-turn-speaker { right: calc(var(--ds-space-2) + var(--ds-target) + 4px); }
+  .meeting-turn-speaker-trigger { opacity: 1; width: var(--ds-target); height: var(--ds-target); }
 }

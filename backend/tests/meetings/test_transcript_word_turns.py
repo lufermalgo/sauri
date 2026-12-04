@@ -229,6 +229,7 @@ async def test_turn_without_assigned_word_has_null_speaker(client: AsyncClient, 
     assert body["turns"] == [{
         "sequence": 1, "speaker_id": None, "speaker_label": None, "start_ms": 0, "end_ms": 300,
         "text": "Mmm", "word_count": 1, "has_ambiguous": False,
+        "first_word_sequence": 0, "last_word_sequence": 0, "corrected": False,
     }]
 
 

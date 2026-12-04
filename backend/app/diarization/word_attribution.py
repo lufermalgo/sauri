@@ -44,6 +44,8 @@ class AttributedTurn:
     text: str
     word_count: int
     has_ambiguous: bool
+    first_word_sequence: int
+    last_word_sequence: int
 
 
 def attribute_words(
@@ -131,6 +133,8 @@ def group_words_into_turns(
                 text="".join(word.text for word in current),
                 word_count=len(current),
                 has_ambiguous=has_ambiguous,
+                first_word_sequence=current[0].sequence,
+                last_word_sequence=current[-1].sequence,
             )
         )
 
