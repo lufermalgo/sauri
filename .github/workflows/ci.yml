@@ -52,8 +52,14 @@ jobs:
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.11"
-      - name: Install backend dependencies
-        run: python -m pip install -e "./backend[dev]"
+      # The exact versions of backend/uv.lock, so a new upstream release cannot break CI between two commits.
+      - name: Install backend dependencies (versions from backend/uv.lock)
+        shell: bash
+        run: |
+          python -m pip install -q uv==0.9.12
+          uv export --directory backend --frozen --extra dev --no-hashes --no-emit-project --no-header -q \
+            --output-file "$RUNNER_TEMP/backend-constraints.txt"
+          python -m pip install -c "$RUNNER_TEMP/backend-constraints.txt" -e "./backend[dev]"
       - name: "Public-safe content (no real home paths or credentials)"
         working-directory: .
         run: python scripts/dev/check_private_terms.py
@@ -132,8 +138,14 @@ jobs:
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.11"
-      - name: Install backend dependencies
-        run: python -m pip install -e "./backend[dev]"
+      # The exact versions of backend/uv.lock, so a new upstream release cannot break CI between two commits.
+      - name: Install backend dependencies (versions from backend/uv.lock)
+        shell: bash
+        run: |
+          python -m pip install -q uv==0.9.12
+          uv export --directory backend --frozen --extra dev --no-hashes --no-emit-project --no-header -q \
+            --output-file "$RUNNER_TEMP/backend-constraints.txt"
+          python -m pip install -c "$RUNNER_TEMP/backend-constraints.txt" -e "./backend[dev]"
       - name: "Portable primitives, secrets, sign-in lock and recording store (pytest)"
         working-directory: backend
         run: >-
