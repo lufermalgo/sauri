@@ -508,12 +508,29 @@ def test_raw_segments_keep_short_turns_and_sort(monkeypatch: pytest.MonkeyPatch)
     ]
 
 
+def _senko_grouping() -> dict[str, SimpleNamespace]:
+    """The two grouping steps a Senko pipeline exposes, with Senko's own defaults."""
+    long_step = SimpleNamespace(n_neighbors=40, n_components=60, min_samples=20, min_cluster_size=10, metric="cosine")
+    return {
+        "spectral_cluster": SimpleNamespace(mer_cos=0.78, cluster=object()),
+        "umap_hdbscan_cluster": SimpleNamespace(mer_cos=0.78, cluster=long_step),
+    }
+
+
+def _assert_tuned(pipeline: Any) -> None:
+    import speaker_grouping
+
+    assert pipeline.spectral_cluster.mer_cos == 0.78
+    assert pipeline.umap_hdbscan_cluster.mer_cos == 0.85
+    assert isinstance(pipeline.umap_hdbscan_cluster.cluster, speaker_grouping.SeededUmapHdbscan)
+
+
 @pytest.mark.asyncio
 async def test_startup_uses_exact_coreml_options(monkeypatch: pytest.MonkeyPatch) -> None:
     from unittest.mock import Mock
 
     vad = SimpleNamespace(lib=Mock(), processor=object())
-    pipeline = SimpleNamespace(vad_processor_pyannote_coreml=vad)
+    pipeline = SimpleNamespace(vad_processor_pyannote_coreml=vad, **_senko_grouping())
     constructor = Mock(return_value=pipeline)
     watch = Mock()
     monkeypatch.setattr(native, "USE_COREML", True)
@@ -527,6 +544,7 @@ async def test_startup_uses_exact_coreml_options(monkeypatch: pytest.MonkeyPatch
         )
         vad.lib.vad_set_min_duration_on.assert_called_once_with(vad.processor, 0.0)
         vad.lib.vad_set_min_duration_off.assert_called_once_with(vad.processor, 0.0)
+        _assert_tuned(pipeline)
         # Windows stops services by closing their stdin (SAURI_STOP_ON_STDIN_EOF); the engine listens from the start.
         watch.assert_called_once_with()
     assert native.diarization_pipeline is None
@@ -538,7 +556,7 @@ async def test_startup_off_macos_uses_the_onnx_pipeline_with_the_same_settings(
 ) -> None:
     from unittest.mock import Mock
 
-    pipeline = object()
+    pipeline = SimpleNamespace(**_senko_grouping())
     constructor = Mock(return_value=pipeline)
     monkeypatch.setattr(native, "USE_COREML", False)
     monkeypatch.setattr(native, "watch_stdin_for_shutdown", Mock())
@@ -548,6 +566,7 @@ async def test_startup_off_macos_uses_the_onnx_pipeline_with_the_same_settings(
     async with native.lifespan(native.app):
         assert native.diarization_pipeline is pipeline
         constructor.assert_called_once_with(mer_cos=0.78, min_duration_on=0.0, min_duration_off=0.0, warmup=True)
+        _assert_tuned(pipeline)
     assert native.diarization_pipeline is None
 
 
@@ -754,7 +773,9 @@ async def test_startup_requires_the_recordings_folder(monkeypatch, local_media):
 
     pin_macos_speaker_engine(monkeypatch, native)  # the stub below is Senko's Core ML pipeline
 
-    vad = SimpleNamespace(vad_processor_pyannote_coreml=SimpleNamespace(lib=Mock(), processor=None))
+    vad = SimpleNamespace(
+        vad_processor_pyannote_coreml=SimpleNamespace(lib=Mock(), processor=None), **_senko_grouping(),
+    )
     monkeypatch.setitem(sys.modules, "senko", SimpleNamespace(Diarizer=lambda **kwargs: vad))
     async with native.lifespan(native.app):
         pass
