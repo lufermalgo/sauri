@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// @vitest-environment-options {"url":"http://localhost:8000/"}
+// @vitest-environment-options {"url":"http://localhost:41750/"}
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { App } from "./App";
@@ -47,9 +47,9 @@ describe("same-origin local session", () => {
     expect(screen.getByText("Local Tester")).toBeTruthy();
     expect(window.location.pathname).toBe("/");
     expect(fetch.mock.calls.map(([input]) => String(input))).toEqual([
-      "http://localhost:8000/api/v1/local/status",
-      "http://localhost:8000/api/v1/local/me",
-      "http://localhost:8000/api/v1/meetings",
+      "http://localhost:41750/api/v1/local/status",
+      "http://localhost:41750/api/v1/local/me",
+      "http://localhost:41750/api/v1/meetings",
     ]);
     act(() => window.dispatchEvent(new Event("sauri:unauthorized")));
     expect(screen.queryByLabelText(t("login:emailLabel"))).toBeNull();
