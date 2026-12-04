@@ -15,6 +15,13 @@ export interface AboutLine {
   value: string;
 }
 
+/** A link that opens in the default browser: the address, the visible text and the accessible label. */
+export interface AboutLink {
+  url: string;
+  text: string;
+  label: string;
+}
+
 export interface AboutService {
   name: string;
   state: string;
@@ -33,7 +40,9 @@ export interface AboutView {
   /** Active for, Electron version, system. */
   details: AboutLine[];
   credits: string;
-  repository: { url: string; text: string; label: string };
+  repository: AboutLink;
+  /** Help and community (GitHub Discussions). */
+  help: AboutLink;
   copyright: string;
 }
 
