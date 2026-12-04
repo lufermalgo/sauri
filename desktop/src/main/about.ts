@@ -1,15 +1,21 @@
 // «About Sauri» window: version, the web service address, what each service is doing right now, how long the app has
 // been open and the system it runs on. Everything here is plain data: main.ts builds the window and sends this view.
 import { type Locale, type MessageKey, plural, t } from "../i18n.ts";
-import type { AboutTone, AboutView } from "../shared/about-api.ts";
+import type { AboutLink, AboutTone, AboutView } from "../shared/about-api.ts";
 import { DEFAULT_RELEASES_REPO } from "./releases.ts";
 import type { ServiceSummary } from "./services.ts";
 
 /** The public repository the window links to; it opens in the default browser, never inside the window. */
 export const REPOSITORY_URL = `https://github.com/${DEFAULT_RELEASES_REPO}`;
 
-/** Fixed size of the window (it cannot be resized). */
-export const ABOUT_WINDOW_SIZE = { width: 720, height: 520 } as const;
+/** Help and community: the repository's GitHub Discussions, also opened in the default browser. */
+export const HELP_URL = `${REPOSITORY_URL}/discussions`;
+
+/** The only addresses that may leave the window. */
+const EXTERNAL_URLS = [REPOSITORY_URL, HELP_URL].map((value) => new URL(value));
+
+/** Fixed size of the window (it cannot be resized); tall enough for both footer links with the full bottom padding. */
+export const ABOUT_WINDOW_SIZE = { width: 720, height: 540 } as const;
 
 export interface AboutInput {
   version: string;
@@ -73,24 +79,30 @@ export function formatUptime(locale: Locale, ms: number): string {
   return rest === 0 ? days : `${days} ${t(locale, "about.uptime.hours", { hours: rest })}`;
 }
 
-/** Only the public repository, over https, with no other host, port, credentials, query or fragment. */
-export function isRepositoryUrl(value: string): boolean {
+/**
+ * Only the public repository or its discussions page, over https, with no other host, port, credentials, query or
+ * fragment, and the exact path (one trailing slash allowed).
+ */
+export function isAllowedExternalUrl(value: string): boolean {
   let url: URL;
   try {
     url = new URL(value);
   } catch {
     return false;
   }
-  const expected = new URL(REPOSITORY_URL);
-  return (
-    url.protocol === "https:" &&
-    url.host === expected.host &&
-    url.username === "" &&
-    url.password === "" &&
-    url.search === "" &&
-    url.hash === "" &&
-    (url.pathname === expected.pathname || url.pathname === `${expected.pathname}/`)
+  if (url.protocol !== "https:" || url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "") {
+    return false;
+  }
+  return EXTERNAL_URLS.some(
+    (expected) =>
+      url.host === expected.host && (url.pathname === expected.pathname || url.pathname === `${expected.pathname}/`),
   );
+}
+
+/** A link of the window: the address, the visible text (host and path) and the accessible label. */
+function link(locale: Locale, value: string, label: MessageKey): AboutLink {
+  const url = new URL(value);
+  return { url: value, text: `${url.host}${url.pathname}`, label: t(locale, label) };
 }
 
 function architecture(locale: Locale, arch: string): string {
@@ -113,7 +125,6 @@ export function aboutView(locale: Locale, input: AboutInput): AboutView {
       return { name: key ? t(locale, key) : item.name, state: t(locale, state), tone: TONES[state] };
     });
   const web = webState(input.summary);
-  const repository = new URL(REPOSITORY_URL);
   return {
     lang: locale,
     title: t(locale, "menu.about"),
@@ -135,7 +146,8 @@ export function aboutView(locale: Locale, input: AboutInput): AboutView {
       },
     ],
     credits: t(locale, "about.credits"),
-    repository: { url: REPOSITORY_URL, text: `${repository.host}${repository.pathname}`, label: t(locale, "about.repository") },
+    repository: link(locale, REPOSITORY_URL, "about.repository"),
+    help: link(locale, HELP_URL, "about.help"),
     copyright: t(locale, "about.copyright", { year: input.year }),
   };
 }

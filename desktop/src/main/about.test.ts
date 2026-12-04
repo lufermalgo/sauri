@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import en from "../locales/en.json";
 import es from "../locales/es.json";
 import { setTextOs } from "../i18n.ts";
-import { aboutView, formatUptime, isRepositoryUrl, REPOSITORY_URL } from "./about.ts";
+import { aboutView, formatUptime, HELP_URL, isAllowedExternalUrl, REPOSITORY_URL } from "./about.ts";
 import type { ServiceSummary } from "./services.ts";
 
 const URL = "http://localhost:41750/";
@@ -103,7 +103,23 @@ describe("aboutView", () => {
     const view = aboutView("en", INPUT);
     expect(view.repository.url).toBe("https://github.com/lufermalgo/sauri");
     expect(view.repository.text).toBe("github.com/lufermalgo/sauri");
-    expect(isRepositoryUrl(view.repository.url)).toBe(true);
+    expect(isAllowedExternalUrl(view.repository.url)).toBe(true);
+  });
+
+  it("links to help and community on GitHub Discussions in both languages", () => {
+    const es = aboutView("es", INPUT);
+    expect(es.help).toEqual({
+      url: "https://github.com/lufermalgo/sauri/discussions",
+      text: "github.com/lufermalgo/sauri/discussions",
+      label: "Ayuda y comunidad: pregunta o cuenta un problema (se abre en tu navegador)",
+    });
+    const en = aboutView("en", INPUT);
+    expect(en.help).toEqual({
+      url: "https://github.com/lufermalgo/sauri/discussions",
+      text: "github.com/lufermalgo/sauri/discussions",
+      label: "Help and community: ask a question or report a problem (opens in your browser)",
+    });
+    expect(isAllowedExternalUrl(en.help.url)).toBe(true);
   });
 
   it("names Windows and the computer instead of macOS and the Mac on Windows", () => {
@@ -151,10 +167,10 @@ describe("formatUptime", () => {
   });
 });
 
-describe("isRepositoryUrl", () => {
+describe("isAllowedExternalUrl", () => {
   it("accepts only the public repository over https", () => {
-    expect(isRepositoryUrl(REPOSITORY_URL)).toBe(true);
-    expect(isRepositoryUrl(`${REPOSITORY_URL}/`)).toBe(true);
+    expect(isAllowedExternalUrl(REPOSITORY_URL)).toBe(true);
+    expect(isAllowedExternalUrl(`${REPOSITORY_URL}/`)).toBe(true);
     for (const url of [
       "http://github.com/lufermalgo/sauri",
       "https://github.com/lufermalgo/sauri/issues",
@@ -170,7 +186,32 @@ describe("isRepositoryUrl", () => {
       "not a url",
       "",
     ]) {
-      expect(isRepositoryUrl(url), url).toBe(false);
+      expect(isAllowedExternalUrl(url), url).toBe(false);
+    }
+  });
+
+  it("accepts the discussions page over https", () => {
+    expect(HELP_URL).toBe("https://github.com/lufermalgo/sauri/discussions");
+    expect(isAllowedExternalUrl(HELP_URL)).toBe(true);
+    expect(isAllowedExternalUrl(`${HELP_URL}/`)).toBe(true);
+  });
+
+  it("rejects near misses of the discussions page", () => {
+    for (const url of [
+      "https://github.com/lufermalgo/sauri/discussions/1",
+      "https://github.com/lufermalgo/sauri/discussions?q=",
+      "https://github.com/lufermalgo/sauri/discussions?q=bug",
+      "https://github.com/lufermalgo/sauri/discussions#x",
+      "http://github.com/lufermalgo/sauri/discussions",
+      "https://evil.example/lufermalgo/sauri/discussions",
+      "https://github.com.evil.example/lufermalgo/sauri/discussions",
+      "https://user:pass@github.com/lufermalgo/sauri/discussions",
+      "https://github.com:8443/lufermalgo/sauri/discussions",
+      "https://github.com/lufermalgo/sauri/discussionsx",
+      "https://github.com/lufermalgo/sauri/discussions//",
+      "https://github.com/lufermalgo/sauri-app/discussions",
+    ]) {
+      expect(isAllowedExternalUrl(url), url).toBe(false);
     }
   });
 });

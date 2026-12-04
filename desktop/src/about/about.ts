@@ -1,6 +1,6 @@
 // «About Sauri» window: lays out the view the main process sends (every text already translated). Only text nodes
 // are written, never HTML. The isotype on the left is static markup in index.html.
-import type { AboutApi, AboutTone, AboutView } from "../shared/about-api.ts";
+import type { AboutApi, AboutLink, AboutTone, AboutView } from "../shared/about-api.ts";
 
 declare global {
   interface Window {
@@ -45,6 +45,15 @@ function state(text: string, tone: AboutTone): HTMLElement {
   return wrap;
 }
 
+/** Fills one of the footer links (text nodes only; main.ts opens it in the default browser). */
+function link(id: string, item: AboutLink): void {
+  const anchor = byId(id) as HTMLAnchorElement;
+  anchor.href = item.url;
+  anchor.textContent = item.text;
+  anchor.setAttribute("aria-label", item.label);
+  anchor.title = item.label;
+}
+
 function render(view: AboutView): void {
   document.documentElement.lang = view.lang;
   document.title = view.title;
@@ -75,11 +84,8 @@ function render(view: AboutView): void {
   lines.replaceChildren(web, services, ...details);
 
   byId("credits").textContent = view.credits;
-  const repo = byId("repo") as HTMLAnchorElement;
-  repo.href = view.repository.url;
-  repo.textContent = view.repository.text;
-  repo.setAttribute("aria-label", view.repository.label);
-  repo.title = view.repository.label;
+  link("repo", view.repository);
+  link("help", view.help);
   byId("copyright").textContent = view.copyright;
   document.body.dataset.ready = "true";
 }

@@ -9,7 +9,7 @@ import { formatGigabytes, type Locale, type MessageKey, plural, setTextOs, t } f
 import { osFamily } from "../shared/os.ts";
 import { PORTAL_CHANNELS, type RelocateResult, type ServicesStatus, type WindowState } from "../shared/portal-api.ts";
 import { nativeVibrancy, portalPreloadArguments, portalWindowFrame, setupWindowFrame } from "./window-frame.ts";
-import { ABOUT_WINDOW_SIZE, aboutView, isRepositoryUrl } from "./about.ts";
+import { ABOUT_WINDOW_SIZE, aboutView, isAllowedExternalUrl } from "./about.ts";
 import { ABOUT_CHANNELS } from "../shared/about-api.ts";
 import { setLaunchAtLogin } from "./autostart.ts";
 import { type AppConfig, ConfigError, loadConfig, phaseADone, saveConfig } from "./config.ts";
@@ -720,9 +720,9 @@ function registerAboutApi(): void {
   });
 }
 
-/** Only the public repository leaves the window, and always to the default browser. */
-function openRepository(url: string): void {
-  if (isRepositoryUrl(url)) void shell.openExternal(url);
+/** Only the public repository and its discussions page leave the window, and always to the default browser. */
+function openExternalLink(url: string): void {
+  if (isAllowedExternalUrl(url)) void shell.openExternal(url);
 }
 
 /** The «About Sauri» window in front; from the menu-bar icon the app may not be the active one. */
@@ -758,10 +758,10 @@ function showAbout(): void {
   const contents = aboutWindow.webContents;
   contents.on("will-navigate", (event, url) => {
     event.preventDefault();
-    openRepository(url);
+    openExternalLink(url);
   });
   contents.setWindowOpenHandler(({ url }) => {
-    openRepository(url);
+    openExternalLink(url);
     return { action: "deny" };
   });
   contents.on("before-input-event", (event, input) => {

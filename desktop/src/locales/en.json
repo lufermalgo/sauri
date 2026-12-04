@@ -139,6 +139,7 @@
   "about.arch.arm64.linux": "ARM64",
   "about.credits": "Built on open-source software: Electron, PostgreSQL, FluidAudio (Parakeet), whisper.cpp, Senko, llama.cpp and FFmpeg.",
   "about.repository": "Open Sauri's source code on GitHub (opens in your browser)",
+  "about.help": "Help and community: ask a question or report a problem (opens in your browser)",
   "about.copyright": "© {year} Sauri. Third-party components keep their own licenses.",
   "uninstall.title": "Uninstall Sauri?",
   "uninstall.message": "Sauri will stop and its internal files will be deleted ({size}): settings, internal keys, downloaded components and logs. You decide about your recordings, database and models folders in the next step.",
