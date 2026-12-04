@@ -490,6 +490,30 @@ describe("speaker review API adapter", () => {
     await expect(failure).rejects.toMatchObject({ reason, message });
   });
 
+  it("moves a paragraph's words to an existing speaker or to a new one by name", async () => {
+    const fetchMock = mockFetch({ speaker_id: "sp-3", created_speaker: true });
+
+    await expect(api.reassignParagraphSpeaker("meeting/1", "4", { first: 12, last: 30 }, { newSpeakerLabel: "Ana" }))
+      .resolves.toEqual({ speakerId: "sp-3", createdSpeaker: true });
+    await api.reassignParagraphSpeaker("m-1", "4", { first: 1, last: 1 }, { speakerId: "sp-1" });
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/api\/v1\/meetings\/meeting%2F1\/speaker-review\/revisions\/4\/words$/);
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(init.body)).toEqual({ first_word_sequence: 12, last_word_sequence: 30, new_speaker_label: "Ana" });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+      first_word_sequence: 1, last_word_sequence: 1, speaker_id: "sp-1",
+    });
+  });
+
+  it.each([[409, "conflict"], [404, "not_found"]] as const)(
+    "maps HTTP %i of a paragraph change to a %s review error", async (status, reason) => {
+      mockFetch({ detail: "synthetic" }, status);
+
+      await expect(api.reassignParagraphSpeaker("m-1", "4", { first: 1, last: 2 }, { speakerId: "sp-1" }))
+        .rejects.toMatchObject({ reason });
+    });
+
   it("maps a missing review to not found", async () => {
     mockFetch({ detail: "synthetic" }, 404);
 
@@ -727,7 +751,8 @@ describe("attributed transcript and meeting state adapters", () => {
       segments: [{ id: "old-segment", text: "Legacy text", start_ms: 0, end_ms: 90000, sequence: 1 }],
       turns: [
         { sequence: 1, speaker_id: "speaker-a", speaker_label: "Speaker A", start_ms: 65432, end_ms: 68000,
-          text: "Synthetic first turn", word_count: 3, has_ambiguous: false },
+          text: "Synthetic first turn", word_count: 3, has_ambiguous: false,
+          first_word_sequence: 1, last_word_sequence: 3, corrected: true },
         { sequence: 2, speaker_id: null, speaker_label: null, start_ms: 68000, end_ms: 70000,
           text: "Synthetic uncertain turn", word_count: 3, has_ambiguous: true },
       ],
@@ -737,10 +762,11 @@ describe("attributed transcript and meeting state adapters", () => {
     expect(result.turns).toEqual([
       { id: "transcript-1:turn:1", transcriptId: "transcript-1", sequence: 1, speakerId: "speaker-a",
         speakerLabel: "Speaker A", startMs: 65432, endMs: 68000, text: "Synthetic first turn",
-        wordCount: 3, hasAmbiguous: false },
+        wordCount: 3, hasAmbiguous: false, firstWordSequence: 1, lastWordSequence: 3, corrected: true },
+      // An older server sends no word range: the paragraph cannot be corrected, and is not marked corrected.
       { id: "transcript-1:turn:2", transcriptId: "transcript-1", sequence: 2, speakerId: null,
         speakerLabel: null, startMs: 68000, endMs: 70000, text: "Synthetic uncertain turn",
-        wordCount: 3, hasAmbiguous: true },
+        wordCount: 3, hasAmbiguous: true, corrected: false },
     ]);
     expect(result.segments[0].id).toBe("old-segment");
   });

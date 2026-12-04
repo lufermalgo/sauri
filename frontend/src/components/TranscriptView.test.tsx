@@ -29,6 +29,10 @@ vi.mock("../api", () => ({
   getDiarization: vi.fn(),
   getSpeakerReview: vi.fn(),
   submitSpeakerDisposition: vi.fn(),
+  reassignParagraphSpeaker: vi.fn(),
+  SpeakerReviewRequestError: class SpeakerReviewRequestError extends Error {
+    constructor(readonly reason: string) { super(reason); }
+  },
   newIdempotencyKey: vi.fn(),
   regenerateTranscription: vi.fn(),
 }));
@@ -701,6 +705,102 @@ describe("TranscriptView — attributed word turns", () => {
     audio.currentTime = 72;
     fireEvent.timeUpdate(audio);
     rows.forEach((row) => expect(row).not.toHaveAttribute("aria-current"));
+  });
+});
+
+describe("TranscriptView — who said a paragraph", () => {
+  function wordTranscript(secondSpeaker: string, corrected = false): MeetingTranscript {
+    return {
+      ...transcript([]),
+      presentation: "words",
+      segments: [],
+      turns: [
+        { ...turn({ id: "w-1", sequence: 1, text: "Synthetic opening", startMs: 0, endMs: 2000 }),
+          speakerId: "speaker-1", speakerLabel: "Speaker 1", wordCount: 2, hasAmbiguous: false,
+          firstWordSequence: 1, lastWordSequence: 2, corrected: false },
+        { ...turn({ id: "w-2", sequence: 2, text: "Synthetic misheard reply", startMs: 2000, endMs: 4000 }),
+          speakerId: secondSpeaker, speakerLabel: null, wordCount: 3, hasAmbiguous: false,
+          firstWordSequence: 3, lastWordSequence: 5, corrected },
+      ],
+    };
+  }
+  // Review items arrive in no particular order; the choice lists speakers by their number.
+  const named = () => review({
+    labelsBySpeakerId: { "speaker-1": "Synthetic Person A", "speaker-2": "Synthetic Person B" },
+    items: review().items.map((item) => ({ ...item, disposition: "named" as const })).reverse(),
+  });
+
+  beforeEach(() => {
+    vi.mocked(api.getTranscript).mockResolvedValue(wordTranscript("speaker-2"));
+    vi.mocked(api.getSpeakerReview).mockResolvedValue(named());
+    vi.mocked(api.getDiarization).mockResolvedValue({
+      speakers: [{ id: "speaker-1", label: "Speaker 1", sequence: 1 }, { id: "speaker-2", label: "Speaker 2", sequence: 2 }],
+      assignments: [],
+    } as unknown as api.MeetingDiarization);
+  });
+
+  /** Opens the picker of the paragraph at ``index`` (0-based). */
+  async function openPicker(index: number) {
+    const triggers = await screen.findAllByRole("button", { name: t("transcript:changeSpeaker") });
+    fireEvent.click(triggers[index]);
+    return screen.findByRole("dialog", { name: t("transcript:whoSaidThis") });
+  }
+
+  it("moves a paragraph to another speaker of the meeting and shows it corrected", async () => {
+    vi.mocked(api.reassignParagraphSpeaker).mockResolvedValue({ speakerId: "speaker-1", createdSpeaker: false });
+    render(<TranscriptView meetingId="r-1" />);
+    const panel = await openPicker(1);
+    expect(within(panel).getByRole("button", { name: "Synthetic Person B" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(panel).getAllByRole("listitem").map((option) => option.textContent))
+      .toEqual(["Synthetic Person A", "Synthetic Person B"]);
+
+    vi.mocked(api.getTranscript).mockResolvedValue(wordTranscript("speaker-1", true));
+    fireEvent.click(within(panel).getByRole("button", { name: "Synthetic Person A" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(api.reassignParagraphSpeaker).toHaveBeenCalledWith(
+      "r-1", "revision-1", { first: 3, last: 5 }, { speakerId: "speaker-1" },
+    );
+    const labels = screen.getAllByTestId("transcript-speaker-label").map((label) => label.textContent);
+    expect(labels).toEqual(["Synthetic Person A", "Synthetic Person A"]);
+    expect(screen.getByText(t("transcript:corrected"))).toBeVisible();
+  });
+
+  it("gives a paragraph to someone new by name, and asks for the name first", async () => {
+    vi.mocked(api.reassignParagraphSpeaker).mockResolvedValue({ speakerId: "speaker-3", createdSpeaker: true });
+    render(<TranscriptView meetingId="r-1" />);
+    const panel = await openPicker(1);
+    const field = within(panel).getByLabelText(t("transcript:otherPerson"));
+
+    fireEvent.click(within(panel).getByRole("button", { name: t("transcript:assignSpeaker") }));
+    expect(await within(panel).findByText(t("transcript:speakerNameRequired"))).toBeVisible();
+    expect(api.reassignParagraphSpeaker).not.toHaveBeenCalled();
+
+    fireEvent.change(field, { target: { value: "  Synthetic Person C " } });
+    fireEvent.click(within(panel).getByRole("button", { name: t("transcript:assignSpeaker") }));
+    await waitFor(() => expect(api.reassignParagraphSpeaker).toHaveBeenCalledWith(
+      "r-1", "revision-1", { first: 3, last: 5 }, { newSpeakerLabel: "Synthetic Person C" },
+    ));
+    await waitFor(() => expect(api.getSpeakerReview).toHaveBeenCalledTimes(2));
+  });
+
+  it("keeps the choice open with a message when the speakers changed meanwhile", async () => {
+    vi.mocked(api.reassignParagraphSpeaker).mockRejectedValue(new api.SpeakerReviewRequestError("conflict"));
+    render(<TranscriptView meetingId="r-1" />);
+    const panel = await openPicker(1);
+
+    fireEvent.click(within(panel).getByRole("button", { name: "Synthetic Person A" }));
+
+    expect(await within(panel).findByRole("alert")).toHaveTextContent(t("speakerReview:conflict"));
+    expect(screen.getAllByTestId("transcript-speaker-label").map((label) => label.textContent))
+      .toEqual(["Synthetic Person A", "Synthetic Person B"]);
+  });
+
+  it("offers no paragraph change on transcripts without word timing", async () => {
+    vi.mocked(api.getTranscript).mockResolvedValue(transcript([turn({ id: "segment-1", text: "Synthetic segment" })]));
+    render(<TranscriptView meetingId="r-1" />);
+    await screen.findByText("Synthetic segment");
+    expect(screen.queryByRole("button", { name: t("transcript:changeSpeaker") })).not.toBeInTheDocument();
   });
 });
 

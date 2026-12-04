@@ -90,6 +90,9 @@ interface TranscriptResponse {
     text: string;
     word_count: number;
     has_ambiguous: boolean;
+    first_word_sequence?: number;
+    last_word_sequence?: number;
+    corrected?: boolean;
   }>;
 }
 
@@ -555,6 +558,11 @@ export async function getTranscript(meetingId: string): Promise<MeetingTranscrip
       text: turn.text,
       wordCount: turn.word_count,
       hasAmbiguous: turn.has_ambiguous,
+      ...(turn.first_word_sequence === undefined ? {} : {
+        firstWordSequence: turn.first_word_sequence,
+        lastWordSequence: turn.last_word_sequence,
+      }),
+      corrected: turn.corrected ?? false,
     })) : turns,
   };
 }
@@ -674,6 +682,33 @@ export async function submitSpeakerDisposition(
     }
   );
   return handleSpeakerReviewResponse(response);
+}
+
+/** Who said a paragraph: an existing speaker of the meeting, or a new one by name. */
+export type ParagraphSpeakerTarget = { speakerId: string } | { newSpeakerLabel: string };
+
+export async function reassignParagraphSpeaker(
+  meetingId: string,
+  revisionId: string,
+  words: { first: number; last: number },
+  target: ParagraphSpeakerTarget
+): Promise<{ speakerId: string; createdSpeaker: boolean }> {
+  const response = await fetch(
+    `${speakerReviewUrl(meetingId)}/revisions/${encodeURIComponent(revisionId)}/words`,
+    {
+      method: "PUT",
+      headers: getAuthHeaders(),
+      body: JSON.stringify({
+        first_word_sequence: words.first,
+        last_word_sequence: words.last,
+        ...("speakerId" in target ? { speaker_id: target.speakerId } : { new_speaker_label: target.newSpeakerLabel }),
+      }),
+    }
+  );
+  if (response.status === 404) throw new SpeakerReviewRequestError("not_found");
+  if (response.status === 409) throw new SpeakerReviewRequestError("conflict");
+  const body = await handleResponse<{ speaker_id: string; created_speaker: boolean }>(response);
+  return { speakerId: body.speaker_id, createdSpeaker: body.created_speaker };
 }
 
 export async function renameMeeting(

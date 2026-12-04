@@ -256,6 +256,11 @@ export interface AttributedTurn {
   text: string;
   wordCount: number;
   hasAmbiguous: boolean;
+  /** Transcript order of the paragraph's first and last word; the range a speaker correction moves. */
+  firstWordSequence?: number;
+  lastWordSequence?: number;
+  /** True when the person moved some of these words to this speaker by hand. */
+  corrected?: boolean;
 }
 
 /** Timed speech segment within a Transcript. */

@@ -529,7 +529,7 @@ LINKLESS_REVISION = "011_linkless_cleanup"
 DIARIZATION_GENERATIONS_REVISION = "012_diarization_generations"
 MANUAL_RECOVERY_REVISION = "013_manual_recovery_persistence"
 SUMMARY_TEMPLATES_REVISION = "014_meeting_summaries_templates"
-MIGRATION_HEAD_REVISION = "030_job_messages"
+MIGRATION_HEAD_REVISION = "031_word_speaker_corrections"
 LEGACY_PREDECESSOR_REVISION = "007_rename_schema_to_english"
 LEGACY_PREDECESSOR_PARENT = "006_add_titulo_reunion"
 
