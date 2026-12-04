@@ -186,7 +186,8 @@ def _run(command: Sequence[str]) -> str:
         list(command), capture_output=True, text=True, timeout=PROBE_TIMEOUT_S, check=False, creationflags=flags,
         **ggml_backend_launch("llama"),  # with the CUDA component installed, its devices are listed too
     )
-    return done.stdout + done.stderr
+    output: str = done.stdout + done.stderr
+    return output
 
 
 # --- decision ------------------------------------------------------------------------------------------------

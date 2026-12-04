@@ -16,7 +16,7 @@ from httpx import ASGITransport
 
 from app.engines import service
 from app.engines.host_client import HostClient, HostRejectedError
-from tests.host_engine.conftest import MANAGEMENT_TOKEN, load_host_module
+from tests.host_engine.host_support import MANAGEMENT_TOKEN, load_host_module
 
 
 @pytest.fixture

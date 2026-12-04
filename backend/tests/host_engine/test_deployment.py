@@ -13,7 +13,8 @@ from pathlib import Path
 
 import httpx
 import pytest
-from conftest import BACKEND
+
+from tests.host_engine.host_support import BACKEND
 
 REPO_ROOT = BACKEND.parent
 MANAGER = REPO_ROOT / "scripts" / "engines" / "native-engines.sh"

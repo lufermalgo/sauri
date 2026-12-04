@@ -163,8 +163,9 @@ class LlamaServer:
                 probe.bind(("127.0.0.1", port))
             except OSError:
                 raise HTTPException(status_code=503, detail="llm_port_busy") from None
+        program, *arguments = self.launch_args(model, alias, port)
         self.process = await asyncio.create_subprocess_exec(
-            *self.launch_args(model, alias, port),
+            program, *arguments,
             stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL, **child_group_kwargs(),
             **ggml_backend_launch("llama"),
         )
