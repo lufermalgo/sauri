@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import diar_external
+import speaker_grouping
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
@@ -50,10 +51,6 @@ RECORDING_CAPABILITY_TTL_SECONDS = 60
 # macOS runs Senko on Core ML; other systems run the same pipeline on ONNX Runtime (onnx_diarizer, no torch).
 USE_COREML = sys.platform == "darwin"
 MODEL_ID = "senko-coreml" if USE_COREML else "senko-onnx"
-# Senko merges two speaker groups only when their voices are at least this similar (its own default is 0.875).
-# At 0.875 one person who speaks in short turns comes out as several speakers; 0.78 joins them and still keeps
-# different people apart in the reference recordings (see the measurements in the PR).
-SPEAKER_MERGE_COSINE = 0.78
 MODEL_DEVICE = "coreml" if USE_COREML else "cpu"
 _bearer_scheme = HTTPBearer(auto_error=False)
 _bearer_dependency = Depends(_bearer_scheme)
@@ -90,19 +87,21 @@ def _load_coreml_pipeline() -> Any:
         clustering="cpu",
         warmup=True,
         quiet=True,
-        mer_cos=SPEAKER_MERGE_COSINE,
+        mer_cos=speaker_grouping.SHORT_MERGE_COSINE,
     )
     vad = pipeline.vad_processor_pyannote_coreml
     vad.lib.vad_set_min_duration_on(vad.processor, 0.0)
     vad.lib.vad_set_min_duration_off(vad.processor, 0.0)
-    return pipeline
+    return speaker_grouping.tune(pipeline)
 
 
 def _load_onnx_pipeline() -> Any:
     from onnx_diarizer import OnnxDiarizer
 
     # The same VAD minimums (0) as the Core ML pipeline above.
-    return OnnxDiarizer(mer_cos=SPEAKER_MERGE_COSINE, min_duration_on=0.0, min_duration_off=0.0, warmup=True)
+    return speaker_grouping.tune(OnnxDiarizer(
+        mer_cos=speaker_grouping.SHORT_MERGE_COSINE, min_duration_on=0.0, min_duration_off=0.0, warmup=True,
+    ))
 
 
 app = FastAPI(title="Sauri Native Diarization Engine", version="1.0.0", lifespan=lifespan)

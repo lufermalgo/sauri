@@ -59,7 +59,7 @@ contributors and tools work best with English code.
 ## D-009
 
 **Speakers outside macOS: Senko's pipeline on ONNX Runtime, CPU only, no torch.** `backend/diar-engine/onnx_diarizer/`
-reproduces Senko's Core ML path step by step (VAD, subsegments, features, CAM++ input, clustering with `mer_cos 0.78`)
+reproduces Senko's Core ML path step by step (VAD, subsegments, features, CAM++ input, clustering with Sauri's grouping settings, D-015)
 and runs pyannote segmentation 3.0 and CAM++ exported to ONNX from Senko's own pinned weights. *Why:* Senko's CPU and
 CUDA paths need torch (about 3.4 GB) and give different input to CAM++ than the Mac does. *Consequence:* the
 clustering code is a copy of Senko's (its package cannot be imported without torch outside macOS) and must follow
@@ -134,6 +134,22 @@ always ran these two, and the RabbitMQ queue and S3 (MinIO) store only served th
 keeping them meant two more clients (`aio-pika`, `boto3`) in every runtime and code paths no installation exercised.
 *Rejected:* keeping them as optional backends. `scripts/migrate-from-docker/` still reads an old install's MinIO through
 the backend's `migrate` extra (`uv run --extra migrate`), never part of the app's runtime.
+
+## D-015
+
+**Speaker grouping depends on the meeting's length.** Senko groups voices with spectral clustering below 20 minutes and
+UMAP + HDBSCAN above; `backend/diar-engine/speaker_grouping.py` tunes both pipelines (Core ML and ONNX) the same way.
+Below 20 minutes two groups are joined from a voice similarity of 0.78; from 20 minutes on, from 0.85, the fragments
+HDBSCAN leaves unassigned go to the nearest speaker, and UMAP runs with a fixed seed. *Why:* 0.78 fixed one person
+split into several speakers in short clips, but in long meetings it joined different people whose voices sit between
+0.78 and 0.85, and the unassigned fragments formed an extra "speaker" that pulled real ones into it. Measured on 11
+real meetings of 41 to 125 minutes: 8 came out with the same speakers to the tenth of a minute, and the other 3 gained
+3, 2 and 1 speakers that had been folded into another one; in the first two the transcript shows different people
+(one side of the meeting asking the other) inside the folded speaker. *Consequence:* a long meeting may show one person as
+two speakers; naming both the same is the fix, and is cheaper than recovering a person who was never separated. The
+seed makes each long meeting take a few seconds more (up to about 15 s on the meetings measured) and gives the same speakers on every
+run. *Rejected:* one threshold for both lengths (no single value fixes both cases); 0.82 (in one of those meetings it
+still joined two voices that 0.85 keeps apart).
 
 ## D-016
 
