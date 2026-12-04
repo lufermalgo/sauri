@@ -1,15 +1,29 @@
 # Third-party notices
 
-Sauri for Mac (`Sauri.app`, built by `make package`) redistributes the components below. Each license was read
-from the component's own license file (copied into the app from the exact source that was built or installed) or
-from its project page; nothing here is assumed. Inside the app, the license texts are in
+Sauri ships for three platforms, and each package redistributes the components below:
+
+- **macOS** (Apple silicon): `Sauri.app` in a `.dmg` and a `.zip`, built by `make package`.
+- **Windows** (x64): the per-user NSIS installer `Sauri-<version>-win-x64.exe`, built by
+  `desktop/scripts/package-windows.sh` from the runtime of `desktop/scripts/build-runtime-windows.sh`.
+- **Linux** (x64): `Sauri-<version>-linux-amd64.deb` and `Sauri-<version>-linux-x86_64.AppImage`, built by
+  `desktop/scripts/package-linux.sh` and `desktop/scripts/package-appimage.mjs` from the runtime of
+  `desktop/scripts/build-runtime-linux.sh`.
+
+Some parts are not inside any package and are downloaded later, each pinned by SHA-256: see "Downloadable
+components" and "Models" below.
+
+Each license was read from the component's own license file (copied into the app from the exact source that was
+built or installed) or from its project page; nothing here is assumed. Inside the macOS app, the license texts are in
 `Contents/Resources/runtime/licenses/` (native tools), `Contents/Resources/runtime/python/lib/python3.11/LICENSE.txt`
 (CPython), each Python package's `*.dist-info` folder under `Contents/Resources/runtime/components/`, and
-`Contents/Resources/LICENSE.electron.txt` and `LICENSES.chromium.html` (Electron and Chromium).
+`Contents/Resources/LICENSE.electron.txt` and `LICENSES.chromium.html` (Electron and Chromium). On Windows and Linux
+the runtime sits in the app's `resources/runtime/` folder, with the native tools' license texts in
+`resources/runtime/licenses/` and each Python package's in its `*.dist-info` folder under
+`resources/runtime/components/`.
 
 Sauri's own code is not covered by this file.
 
-## Native components in the app
+## macOS: native components in the app
 
 | Component | Version | License | Source | How it is shipped |
 |---|---|---|---|---|
@@ -27,15 +41,25 @@ FluidAudio's LuxTTS lexicon bundle (`FluidAudio_LuxTtsG2pResources.bundle`) is *
 (`ThirdPartyLicenses/LuxTtsEnglishG2P-LICENSE.md`). Sauri does not use text-to-speech, and transcription with
 `fluidaudiocli transcribe` was checked to work without it.
 
-### FFmpeg source
+### FFmpeg source (all platforms)
 
-The `ffmpeg` and `ffprobe` programs in the app were built from the unmodified FFmpeg 9.0.2 release:
+The `ffmpeg` and `ffprobe` programs on every platform were built from the unmodified FFmpeg 9.0.2 release:
 
 - Source: https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
 - SHA-256: `8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e`
 - Release signature key: `FCF986EA15E6E293A5644F10B4322F04D67658D8`
-- Build recipe: `build_ffmpeg` in `desktop/scripts/build-runtime.sh` (the exact `configure` options, static libopus
-  1.6.1, no GPL and no nonfree parts). `runtime/bin/ffmpeg -buildconf` prints the options of the shipped binary.
+- Build recipes (the exact `configure` options, static libopus 1.6.1, no GPL and no nonfree parts): macOS,
+  `build_ffmpeg` in `desktop/scripts/build-runtime.sh`; Linux, `build_ffmpeg` in `desktop/scripts/build-runtime-linux.sh`;
+  Windows, `desktop/scripts/build-ffmpeg-windows.sh`. `ffmpeg -buildconf` prints the options of the shipped binary.
+- Windows and Linux use the same component list: `--disable-everything --disable-autodetect --disable-doc
+  --disable-debug --disable-ffplay --disable-shared --enable-static --enable-ffmpeg --enable-ffprobe --enable-libopus
+  --enable-network`, the protocols `file,pipe,http,tcp`, the demuxers `matroska,mov,ogg,wav,mp3,aac,flac`, the muxers
+  `wav,mjpeg,ogg,null`, the encoders `pcm_s16le,mjpeg,libopus,wrapped_avframe`, and a short list of decoders, parsers
+  and filters. Windows adds `--target-os=mingw32 --cross-prefix=x86_64-w64-mingw32- --extra-ldflags=-static
+  --enable-w32threads`; Linux adds `--enable-zlib`. Both build scripts stop if `--enable-gpl` is set, and the Linux
+  one also if `--enable-nonfree` is.
+- The license files (`COPYING.LGPLv2.1`, `COPYING.LGPLv3`, `LICENSE.md`) and a `SOURCE` file with the URL and
+  SHA-256 above are copied to `runtime/licenses/ffmpeg/`, and libopus's `COPYING` to `runtime/licenses/opus/`.
 
 To obtain the source, download the tarball above and check its SHA-256.
 
@@ -53,11 +77,70 @@ Redistribution and use in source and binary forms, with or without modification,
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-## Python packages in the app
+## Windows: native components in the app
+
+The same source versions as macOS where both build the same tool. Built on a GitHub `windows-latest` machine
+(`.github/workflows/package-windows.yml`); every download is checked against the SHA-256 pinned in the build script.
+
+| Component | Version | License | Source | How it is shipped |
+|---|---|---|---|---|
+| Electron | 44.10.2 | MIT | https://github.com/electron/electron | App shell (`Sauri.exe` and its folder). Chromium and its bundled libraries are listed in `LICENSES.chromium.html`, which comes with Electron. |
+| NSIS (installer stub, from electron-builder 26.18.1's default toolset `nsis-3.0.4.1` and `nsis-resources-3.4.1`) | 3.0.4.1 | zlib/libpng license; NSIS's compression modules: zlib (zlib/libpng), bzip2 (bzip2 license), LZMA (CPL-1.0 with a linking exception) | https://nsis.sourceforge.io/License | The installer `Sauri-<version>-win-x64.exe` (also what the updater downloads). |
+| CPython (python-build-standalone, `x86_64-pc-windows-msvc`) | 3.11.18+20261026 | PSF-2.0 (plus the third-party licenses listed in CPython's `LICENSE.txt`) | https://github.com/astral-sh/python-build-standalone/releases/tag/20261026 | `runtime/python`, without headers, the test suite, IDLE and Tcl/Tk. |
+| PostgreSQL (EnterpriseDB Windows binaries) | 16.16 (`postgresql-16.16-1-windows-x64-binaries.zip`) | PostgreSQL License; the DLLs that come with EDB's binaries keep their own licenses, listed in EDB's `commandlinetools_3rd_party_licenses.txt` | https://get.enterprisedb.com/postgresql/postgresql-16.16-1-windows-x64-binaries.zip | `runtime/pg`: the server, the client tools the app runs and their DLLs; no pgAdmin, StackBuilder, PL/Perl, PL/Python or PL/Tcl. `server_license.txt` and `commandlinetools_3rd_party_licenses.txt` are copied to `runtime/licenses/postgresql/`. |
+| FFmpeg (`ffmpeg.exe`, `ffprobe.exe`) | 9.0.2 | LGPL-2.1-or-later (built without `--enable-gpl` and without `--enable-nonfree`) | https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz | `runtime/bin`, separate executables, cross-compiled with MinGW-w64 and linked statically by `desktop/scripts/build-ffmpeg-windows.sh`. See "FFmpeg source" below. |
+| libopus | 1.6.1 | BSD-3-Clause | https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz | Linked statically into `ffmpeg.exe`. |
+| whisper.cpp (`whisper-cli`, `whisper-vad-speech-segments`, ggml) | v1.9.5 (commit d1be6fde11ac6e0407606b4e42fe72d34add8037) | MIT | https://github.com/ggml-org/whisper.cpp | `runtime/bin/whisper`, with ggml's CPU backends (one per CPU variant) and Vulkan backend as separate DLLs (`GGML_BACKEND_DL`). The CUDA backend is a separate download (below). |
+| llama.cpp (`llama-server`, ggml) | commit af76639f728c69c74c873cc45f038aaa17afd09e | MIT | https://github.com/ggml-org/llama.cpp | `runtime/bin/llama`, with the same CPU and Vulkan backends as whisper.cpp. |
+| Microsoft Visual C++ runtime (`msvcp140.dll`, `vcruntime140.dll`, `vcruntime140_1.dll`; `msvcp140_1.dll` and `msvcp140_2.dll` next to `python.exe`) | The newest `Microsoft.VC143.CRT` of Visual Studio 2022 on the build machine | Distributable code under the Microsoft Visual Studio license terms | https://visualstudio.microsoft.com/license-terms/ | Copied next to `runtime/pg/bin`, `runtime/bin/whisper`, `runtime/bin/llama` and `runtime/python` (app-local deployment), because a clean Windows may not have it. |
+
+electron-builder also puts its `elevate.exe` helper into the installer and into `resources/` (its default for NSIS
+targets).
+
+Not shipped on Windows: the Vulkan loader (`vulkan-1.dll`) and `nvcuda.dll` come from the graphics driver. The Vulkan
+SDK is used only to build ggml's Vulkan backend. Nothing from FluidAudio, Core ML or Senko's PyTorch code is in the
+Windows package.
+
+## Linux: native components in the app
+
+The same source versions as macOS (`build-runtime-linux.sh` reads the PostgreSQL, opus, FFmpeg and whisper.cpp pins
+from `build-runtime.sh`), built on Ubuntu 22.04 (`.github/workflows/package-linux.yml`). The `.deb` and the AppImage
+carry the same app; the AppImage adds the parts at the end of the table.
+
+| Component | Version | License | Source | How it is shipped |
+|---|---|---|---|---|
+| Electron | 44.10.2 | MIT | https://github.com/electron/electron | App shell (`/opt/Sauri` in the `.deb`). Chromium and its bundled libraries are listed in `LICENSES.chromium.html`, which comes with Electron. The `.deb` depends on the system's GTK, NSS, libsecret, `libvulkan1` and other desktop libraries instead of shipping them. |
+| CPython (python-build-standalone, `x86_64-unknown-linux-gnu`) | 3.11.18+20261026 | PSF-2.0 (plus the third-party licenses listed in CPython's `LICENSE.txt`) | https://github.com/astral-sh/python-build-standalone/releases/tag/20261026 | `runtime/python`. Linux builds link against libedit, not GNU readline, and `_gdbm` is not built (python-build-standalone documentation), so no GPL code. |
+| PostgreSQL | 16.16 | PostgreSQL License | https://ftp.postgresql.org/pub/source/v16.16/postgresql-16.16.tar.bz2 | `runtime/pg`, built from source (`--without-icu --without-readline --disable-rpath --without-openssl --without-gssapi --without-ldap`). |
+| FFmpeg (`ffmpeg`, `ffprobe`) | 9.0.2 | LGPL-2.1-or-later (built without `--enable-gpl` and without `--enable-nonfree`) | https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz | `runtime/bin`, separate executables. Built with `--enable-zlib` against the system's zlib, which is not shipped. See "FFmpeg source" below. |
+| libopus | 1.6.1 | BSD-3-Clause | https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz | Linked statically into `ffmpeg`. |
+| whisper.cpp (`whisper-cli`, `whisper-vad-speech-segments`, ggml) | v1.9.5 (commit d1be6fde11ac6e0407606b4e42fe72d34add8037) | MIT | https://github.com/ggml-org/whisper.cpp | `runtime/bin/whisper`, with ggml's CPU backends and Vulkan backend as separate libraries (`GGML_BACKEND_DL`). No CUDA backend in the release build. |
+| llama.cpp (`llama-server`, ggml) | commit af76639f728c69c74c873cc45f038aaa17afd09e | MIT | https://github.com/ggml-org/llama.cpp | `runtime/bin/llama`, with the same CPU and Vulkan backends. |
+| AppImage only: type2-runtime (the AppImage's own start-up program) | 20251108, from electron-builder's AppImage toolset 1.0.3 (`appimage-tools-runtime-20251108.tar.gz`, pinned by SHA-256 inside electron-builder 26.18.1) | MIT | https://github.com/AppImage/type2-runtime/tree/20251108 | The first part of the `.AppImage` file. Unmodified release binary. |
+| AppImage only: libfuse, inside type2-runtime | 3.15.0, modified by type2-runtime's `patches/libfuse/mount.c.diff` | LGPL-2.1 (`lib/`) | https://github.com/libfuse/libfuse/releases/download/fuse-3.15.0/fuse-3.15.0.tar.xz | Linked statically into type2-runtime. Complete source and build scripts: the type2-runtime tag above. |
+| AppImage only: squashfuse, inside type2-runtime | 0.5.2 | BSD-2-Clause | https://github.com/vasi/squashfuse/archive/0.5.2.tar.gz | Linked statically into type2-runtime. |
+| AppImage only: musl, zstd, zlib and mimalloc, inside type2-runtime | musl 1.2.5, zstd 1.5.6, zlib 1.3.1, mimalloc 2.1.7 (Alpine Linux 3.21 packages) | musl: MIT; zstd: BSD-3-Clause; zlib: Zlib; mimalloc: MIT | https://pkgs.alpinelinux.org/packages?branch=v3.21 | Linked statically into type2-runtime. Versions as listed in electron-builder-binaries' `packages/appimage/assets/runtime-licenses.tsv` for type2-runtime 20251108. |
+| AppImage only: `secret-tool` and `libsecret-1.so.0` | The Ubuntu 22.04 `libsecret-tools` and `libsecret-1-0` packages of the build machine | LGPL-2.1 | https://gitlab.gnome.org/GNOME/libsecret | `runtime/bin/secret-tool` and `runtime/lib/libsecret-1.so.0` (an AppImage cannot depend on the system's `libsecret-tools`). The Debian `copyright` files of both packages are copied to `runtime/licenses/libsecret/`. |
+
+The Vulkan loader is not shipped on Linux: the app uses the system's `libvulkan.so.1` (the `.deb` depends on
+`libvulkan1`). The LunarG Vulkan SDK is used only at build time.
+
+The AppImage also carries the libraries that electron-builder's AppImage toolset 1.0.3 copies into `usr/lib` (copied
+from its Ubuntu 18.04 build image by its `build-appimage.sh`): `libXss.so.1`, `libXtst.so.6`, `libnotify.so.4`,
+`libgconf-2.so.4`, `libappindicator.so.1` (from `libappindicator3`) and `libindicator.so.7` (from `libindicator3`).
+Their licenses are those of the Ubuntu 18.04 packages they come from.
+
+## Python packages in the app (all platforms)
 
 Installed with `uv pip install --target` from the pinned files in `desktop/requirements/`. License names come from
 each package's metadata and were checked against its license file in `*.dist-info`. The "Notes" column lists the
 components that carry the package.
+
+Windows and Linux install the same packages at the same versions: their locks in `desktop/requirements/windows/` and
+`desktop/requirements/linux/` are resolved for those platforms and constrained to the macOS versions, and the core
+uses the shared `desktop/requirements/core.txt`. The one difference in the app itself: `uvloop` is not installed on
+Windows (`core.txt` marks it `sys_platform != 'win32'`, and the Windows engine locks leave it out). The speaker
+component differs per platform; see "Downloadable components".
 
 | Package | Version | License | Source | Notes |
 |---|---|---|---|---|
@@ -111,10 +194,15 @@ components that carry the package.
 | websockets | 17.4 | BSD-3-Clause | https://github.com/python-websockets/websockets | asr-engine, core, host-engine, llm-engine |
 | yarl | 1.25.1 | Apache-2.0 | https://github.com/aio-libs/yarl | core |
 
-## Downloadable component: speaker runtime (`components/diar`)
+## Downloadable components
 
-Not inside the `.dmg` or `.zip`. It is published separately and downloaded during setup (design D9). It carries
-the packages above marked `diar`, plus these:
+Not inside any package. Each is published separately as a release asset, listed in `scripts/engines/model-catalog.json`
+with its SHA-256, and downloaded by the app when needed (design D9).
+
+### macOS speaker runtime (`diar-runtime`, `components/diar`)
+
+Not inside the `.dmg` or `.zip`; downloaded during setup. It carries the web-service packages of the app table above
+that `desktop/requirements/diar.txt` pins, plus these:
 
 | Package | Version | License | Source | Notes |
 |---|---|---|---|---|
@@ -148,7 +236,66 @@ the packages above marked `diar`, plus these:
 Senko also ships CoreML and PyTorch weights: pyannote `segmentation-3.0` (MIT; https://huggingface.co/pyannote/segmentation-3.0)
 and CAM++ `speech_campplus_sv_zh_en_16k-common_advanced` (Apache-2.0; listed in Senko's `THIRD_PARTY_LICENSES`).
 
-## Portal (JavaScript bundled into `portal/assets`)
+### Windows and Linux speaker runtime (`diar-runtime-windows-x64`, `diar-runtime-linux-x64`, `components/diar`)
+
+Not inside the installer, the `.deb` or the AppImage (the package scripts stop if it is there); downloaded on first
+use. It runs Senko's pipeline on ONNX Runtime on the CPU, without torch and without the `senko` package
+(`backend/diar-engine/onnx_diarizer`, decision D-009). It is installed from `desktop/requirements/{windows,linux}/diar.txt`
+and carries, at the versions of the app table above: annotated-doc, annotated-types, anyio, boto3, botocore, certifi,
+click, fastapi 0.163.0, h11, httpcore, httptools, httpx, idna, jmespath, opentelemetry-api, pydantic, pydantic_core,
+python-dateutil, python-dotenv, PyYAML, s3transfer, six, starlette, typing-inspection, typing_extensions, urllib3,
+uvicorn, watchfiles, websockets, and `uvloop` on Linux only. At the versions of the macOS speaker table: cloudpickle, hdbscan, joblib, llvmlite, narwhals, numba, numpy, packaging, protobuf, pynndescent,
+scikit-learn, scipy, threadpoolctl, tqdm and umap-learn. The native libraries that wheels bundle differ per platform;
+each package's license files are in its `*.dist-info` folder. It does not carry attrs, cattrs, cffi, colour-science,
+coremltools, mpmath, psutil, pyaml, pycparser, senko, soundfile, sympy or termcolor. It adds:
+
+| Package | Version | License | Source | Notes |
+|---|---|---|---|---|
+| onnxruntime | 1.32.0 | MIT | https://github.com/microsoft/onnxruntime | Windows and Linux; runs the two speaker models on the CPU. |
+| flatbuffers | 25.12.19 | Apache-2.0 | https://github.com/google/flatbuffers | Windows and Linux; a dependency of onnxruntime. |
+| colorama | 0.4.6 | BSD-3-Clause | https://github.com/tartley/colorama | Windows only. |
+
+It also ships two model files in `components/diar/sauri-onnx-models/`, exported to ONNX (opset 17) from the weights
+in Senko's repository at commit 1bcb09041bfa170b4a5a4b0af92f66eff76204d5 by `backend/diar-engine/tools/export_onnx.py`,
+and checked against the SHA-256 pinned in `backend/diar-engine/onnx_diarizer/models.json`:
+
+| File | Derived from | License | Source | Change made |
+|---|---|---|---|---|
+| `pyannote-segmentation-3.0.onnx` | pyannote `segmentation-3.0` | MIT | https://huggingface.co/pyannote/segmentation-3.0 | Converted from PyTorch to ONNX; weights not changed. |
+| `campplus-sv-zh-en-16k-common-advanced.onnx` | CAM++ `speech_campplus_sv_zh_en_16k-common_advanced` (3D-Speaker) | Apache-2.0 | https://modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced | Converted from PyTorch to ONNX, from the Core ML friendly variant Senko uses (`CAMPPlusCoreML`); weights not changed. |
+
+Both licenses are as listed in Senko's `LICENSE` (MIT) and `THIRD_PARTY_LICENSES` at that commit.
+
+### Windows CUDA accelerator (`gpu-cuda-windows-x64`, `components\cuda`)
+
+Built by the `cuda` piece of `desktop/scripts/build-runtime-windows.sh` and packed by `.github/workflows/package-windows.yml`
+as `gpu-cuda-<version>-windows-x64.tar.gz` (version 0.1.0 in the workflow). Not in the catalog until the asset is
+published (decision D-012); the app offers it only to machines with an NVIDIA card and driver that can run it.
+
+| Component | Version | License | Source | How it is shipped |
+|---|---|---|---|---|
+| whisper.cpp CUDA backend (`whisper\ggml-cuda.dll`) | v1.9.5 (commit d1be6fde11ac6e0407606b4e42fe72d34add8037) | MIT | https://github.com/ggml-org/whisper.cpp | Built with `-DGGML_CUDA=ON` for the architectures `61-real;75-real;86-real;89-real;120`. |
+| llama.cpp CUDA backend (`llama\ggml-cuda.dll`) | commit af76639f728c69c74c873cc45f038aaa17afd09e | MIT | https://github.com/ggml-org/llama.cpp | Same build options. |
+| NVIDIA CUDA C++ Core Libraries (CCCL), compiled into both `ggml-cuda.dll` | v3.4.3 | Thrust: Apache-2.0 (with the exceptions listed in its `LICENSE`); libcu++: Apache-2.0 WITH LLVM-exception | https://github.com/NVIDIA/cccl/tree/v3.4.3 | Header libraries, fetched by ggml's CMake at that tag (`GGML_CUDA_CCCL_VERSION`). |
+| NVIDIA CUDA runtime (`cudart64_12.dll`) | 12.8.90 (CUDA 12.8.1, `cuda_cudart-windows-x86_64-12.8.90-archive.zip`) | NVIDIA CUDA Toolkit End User License Agreement (redistributable under Attachment A) | https://docs.nvidia.com/cuda/eula/ | Unmodified, from NVIDIA's redistributable archive pinned by SHA-256. |
+| NVIDIA cuBLAS and cuBLASLt (`cublas64_12.dll`, `cublasLt64_12.dll`) | 12.8.4.1 (`libcublas-windows-x86_64-12.8.4.1-archive.zip`) | NVIDIA CUDA Toolkit End User License Agreement (redistributable under Attachment A) | https://docs.nvidia.com/cuda/eula/ | Unmodified, from NVIDIA's redistributable archive pinned by SHA-256. |
+
+The license files at the root of NVIDIA's archives are copied to the component's `licenses\` folder. The rest of the
+CUDA Toolkit (nvcc, NVRTC, NVTX and the profiler API headers) is used only to build and is not shipped. No CUDA
+component exists for Linux or macOS.
+
+## Code adapted from other projects (all platforms)
+
+The backend sources shipped in `app-sources/` include `backend/diar-engine/onnx_diarizer/`, which runs on Windows
+and Linux:
+
+| File | Taken from | License | Source |
+|---|---|---|---|
+| `clustering.py` | Copied unchanged from Senko's `senko/cluster/cluster_cpu.py` at commit 1bcb09041bfa170b4a5a4b0af92f66eff76204d5, itself adapted from 3D-Speaker's `speakerlab/process/cluster.py` | MIT (Senko); Apache-2.0 (3D-Speaker) | https://github.com/narcotic-sh/senko, https://github.com/modelscope/3D-Speaker |
+| `conf/spectral.yaml`, `conf/umap_hdbscan.yaml` | Adapted from 3D-Speaker's `egs/3dspeaker/speaker-diarization/conf/diar.yaml` | Apache-2.0 | https://github.com/modelscope/3D-Speaker |
+| `features.py` | A numpy port of Senko's C++ filterbank extractor (`senko/fbank_extractor`) | MIT (Senko) | https://github.com/narcotic-sh/senko |
+
+## Portal (JavaScript bundled into `portal/assets`, all platforms)
 
 | Package | Version | License | Source |
 |---|---|---|---|
@@ -166,7 +313,8 @@ and CAM++ `speech_campplus_sv_zh_en_16k-common_advanced` (Apache-2.0; listed in 
 
 ## Models: downloaded by the user, not redistributed
 
-Sauri does not ship any model. The user downloads them from Hugging Face during setup; each download is checked
+Apart from the speaker models inside the speaker runtime components (above), Sauri does not ship any model. The user
+downloads the models below from Hugging Face during setup; each download is checked
 against the SHA-256 pinned in `scripts/engines/model-catalog.json`. Licenses as declared on each model card
 (checked on 2026-11-18):
 
@@ -174,6 +322,6 @@ against the SHA-256 pinned in `scripts/engines/model-catalog.json`. Licenses as 
 |---|---|---|---|
 | whisper-large-v3-turbo-q5_0, whisper-small-q5_1 | ggerganov/whisper.cpp | MIT | GGML conversions of OpenAI Whisper. |
 | silero-vad-v6.2.0 | ggml-org/whisper-vad | MIT | GGML conversion of Silero VAD. |
-| parakeet-tdt-0.6b-v3-ultra-coreml | FluidInference/parakeet-ultra-coreml | CC-BY-4.0 | Core ML conversion of moondream/parakeet-ultra (CC-BY-4.0), a post-training of nvidia/parakeet-tdt-0.6b-v3 (CC-BY-4.0). Attribution is required; the portal shows it from the catalog. |
+| parakeet-tdt-0.6b-v3-ultra-coreml | FluidInference/parakeet-ultra-coreml | CC-BY-4.0 | macOS only (catalog `platforms`). Core ML conversion of moondream/parakeet-ultra (CC-BY-4.0), a post-training of nvidia/parakeet-tdt-0.6b-v3 (CC-BY-4.0). Attribution is required; the portal shows it from the catalog. |
 | qwen3.5-9b-q4_k_m | unsloth/Qwen3.5-9B-GGUF | Apache-2.0 | Quantization of Qwen/Qwen3.5-9B (Apache-2.0). |
 | qwen3.5-4b-q4_k_m | unsloth/Qwen3.5-4B-GGUF | Apache-2.0 | Quantization of Qwen/Qwen3.5-4B. |
