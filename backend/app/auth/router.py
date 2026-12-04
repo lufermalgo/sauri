@@ -1,7 +1,7 @@
 """Authentication_Service — login and logout (chrome-side-panel, Req. 13).
 
 Validates the Sales_User's credentials against the minimal `User` store and issues the User_Session
-(JWT) with `create_token`. Not an integration with Summan's IdP.
+(JWT) with `create_token`. Not an integration with an external identity provider.
 
 Hardening (#1069): failed attempts are rate limited (`app.auth.rate_limit`), an unknown account costs
 the same hashing work as a known one, hashes are upgraded to Argon2id on success, and logout revokes

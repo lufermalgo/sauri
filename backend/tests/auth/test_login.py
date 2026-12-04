@@ -27,7 +27,7 @@ async def test_login_valid_credentials_issues_jwt(
         session.add(
             User(
                 id=str(uuid.uuid4()),
-                email="valid@summan.com",
+                email="valid@example.com",
                 name="Valid",
                 password_hash=hash_password("correct-password"),
                 is_sales=True,
@@ -37,14 +37,14 @@ async def test_login_valid_credentials_issues_jwt(
 
     resp = await api_client.post(
         "/api/v1/auth/login",
-        json={"email": "valid@summan.com", "password": "correct-password"},
+        json={"email": "valid@example.com", "password": "correct-password"},
     )
     assert resp.status_code == 200
     body = resp.json()
     assert body["token_type"] == "bearer"
     assert body["expires_in"] > 0
     payload = decode_token(body["access_token"])
-    assert payload["email"] == "valid@summan.com"
+    assert payload["email"] == "valid@example.com"
     assert payload["is_sales"] is True
 
 
@@ -57,7 +57,7 @@ async def test_login_invalid_credentials_returns_401(
         session.add(
             User(
                 id=str(uuid.uuid4()),
-                email="valid2@summan.com",
+                email="valid2@example.com",
                 name="Valid2",
                 password_hash=hash_password("correct-password"),
                 is_sales=True,
@@ -67,7 +67,7 @@ async def test_login_invalid_credentials_returns_401(
 
     resp = await api_client.post(
         "/api/v1/auth/login",
-        json={"email": "valid2@summan.com", "password": "incorrect-password"},
+        json={"email": "valid2@example.com", "password": "incorrect-password"},
     )
     assert resp.status_code == 401
 
@@ -76,7 +76,7 @@ async def test_login_invalid_credentials_returns_401(
 async def test_login_nonexistent_user_returns_401(api_client: AsyncClient) -> None:
     resp = await api_client.post(
         "/api/v1/auth/login",
-        json={"email": "no-existe@summan.com", "password": "cualquiera"},
+        json={"email": "no-existe@example.com", "password": "cualquiera"},
     )
     assert resp.status_code == 401
 

@@ -4,7 +4,7 @@ New hashes use Argon2id (OWASP minimum profile: 19 MiB of memory, 2 passes, 1 la
 ``argon2-cffi``. The hash string is self-describing (``$argon2id$...``), so the scheme needs no extra
 column. Hashes created before the migration to Argon2id (``pbkdf2_sha256$<iterations>$<salt>$<hash>``)
 still verify with a constant-time comparison, and ``needs_rehash`` tells the login flow to upgrade them
-transparently after a successful verification. Not an integration with Summan's IdP (Req. 13.1, 13.2).
+transparently after a successful verification. Not an integration with an external identity provider (Req. 13.1, 13.2).
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """Minimal, deterministic seed of the single administrator account.
 
-NOT an integration with Summan's IdP: it's a minimal store backing the
+NOT an integration with an external identity provider: it's a minimal store backing the
 Authentication_Service until that integration exists (Req. 13.1, 13.2,
 13.3). There is no default password: the caller supplies it (see
 `app.auth.seed_admin`, which reads it from a private secret file).
