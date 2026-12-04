@@ -17,7 +17,7 @@ Do not edit yet.
 - Trace the current behaviour through the real path: extension → app → API → worker → engine → portal
   ([`HUMAN_MODEL.md`](HUMAN_MODEL.md)).
 - Name the files you will touch and the existing function, component or pattern you will reuse.
-- List side effects: database writes, files on disk, queue jobs, engine calls, anything that leaves the Mac.
+- List side effects: database writes, files on disk, queue jobs, engine calls, anything that leaves the computer.
 - Say how you will prove it works ([`TESTING.md`](TESTING.md)).
 
 ## 3. Implement

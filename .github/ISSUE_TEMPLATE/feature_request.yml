@@ -45,4 +45,4 @@ body:
     attributes:
       label: Local-first / Local primero
       options:
-        - label: This idea keeps meeting data on the Mac, or makes any data leaving it opt-in. / Esta idea mantiene los datos en el Mac, o hace opcional cualquier envío fuera de él.
+        - label: This idea keeps meeting data on the user's computer, or makes any data leaving it opt-in. / Esta idea mantiene los datos en el equipo de la persona, o hace opcional cualquier envío fuera de él.

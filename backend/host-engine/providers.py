@@ -121,7 +121,7 @@ def _newest_first(model_id: str) -> tuple[list[int], int]:
 
 
 def starter_model(ids: list[str]) -> str | None:
-    """The model a new provider starts with (port of the APX rule): light tier first, newest version."""
+    """The model a new provider starts with: light tier first, newest version."""
     usual = [model_id for model_id in ids if not _ODD.search(model_id)]
     plain = [model_id for model_id in usual if not _DATED.search(model_id)]
     pool = plain or usual or ids

@@ -1,5 +1,5 @@
 // One supervised child process: spawn, readiness through its health check, restart with a growing wait
-// (1 s to 30 s) after a crash, and a log rotated at 20 MB. Follows APX's core-process.ts.
+// (1 s to 30 s) after a crash, and a log rotated at 20 MB.
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
 import fs from "node:fs";

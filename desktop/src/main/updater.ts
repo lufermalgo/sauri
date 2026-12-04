@@ -1,4 +1,4 @@
-// Updates (design D12, Requirement 9), the APX pattern with one difference: the database is migrated by the NEW
+// Updates (design D12, Requirement 9). The database is migrated by the NEW
 // version's core before the app is replaced, from a copy of the stopped `pgdata`, so a failed migration leaves the
 // data and the app exactly as they were (Property 10).
 //

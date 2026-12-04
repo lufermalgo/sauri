@@ -1,5 +1,10 @@
 # Authentication and sessions
 
+> **Not used by the desktop app.** The app runs the API with `SAURI_AUTH_MODE=local`: no account, email or password;
+> the extension and the portal use a per-install local token (see
+> [`../../rules/HUMAN_MODEL.md`](../../rules/HUMAN_MODEL.md#4-pairing-the-extension-with-the-app)). In that mode the
+> routes below answer 404. This page describes the older password mode, whose code is still in `backend/app/auth/`.
+
 Scope: `backend/app/auth/`. Hardening delivered in #1069. Cookie or storage changes for the session token are a separate unit.
 
 ## Login
@@ -40,6 +45,6 @@ Claims: `sub`, `email`, `name`, `is_sales` (informational), `tv`, `jti`, `iat`, 
 
 ## Deployment notes
 
-- Make sure the JWT secret file exists and holds 32 or more bytes before deploying (`make up` generates a 64-character one).
+- Make sure the JWT secret file exists and holds 32 or more bytes before deploying.
 - Run the migration (`alembic upgrade head`) before starting the new API: it adds `users.token_version` and `login_attempts`.
 - Deploying this change does not sign anyone out. Changing the JWT secret does.

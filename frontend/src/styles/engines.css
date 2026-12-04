@@ -957,7 +957,7 @@
   overflow: visible;
 }
 
-/* A local option, compact like APX: name and size, state in words, one description line, the action on the right. A
+/* A local option, compact: name and size, state in words, one description line, the action on the right. A
  * running job's progress takes the full width under them. */
 .ui-group-row.engines-local-row {
   flex-wrap: wrap;

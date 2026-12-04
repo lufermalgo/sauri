@@ -4,8 +4,8 @@ import { currentPlatform, type Platform, type PortRange } from "./platform/index
 
 /**
  * Base of the installed app's block (41750–41755): uncommon, so it does not collide with the usual development
- * ports (8000 belongs to the Docker stack), and below macOS's ephemeral range (49152–65535), so the system never
- * hands one of these ports to an outgoing connection.
+ * ports, and below the macOS and Windows ephemeral range (49152–65535), so the system never hands one of these ports
+ * to an outgoing connection. Linux's range covers it, so the .deb reserves the block in the kernel instead (D-010).
  */
 export const DEFAULT_API_PORT = 41750;
 

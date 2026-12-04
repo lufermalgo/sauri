@@ -3,14 +3,14 @@
 Sauri handles some of the most private data a person has: their conversations. Two promises follow, one to users and
 one about this repository.
 
-## Promise to users: nothing leaves the Mac by itself
+## Promise to users: nothing leaves the computer by itself
 
-- Recordings, transcripts, summaries, notes and speaker names are stored in folders the user chose, on their Mac.
+- Recordings, transcripts, summaries, notes and speaker names are stored in folders the user chose, on their computer.
 - Transcription, speakers and summaries run on local engines by default.
 - An external provider (an OpenAI-compatible API, Deepgram, AssemblyAI…) is used only when the user connects it for a
-  task. Before anything is sent, the app says what will leave the Mac and where. A change that adds a new outbound path
+  task. Before anything is sent, the app says what will leave the computer and where. A change that adds a new outbound path
   must keep this promise, and say so in the pull request.
-- The app's services listen on `127.0.0.1` only. The extension and the app pair on the same Mac; no account and no
+- The app's services listen on `127.0.0.1` only. The extension and the app pair on the same computer; no account and no
   server of ours sits in between.
 - Logs never contain transcript text, summaries, audio, provider keys or tokens. Log sizes, durations, ids and error
   codes instead.

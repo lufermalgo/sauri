@@ -31,13 +31,13 @@ below. Before opening a pull request, follow [`rules/WORKFLOW.md`](rules/WORKFLO
 ```bash
 npm ci                                   # JavaScript workspaces; also installs the git hooks (.githooks)
 SAURI_RUNTIME_DIR="$HOME/Library/Caches/sauri-runtime-build/runtime-current" \
-  bash desktop/scripts/build-runtime.sh  # once: the bundled runtime (slow)
+  bash desktop/scripts/build-runtime.sh  # once, on macOS: the bundled runtime (slow; Windows/Linux: build-runtime-*.sh)
 npm run desktop:dev                      # the app against your sources; data in ~/Sauri-dev, never a real install
 npm run build -w extension               # extension/dist, load it unpacked in chrome://extensions
 npm run typecheck && npm run test        # every TypeScript workspace
 cd backend && uv run --extra dev pytest -q   # backend tests (Python always through uv, from backend/)
 make check-private check-english         # the public-safe and English-identifier gates
-make package                             # desktop/out/Sauri-<version>-mac-arm64.dmg, verified
+make package                             # macOS: desktop/out/Sauri-<version>-mac-arm64.dmg, verified (Windows/Linux: package-*.yml)
 ```
 
 Which checks a change needs, and how to prove it works in the running app: [`rules/TESTING.md`](rules/TESTING.md).
@@ -106,7 +106,8 @@ Each rule says how it is enforced: `[gate]` = a command or CI fails; `[review]` 
     which platform it is for and why. Shared code never branches on the operating system: anything that differs goes in
     the platform layer (`desktop/src/main/platform/{mac,win,linux}.ts`, `sauri_engine_common/portable.py`) behind one
     interface, with a test per platform. A change to the macOS path keeps its characterization tests green.
-    `[gate]` CI runs the tests on macOS behaviour, `windows-latest` and `ubuntu-22.04` (portable checks); `[review]`
+    `[gate]` CI runs the tests on `windows-latest` and `ubuntu-22.04` (portable checks), macOS behaviour through tests
+    that pin the platform; `[review]`
 20. **One version, every platform.** A release carries the same version for every platform that is ready, built from
     the same commit, and follows the order in [`rules/RELEASE.md`](rules/RELEASE.md#release-order): downloadable
     components first, then the catalog, then the app, then the landing. A platform is published only after its

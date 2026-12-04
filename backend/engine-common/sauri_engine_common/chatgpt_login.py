@@ -1,6 +1,6 @@
 """Sign-in with the user's ChatGPT account (device code) for the summary process, with no API key.
 
-This copies how APX does it (the way the Codex client signs in), by the owner's decision of 2026-11-16. It is not
+This follows the way the Codex client signs in, by the owner's decision of 2026-11-16. It is not
 a documented access path and may stop working; the endpoints and the public client id below are the only things
 to update when it does.
 
@@ -44,7 +44,7 @@ logger = logging.getLogger("sauri.chatgpt_login")
 ISSUER: Final = "https://auth.openai.com"
 API_BASE: Final = "https://chatgpt.com/backend-api/codex"
 ALLOWED_HOSTS: Final = frozenset({"auth.openai.com", "chatgpt.com"})
-# Public client id of the Codex sign-in (the same one APX uses).
+# Public client id of the Codex sign-in.
 CLIENT_ID: Final = "app_EMoamEEZ73f0CkXaXp7hrann"
 ORIGINATOR: Final = "sauri"
 USER_AGENT: Final = "sauri-chatgpt-plan/1"
