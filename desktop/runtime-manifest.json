@@ -3,8 +3,8 @@
   "platform": "macos-arm64",
   "minimum_macos": "14.0",
   "built_by": "desktop/scripts/build-runtime.sh",
-  "base_size_mb": 355.0,
-  "downloadable_size_mb": 716.6,
+  "base_size_mb": 298.2,
+  "downloadable_size_mb": 689.9,
   "artifacts": [
     {
       "name": "cpython",
@@ -13,9 +13,9 @@
       "source_url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261026/cpython-3.11.18%2B20261026-aarch64-apple-darwin-install_only.tar.gz",
       "source_sha256": "cba3455e18516fbe8668cff2820c9b6a53447c552d612443c2b2fb60d390a908",
       "path": "python",
-      "tree_sha256": "0edf544b3228e2c66a84f98b58ff0a28c9c8611da0039cd8595e85eb3c1a438b",
-      "file_count": 2077,
-      "size_mb": 70.4
+      "tree_sha256": "f9eb2aafa615637d41fecf7d8bcb41f52c65b3ca3f5f6959c3b062dc23a3cd7b",
+      "file_count": 2043,
+      "size_mb": 69.4
     },
     {
       "name": "postgresql",
@@ -25,7 +25,7 @@
       "source_sha256": "9d5cd8633043b75740d5d59749c6b7365e6aeb53c47098b1a5e80bb18f87881a",
       "configure": "--without-icu --without-readline --disable-rpath; install names rewritten to @rpath",
       "path": "pg",
-      "tree_sha256": "6618e417649c7a7717a71f70943866cfa9bcfd06c286b26eb4d6797f05e204c1",
+      "tree_sha256": "e9f08db0cbab54d17b4c3704c8c23108aae19f8400e843cc290d5c39732c4f20",
       "file_count": 719,
       "size_mb": 19.4
     },
@@ -100,11 +100,11 @@
       ],
       "binaries": {
         "ffmpeg": {
-          "sha256": "04cd0b346e2c733e7d880710ec9b445e90647edd6594f0df325086bf61a84a26",
+          "sha256": "55fce36ebc7e578a5433cf91d8fca3b16109c792dbe1925b04dd58f6c0dc6528",
           "size_mb": 6.8
         },
         "ffprobe": {
-          "sha256": "c58031a8752fdf7bf64a8754e73a229cc03a79fb3d0a2e5b22981a3130701be1",
+          "sha256": "adfd7420b95206a5a4c56f2a993b220d450b75eef90d1ffe5ce892cf78a4b9d0",
           "size_mb": 6.6
         }
       },
@@ -113,13 +113,13 @@
     {
       "name": "component-core",
       "requirements": "desktop/requirements/core.txt",
-      "requirements_sha256": "783ae6015bd1dfb7a0c61b256fcc0b97fdc3c6e463cac9e2a45af8d9eb8e433c",
+      "requirements_sha256": "0bfa221e5a5535231b8c3c9c0a11524bb5e3014b4c030d3390741591bc718e23",
       "python": "3.11.18+20261026",
       "distribution": "base",
       "path": "components/core",
-      "tree_sha256": "ceed32e09f9baa59d32daae49f240b88cd7fa955668c9cc3d5c466199a82d744",
-      "file_count": 5104,
-      "size_mb": 85.5
+      "tree_sha256": "60c6004d0ecab123f610da1e566daea583f341c579011f133452b88d1abefc19",
+      "file_count": 2524,
+      "size_mb": 56.4
     },
     {
       "name": "component-host-engine",
@@ -128,20 +128,20 @@
       "python": "3.11.18+20261026",
       "distribution": "base",
       "path": "components/host-engine",
-      "tree_sha256": "3103bd8c674bb8240a3dbdfc0563c98bc5240e6f709f4ae99876931ef36490d5",
+      "tree_sha256": "48bff21744634a7329541164cb2b337c76adecbb6303d4c5735e5af397d2882d",
       "file_count": 1309,
       "size_mb": 26.5
     },
     {
       "name": "component-asr-engine",
       "requirements": "desktop/requirements/asr-engine.txt",
-      "requirements_sha256": "5b2cd4a0a21dabfe9bf0baabbcf5158f4c18812ed454ec9b5fe6c3e3b445a273",
+      "requirements_sha256": "b2a23b0c40adfabf67a3c352d2e235e67f36f47e2fd780e77932a905d659a225",
       "python": "3.11.18+20261026",
       "distribution": "base",
       "path": "components/asr-engine",
-      "tree_sha256": "a8d167857dd1693a14725abee55b160438c6d95f6cbe9d20c62669219e22bf72",
-      "file_count": 3716,
-      "size_mb": 53.2
+      "tree_sha256": "6e9009dcd743048f6727a8d20a910da1981385b3fc68d907d856cb33bf004d92",
+      "file_count": 1309,
+      "size_mb": 26.5
     },
     {
       "name": "component-llm-engine",
@@ -150,23 +150,23 @@
       "python": "3.11.18+20261026",
       "distribution": "base",
       "path": "components/llm-engine",
-      "tree_sha256": "bd48cd1f680fca039bff3a9acbd4e2b0d6590cb90d8226fa8ca14e0a88c982cc",
+      "tree_sha256": "508386c023412494bf36970e0c6231a76c9354598d5b13736071284eaa245c2b",
       "file_count": 1309,
       "size_mb": 26.5
     },
     {
       "name": "component-diar",
       "requirements": "desktop/requirements/diar.txt",
-      "requirements_sha256": "3bb1213a9338a589e52ee800803f1b62b13f77bfee3ede95093dc9e7934d0f8f",
+      "requirements_sha256": "fae4c2fe75fbc90b96f689c60b43bf7bc7459f683154e99f8b8bc2479609ff92",
       "python": "3.11.18+20261026",
       "distribution": "downloadable",
       "git_sources": [
         "senko @ git+https://github.com/narcotic-sh/senko.git@1bcb09041bfa170b4a5a4b0af92f66eff76204d5"
       ],
       "path": "components/diar",
-      "tree_sha256": "5404be0c77b3b182edd005f0d3f6a4eaa5e2a343114c24b995748442f17a5e84",
-      "file_count": 18929,
-      "size_mb": 716.6
+      "tree_sha256": "0cc74a64bbc4ed2c1dca6d6cd84dd8f1ef5a775938efe2927e9b18186c06d1e6",
+      "file_count": 16522,
+      "size_mb": 689.9
     }
   ]
 }
