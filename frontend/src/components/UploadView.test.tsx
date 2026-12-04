@@ -97,9 +97,38 @@ describe("UploadView", () => {
     }), expect.any(Function)));
   });
 
-  it.each([Infinity, NaN, 0])("blocks upload for invalid duration %s", (duration) => {
+  it.each([NaN, 0])("blocks upload for invalid duration %s", (duration) => {
     render(<UploadView onUploaded={vi.fn()} onBack={vi.fn()} />);
     selectRecording(duration);
+    expect(screen.getByRole("alert")).toHaveTextContent(t("upload:errors.invalidDuration"));
+    expect(screen.getByRole("button", { name: t("upload:submit") })).toBeDisabled();
+    expect(api.uploadWithProgress).not.toHaveBeenCalled();
+  });
+
+  it("reads the duration of a WebM whose header has none by seeking to its end", async () => {
+    const upload = vi.mocked(api.uploadWithProgress);
+    upload.mockResolvedValue({ meeting_id: "meeting-1", recording_id: "recording-1", state: "transcribing" });
+    render(<UploadView onUploaded={vi.fn()} onBack={vi.fn()} />);
+    selectRecording(Infinity);
+    const media = document.querySelector("video")!;
+    expect(media.currentTime).toBeGreaterThan(1e9);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: t("upload:submit") })).toBeDisabled();
+
+    Object.defineProperty(media, "duration", { configurable: true, value: 3725.4 });
+    fireEvent.durationChange(media);
+    fireEvent.seeked(media);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: t("upload:submit") }));
+    await waitFor(() => expect(upload).toHaveBeenCalledWith(expect.any(File), expect.objectContaining({
+      duration_seconds: 3726,
+    }), expect.any(Function)));
+  });
+
+  it("blocks upload when the seek to the end still finds no duration", () => {
+    render(<UploadView onUploaded={vi.fn()} onBack={vi.fn()} />);
+    selectRecording(Infinity);
+    fireEvent.seeked(document.querySelector("video")!);
     expect(screen.getByRole("alert")).toHaveTextContent(t("upload:errors.invalidDuration"));
     expect(screen.getByRole("button", { name: t("upload:submit") })).toBeDisabled();
     expect(api.uploadWithProgress).not.toHaveBeenCalled();

@@ -9,7 +9,7 @@
   "completed": "Completada",
   "failed": "Fallida",
   "unknown": "Estado de procesamiento no reconocido.",
-  "loadFailed": "No se pudo consultar el estado. Revisá tu conexión.",
+  "loadFailed": "No se pudo consultar el estado. Revisa tu conexión.",
   "transcriptPending": "La transcripción todavía no está disponible.",
   "diarizationFailed": "No se pudo consultar la identificación de hablantes.",
   "summarizing": "Generando el resumen",
