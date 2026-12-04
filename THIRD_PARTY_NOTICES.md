@@ -144,8 +144,6 @@ component differs per platform; see "Downloadable components".
 
 | Package | Version | License | Source | Notes |
 |---|---|---|---|---|
-| aio-pika | 10.2.3 | Apache-2.0 | https://github.com/mosquito/aio-pika | core |
-| aiormq | 7.2.5 | Apache-2.0 | https://github.com/mosquito/aiormq | core |
 | alembic | 1.20.1 | MIT | https://alembic.sqlalchemy.org | core |
 | annotated-doc | 0.0.6 | MIT | https://github.com/fastapi/annotated-doc | asr-engine, core, host-engine, llm-engine |
 | annotated-types | 0.8.0 | MIT | https://github.com/annotated-types/annotated-types | asr-engine, core, host-engine, llm-engine |
@@ -153,8 +151,6 @@ component differs per platform; see "Downloadable components".
 | argon2-cffi | 25.1.0 | MIT | https://github.com/hynek/argon2-cffi | core |
 | argon2-cffi-bindings | 26.2.0 | MIT | https://github.com/hynek/argon2-cffi-bindings | core |
 | asyncpg | 0.32.0 | Apache-2.0 | https://github.com/MagicStack/asyncpg | core |
-| boto3 | 1.44.3 | Apache-2.0 | https://github.com/boto/boto3 | asr-engine, core |
-| botocore | 1.44.3 | Apache-2.0 | https://github.com/boto/botocore | asr-engine, core |
 | certifi | 2026.10.23 | MPL-2.0 | https://github.com/certifi/python-certifi | asr-engine, core, host-engine, llm-engine; MPL-2.0 (file-level copyleft; shipped unmodified, source at the URL) |
 | cffi | 2.1.1 | MIT-0 | https://github.com/python-cffi/cffi | core |
 | click | 8.5.1 | BSD-3-Clause | https://github.com/pallets/click/ | asr-engine, core, host-engine, llm-engine |
@@ -166,33 +162,24 @@ component differs per platform; see "Downloadable components".
 | httptools | 0.9.0 | MIT | https://github.com/MagicStack/httptools | asr-engine, core, host-engine, llm-engine |
 | httpx | 0.28.1 | BSD-3-Clause | https://github.com/encode/httpx | asr-engine, core, host-engine, llm-engine |
 | idna | 3.20 | BSD-3-Clause | https://github.com/kjd/idna | asr-engine, core, host-engine, llm-engine |
-| jmespath | 1.1.0 | MIT | https://github.com/jmespath/jmespath.py | asr-engine, core |
 | Mako | 1.4.3 | MIT | https://www.makotemplates.org/ | core |
 | MarkupSafe | 3.0.4 | BSD-3-Clause | https://github.com/pallets/markupsafe/ | core |
-| multidict | 7.2.1 | Apache-2.0 | https://github.com/aio-libs/multidict | core |
 | opentelemetry-api | 1.45.2 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api | asr-engine, core, host-engine, llm-engine |
-| pamqp | 5.0.0 | BSD-3-Clause | https://github.com/gmr/pamqp | core |
-| propcache | 0.5.4 | Apache-2.0 | https://github.com/aio-libs/propcache | core |
 | pycparser | 3.12 | BSD-3-Clause | https://github.com/eliben/pycparser | core |
 | pydantic | 2.14.3 | MIT | https://github.com/pydantic/pydantic | asr-engine, core, host-engine, llm-engine |
 | pydantic_core | 2.50.4 | MIT | https://github.com/pydantic | asr-engine, core, host-engine, llm-engine |
 | PyJWT | 2.15.1 | MIT | https://github.com/jpadilla/pyjwt | core |
-| python-dateutil | 2.9.0.post0 | Apache-2.0 AND BSD-3-Clause | https://github.com/dateutil/dateutil | asr-engine, core |
 | python-dotenv | 1.2.4 | BSD-3-Clause | https://github.com/theskumar/python-dotenv | asr-engine, core, host-engine, llm-engine |
 | python-multipart | 0.0.33 | Apache-2.0 | https://github.com/Kludex/python-multipart | core |
 | PyYAML | 6.0.3 | MIT | https://github.com/yaml/pyyaml | asr-engine, core, host-engine, llm-engine |
-| s3transfer | 0.19.3 | Apache-2.0 | https://github.com/boto/s3transfer | asr-engine, core |
-| six | 1.17.0 | MIT | https://github.com/benjaminp/six | asr-engine, core |
 | SQLAlchemy | 2.1.8 | MIT | https://www.sqlalchemy.org | core |
 | starlette | 1.10.0 | BSD-3-Clause | https://github.com/Kludex/starlette | asr-engine, core, host-engine, llm-engine |
 | typing-inspection | 0.4.5 | MIT | https://github.com/pydantic/typing-inspection | asr-engine, core, host-engine, llm-engine |
 | typing_extensions | 4.16.0 | PSF-2.0 | https://github.com/python/typing_extensions | asr-engine, core, host-engine, llm-engine |
-| urllib3 | 2.8.0 | MIT | https://github.com/urllib3/urllib3 | asr-engine, core |
 | uvicorn | 0.54.0 | BSD-3-Clause | https://uvicorn.dev/ | asr-engine, core, host-engine, llm-engine |
 | uvloop | 0.23.0 | MIT OR Apache-2.0 | https://github.com/MagicStack/uvloop | asr-engine, core, host-engine, llm-engine |
 | watchfiles | 1.3.0 | MIT | https://github.com/samuelcolvin/watchfiles | asr-engine, core, host-engine, llm-engine |
 | websockets | 17.4 | BSD-3-Clause | https://github.com/python-websockets/websockets | asr-engine, core, host-engine, llm-engine |
-| yarl | 1.25.1 | Apache-2.0 | https://github.com/aio-libs/yarl | core |
 
 ## Downloadable components
 
@@ -241,10 +228,9 @@ and CAM++ `speech_campplus_sv_zh_en_16k-common_advanced` (Apache-2.0; listed in 
 Not inside the installer, the `.deb` or the AppImage (the package scripts stop if it is there); downloaded on first
 use. It runs Senko's pipeline on ONNX Runtime on the CPU, without torch and without the `senko` package
 (`backend/diar-engine/onnx_diarizer`, decision D-009). It is installed from `desktop/requirements/{windows,linux}/diar.txt`
-and carries, at the versions of the app table above: annotated-doc, annotated-types, anyio, boto3, botocore, certifi,
-click, fastapi 0.163.0, h11, httpcore, httptools, httpx, idna, jmespath, opentelemetry-api, pydantic, pydantic_core,
-python-dateutil, python-dotenv, PyYAML, s3transfer, six, starlette, typing-inspection, typing_extensions, urllib3,
-uvicorn, watchfiles, websockets, and `uvloop` on Linux only. At the versions of the macOS speaker table: cloudpickle, hdbscan, joblib, llvmlite, narwhals, numba, numpy, packaging, protobuf, pynndescent,
+and carries, at the versions of the app table above: annotated-doc, annotated-types, anyio, certifi, click,
+fastapi 0.163.0, h11, httpcore, httptools, httpx, idna, opentelemetry-api, pydantic, pydantic_core, python-dotenv,
+PyYAML, starlette, typing-inspection, typing_extensions, uvicorn, watchfiles, websockets, and `uvloop` on Linux only. At the versions of the macOS speaker table: cloudpickle, hdbscan, joblib, llvmlite, narwhals, numba, numpy, packaging, protobuf, pynndescent,
 scikit-learn, scipy, threadpoolctl, tqdm and umap-learn. The native libraries that wheels bundle differ per platform;
 each package's license files are in its `*.dist-info` folder. It does not carry attrs, cattrs, cffi, colour-science,
 coremltools, mpmath, psutil, pyaml, pycparser, senko, soundfile, sympy or termcolor. It adds:

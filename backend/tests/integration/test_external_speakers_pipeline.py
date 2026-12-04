@@ -56,7 +56,7 @@ from app.transcription.asr_engine import (
 )
 from app.transcription.worker import _process_transcription
 from tests.external_asr_support import OWNER, PROVIDER_KEY, Served, add_provider, choose, consent, serve, write_tone_wav
-from tests.external_diar_support import FakeDeepgram, load_native_diar
+from tests.external_diar_support import FakeDeepgram, load_native_diar, pin_macos_speaker_engine
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "engine-common"))
 from sauri_engine_common.external.errors import ProviderError  # noqa: E402
@@ -146,6 +146,7 @@ class World:
 async def world(factory: Factory, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> AsyncIterator[World]:
     fake = FakeDeepgram(words_for=lambda n: list(PROVIDER_WORDS))
     native = load_native_diar("native_diar_engine_pipeline")
+    pin_macos_speaker_engine(monkeypatch, native)  # the provenance below is the macOS engine's
     store = FileSecretStore(tmp_path / "secrets")
     token = tmp_path / "engine_token"
     token.write_text("synthetic-token")

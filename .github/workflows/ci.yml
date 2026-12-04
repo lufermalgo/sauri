@@ -13,9 +13,9 @@
 #   - backend pytest (Linux): 53 failed and 43 errors on every run. Causes: no ffmpeg on the runner, no numpy or
 #     onnxruntime for the speaker engine's tests, no disposable PostgreSQL for the SAURI_QA_* tests, and two
 #     tests that imported a helper from the wrong `conftest`. This job now installs ffmpeg, the ONNX dependencies
-#     and PostgreSQL 16 and runs the suite inside scripts/tests/pg-disposable.sh: 3806 passed, 12 failed (run
-#     47260338516). The 12 assume macOS's Core ML speaker engine (`senko-coreml`) on a Linux runner and must pin the
-#     platform (AGENTS.md rule 19); the step stays non-blocking until they do.
+#     and PostgreSQL 16 and runs the suite inside scripts/tests/pg-disposable.sh. After the S3 and RabbitMQ
+#     removal, main gave 3739 passed and 12 failed: tests that expected macOS's Core ML speaker engine
+#     (`senko-coreml`) on the Linux runner. They now pin macOS (AGENTS.md rule 19) -> blocking.
 #   - portable backend pytest: Windows about 157 failed (mostly the engines' ffmpeg and audio paths); stays
 #     non-blocking (issue #1272).
 #   - frontend tsc: clean on every run whose log was read -> blocking.
@@ -73,8 +73,7 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -y -q ffmpeg postgresql-16
           python -m pip install -q -r backend/diar-engine/requirements-native-onnx.txt
       # PostgreSQL 16 serves the tests that need a real database (SAURI_QA_* URLs), in a throwaway cluster.
-      - name: "Backend tests (pytest) - non-blocking: 12 tests assume macOS (see the header)"
-        continue-on-error: true
+      - name: "Backend tests (pytest)"
         env:
           PG_BIN: /usr/lib/postgresql/16/bin
         run: scripts/tests/pg-disposable.sh -- sh -c 'cd backend && pytest -q --continue-on-collection-errors'
