@@ -39,7 +39,8 @@ permissions:
 jobs:
   backend:
     name: Backend lint and tests
-    runs-on: ubuntu-latest
+    # 24.04 carries PostgreSQL 16, the major version the app ships, for the disposable test cluster.
+    runs-on: ubuntu-24.04
     env:
       OBJECT_STORE_ENDPOINT: http://127.0.0.1:9000
       OBJECT_STORE_BUCKET: sauri-playback-${{ github.run_id }}
@@ -131,11 +132,11 @@ jobs:
           pytest
           tests/meetings/test_playback_storage_integration.py::test_signed_playback_source_supports_range_and_frontend_cors
           -q
-      - name: Install ffmpeg and the speaker engine's ONNX dependencies
+      - name: Install ffmpeg, PostgreSQL 16 and the speaker engine's ONNX dependencies
         run: |
-          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg postgresql-16
           python -m pip install -q -r backend/diar-engine/requirements-native-onnx.txt
-      # The runner's PostgreSQL 16 serves the tests that need a real database (SAURI_QA_* URLs), in a throwaway cluster.
+      # PostgreSQL 16 serves the tests that need a real database (SAURI_QA_* URLs), in a throwaway cluster.
       - name: "Backend tests (pytest) - non-blocking until measured with these dependencies"
         continue-on-error: true
         env:
