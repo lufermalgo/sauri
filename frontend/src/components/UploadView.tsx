@@ -81,6 +81,25 @@ export function UploadView({ onUploaded, onBack }: UploadViewProps) {
   }, []);
 
   // Single entry point for both the file input and drag-and-drop.
+  /** Keeps what the browser read from the selected file: its real duration and whether it has a picture. */
+  function acceptMetadata(media: HTMLVideoElement) {
+    if (!recording) return;
+    if (!Number.isFinite(media.duration) || media.duration <= 0) {
+      setError(t("upload:errors.invalidDuration"));
+      return;
+    }
+    setRecording({ ...recording, data: {
+      duration_seconds: Math.ceil(media.duration),
+      meeting_id: recording.meetingId,
+      idempotency_key: recording.idempotencyKey,
+      capture_origin: "web_upload",
+      video_presence: media.videoWidth > 0 ? "muxed" : "absent",
+      title: recording.file.name,
+      recorded_at: fileModifiedIso(recording.file),
+    } });
+    setError(null);
+  }
+
   function selectFile(file: File | undefined) {
     setRecording(file ? {
       file,
@@ -176,20 +195,23 @@ export function UploadView({ onUploaded, onBack }: UploadViewProps) {
             hidden
             onLoadedMetadata={(event) => {
               const media = event.currentTarget;
-              if (!Number.isFinite(media.duration) || media.duration <= 0) {
-                setError(t("upload:errors.invalidDuration"));
+              // Chrome's recorder (the extension, and Sauri's own downloads of it) writes WebM with no duration in
+              // its header, so the browser reports Infinity until it reads to the end: seek there and wait for it.
+              if (media.duration === Infinity) {
+                media.currentTime = Number.MAX_SAFE_INTEGER;
                 return;
               }
-              setRecording({ ...recording, data: {
-                duration_seconds: Math.ceil(media.duration),
-                meeting_id: recording.meetingId,
-                idempotency_key: recording.idempotencyKey,
-                capture_origin: "web_upload",
-                video_presence: media.videoWidth > 0 ? "muxed" : "absent",
-                title: recording.file.name,
-                recorded_at: fileModifiedIso(recording.file),
-              } });
-              setError(null);
+              acceptMetadata(media);
+            }}
+            onDurationChange={(event) => {
+              const media = event.currentTarget;
+              if (!recording.data && Number.isFinite(media.duration) && media.duration > 0) acceptMetadata(media);
+            }}
+            onSeeked={(event) => {
+              // The seek to the end finished without a duration: the file really has none.
+              if (!recording.data && !Number.isFinite(event.currentTarget.duration)) {
+                setError(t("upload:errors.invalidDuration"));
+              }
             }}
             onError={() => setError(t("upload:errors.unreadableRecording"))}
           />
