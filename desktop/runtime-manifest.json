@@ -4,7 +4,7 @@
   "minimum_macos": "14.0",
   "built_by": "desktop/scripts/build-runtime.sh",
   "base_size_mb": 298.2,
-  "downloadable_size_mb": 689.9,
+  "downloadable_size_mb": 716.6,
   "artifacts": [
     {
       "name": "cpython",
@@ -157,16 +157,16 @@
     {
       "name": "component-diar",
       "requirements": "desktop/requirements/diar.txt",
-      "requirements_sha256": "fae4c2fe75fbc90b96f689c60b43bf7bc7459f683154e99f8b8bc2479609ff92",
+      "requirements_sha256": "3bb1213a9338a589e52ee800803f1b62b13f77bfee3ede95093dc9e7934d0f8f",
       "python": "3.11.18+20261026",
       "distribution": "downloadable",
       "git_sources": [
         "senko @ git+https://github.com/narcotic-sh/senko.git@1bcb09041bfa170b4a5a4b0af92f66eff76204d5"
       ],
       "path": "components/diar",
-      "tree_sha256": "0cc74a64bbc4ed2c1dca6d6cd84dd8f1ef5a775938efe2927e9b18186c06d1e6",
-      "file_count": 16522,
-      "size_mb": 689.9
+      "tree_sha256": "5404be0c77b3b182edd005f0d3f6a4eaa5e2a343114c24b995748442f17a5e84",
+      "file_count": 18929,
+      "size_mb": 716.6
     }
   ]
 }
