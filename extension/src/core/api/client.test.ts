@@ -179,7 +179,7 @@ describe("API client — encrypted transport (Req. 13.5)", () => {
     // No candidate answers as Sauri, so nothing is sent with the credential.
     await expect(listMeetings()).rejects.toThrow("Local app unavailable");
     const urls = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
-    expect(urls).toEqual(["http://localhost:41750/health", "http://localhost:8000/health"]);
+    expect(urls).toEqual(["http://localhost:41750/health"]);
   });
 });
 

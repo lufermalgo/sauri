@@ -80,7 +80,7 @@ describe("NotesList approved library", () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("connection refused"); }));
     const { NotesList: Fresh } = await import("./NotesList");
     render(<Fresh state="empty" notes={[]} onRetry={vi.fn()} onOpenNote={vi.fn()} />);
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole("link", { name: copy.portal })).not.toBeInTheDocument();
   });
   it("opens the selected recording and retries a failed list request", () => {

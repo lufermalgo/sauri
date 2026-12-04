@@ -75,7 +75,7 @@ The dev engines (`make engines-up`) use other places: tokens in `~/.config/sauri
 
 ```
 Chrome tab ──tabCapture──▶ offscreen recorder ──▶ IndexedDB (kept until the upload succeeds)
-   │ GET /health on localhost:41750, then :8000 (must answer service: "sauri")
+   │ GET /health on localhost:41750 (must answer service: "sauri")
    ▼ POST /api/v1/ingestion/upload   (multipart: audio, optional video, data JSON; Bearer local token)
 api ── checks size and container, writes files to Recordings, meeting → transcribing
    │ publish "transcribe"            (queue in PostgreSQL: QUEUE_KIND=postgres)
@@ -96,8 +96,8 @@ left without an owner. Meeting states are in `backend/app/meetings/state_machine
 
 ## 4. Pairing the extension with the app
 
-1. The extension finds the app by probing `/health` (`extension/src/core/backend.ts`). Port 41750 first; 8000 stays a
-   fallback for installs that still run the app that came before the desktop app.
+1. The extension finds the app by probing `/health` on port 41750 (`extension/src/core/backend.ts`); only an answer
+   with `service: "sauri"` counts.
 2. It calls `POST /api/v1/local/pair` (`backend/app/local/router.py`). The API answers only when the request's
    `Origin` is in `SAURI_EXTENSION_ORIGINS`, which the desktop app builds from `ALLOWED_EXTENSION_IDS` in
    `desktop/src/main/services.ts`. Any other copy gets `403 extension_not_allowed`.
