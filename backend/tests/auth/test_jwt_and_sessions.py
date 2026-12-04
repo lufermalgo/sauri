@@ -136,8 +136,8 @@ def test_token_carries_the_expected_claims(monkeypatch: pytest.MonkeyPatch) -> N
 async def test_expired_tampered_and_unsigned_tokens_are_rejected(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    user_id = await add_user(api_session_factory, "valid@summan.com")
-    good = await _login(api_client, "valid@summan.com")
+    user_id = await add_user(api_session_factory, "valid@example.com")
+    good = await _login(api_client, "valid@example.com")
     assert (await api_client.get(PROBE, headers=_bearer(good))).status_code == 200
 
     expired = _forge({"sub": user_id, "exp": datetime.now(UTC) - timedelta(seconds=5)})
@@ -174,12 +174,12 @@ async def test_expired_tampered_and_unsigned_tokens_are_rejected(
 async def test_token_for_a_missing_account_is_rejected_outside_the_test_environment(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    await add_user(api_session_factory, "present@summan.com")
-    ghost = create_token(str(uuid.uuid4()), "ghost@summan.com", "Ghost", True)
+    await add_user(api_session_factory, "present@example.com")
+    ghost = create_token(str(uuid.uuid4()), "ghost@example.com", "Ghost", True)
     assert (await api_client.get(PROBE, headers=_bearer(ghost))).status_code == 200  # test environment shortcut
     monkeypatch.setenv("APP_ENV", "production")
     monkeypatch.setenv("JWT_SECRET", "p" * 40)
-    ghost = create_token(str(uuid.uuid4()), "ghost@summan.com", "Ghost", True)
+    ghost = create_token(str(uuid.uuid4()), "ghost@example.com", "Ghost", True)
     assert (await api_client.get(PROBE, headers=_bearer(ghost))).status_code == 401
 
 
@@ -190,11 +190,11 @@ async def test_token_for_a_missing_account_is_rejected_outside_the_test_environm
 async def test_logout_revokes_every_session_of_the_user_only(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    user_id = await add_user(api_session_factory, "logout@summan.com")
-    await add_user(api_session_factory, "bystander@summan.com")
-    first = await _login(api_client, "logout@summan.com")
-    second = await _login(api_client, "logout@summan.com")
-    bystander = await _login(api_client, "bystander@summan.com")
+    user_id = await add_user(api_session_factory, "logout@example.com")
+    await add_user(api_session_factory, "bystander@example.com")
+    first = await _login(api_client, "logout@example.com")
+    second = await _login(api_client, "logout@example.com")
+    bystander = await _login(api_client, "bystander@example.com")
     assert decode_token(first)["tv"] == 0
 
     response = await api_client.post(LOGOUT, headers=_bearer(first))
@@ -205,7 +205,7 @@ async def test_logout_revokes_every_session_of_the_user_only(
         assert (await api_client.post(LOGOUT, headers=_bearer(revoked))).status_code == 401
     assert (await api_client.get(PROBE, headers=_bearer(bystander))).status_code == 200
 
-    fresh = await _login(api_client, "logout@summan.com")
+    fresh = await _login(api_client, "logout@example.com")
     assert decode_token(fresh)["tv"] == 1
     assert (await api_client.get(PROBE, headers=_bearer(fresh))).status_code == 200
 
@@ -219,8 +219,8 @@ async def test_logout_requires_authentication(api_client: AsyncClient) -> None:
 async def test_tokens_issued_before_revocation_existed_keep_working_until_logout(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    user_id = await add_user(api_session_factory, "old@summan.com")
-    legacy = _forge({"sub": user_id, "email": "old@summan.com", "name": "Synthetic", "is_sales": True})  # no tv/jti
+    user_id = await add_user(api_session_factory, "old@example.com")
+    legacy = _forge({"sub": user_id, "email": "old@example.com", "name": "Synthetic", "is_sales": True})  # no tv/jti
     assert (await api_client.get(PROBE, headers=_bearer(legacy))).status_code == 200
     assert (await api_client.post(LOGOUT, headers=_bearer(legacy))).status_code == 204
     assert (await api_client.get(PROBE, headers=_bearer(legacy))).status_code == 401
@@ -230,13 +230,13 @@ async def test_tokens_issued_before_revocation_existed_keep_working_until_logout
 async def test_a_token_with_a_stale_version_is_rejected(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    user_id = await add_user(api_session_factory, "stale@summan.com")
+    user_id = await add_user(api_session_factory, "stale@example.com")
     async with api_session_factory() as session, session.begin():
         user = await session.get(User, user_id)
         assert user is not None
         user.token_version = 4
     for version, expected in ((3, 401), (5, 401), (4, 200)):
-        token = create_token(user_id, "stale@summan.com", "Synthetic", True, token_version=version)
+        token = create_token(user_id, "stale@example.com", "Synthetic", True, token_version=version)
         assert (await api_client.get(PROBE, headers=_bearer(token))).status_code == expected, version
 
 
@@ -244,8 +244,8 @@ async def test_a_token_with_a_stale_version_is_rejected(
 async def test_role_is_read_from_the_database_on_every_request(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    user_id = await add_user(api_session_factory, "role@summan.com", is_sales=True)
-    token = await _login(api_client, "role@summan.com")
+    user_id = await add_user(api_session_factory, "role@example.com", is_sales=True)
+    token = await _login(api_client, "role@example.com")
     assert decode_token(token)["is_sales"] is True
     assert (await api_client.get(SALES_PROBE, headers=_bearer(token))).status_code == 200
 
@@ -259,7 +259,7 @@ async def test_role_is_read_from_the_database_on_every_request(
         user = await session.get(User, user_id)
         assert user is not None
         user.is_sales = True
-    forged_claim = create_token(user_id, "role@summan.com", "Synthetic", False)  # a claim cannot revoke or grant
+    forged_claim = create_token(user_id, "role@example.com", "Synthetic", False)  # a claim cannot revoke or grant
     assert (await api_client.get(SALES_PROBE, headers=_bearer(forged_claim))).status_code == 200
 
 
@@ -267,6 +267,6 @@ async def test_role_is_read_from_the_database_on_every_request(
 async def test_a_token_claim_cannot_grant_a_role_the_account_lacks(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    user_id = await add_user(api_session_factory, "norole@summan.com", is_sales=False)
-    claims_sales = create_token(user_id, "norole@summan.com", "Synthetic", True)
+    user_id = await add_user(api_session_factory, "norole@example.com", is_sales=False)
+    claims_sales = create_token(user_id, "norole@example.com", "Synthetic", True)
     assert (await api_client.get(SALES_PROBE, headers=_bearer(claims_sales))).status_code == 403

@@ -1,28 +1,21 @@
-// Where the local Sauri app answers. The desktop app listens on 41750; 8000 stays a fallback during the transition
-// for installs that still run the previous app (and for the Docker development stack).
+// Where the local Sauri app answers: the desktop app listens on 41750.
 import { validateTransport } from "./api/transport";
 
 export const DESKTOP_BACKEND_URL = "http://localhost:41750";
-export const LEGACY_BACKEND_URL = "http://localhost:8000";
 
 const configured: string | undefined = import.meta.env.VITE_SAURI_BACKEND_URL;
 /** Candidates in order of preference; a build pointed at one backend only tries that one. */
-export const BACKEND_CANDIDATES: readonly string[] = configured ? [configured] : [DESKTOP_BACKEND_URL, LEGACY_BACKEND_URL];
+export const BACKEND_CANDIDATES: readonly string[] = configured ? [configured] : [DESKTOP_BACKEND_URL];
 
 /** chrome.storage.session key of the address found last, shared by the extension's own pages. */
 export const BACKEND_URL_KEY = "sauriBackendUrl";
 const PROBE_TIMEOUT_MS = 5_000;
 
-/**
- * Sauri's /health carries `service: "sauri"`. On the legacy port the exact answer of apps released before that
- * signature (`{"status":"ok"}` and nothing else) is accepted too, so they keep working until they update.
- */
-export function isSauriHealth(body: unknown, url: string): boolean {
+/** Sauri's /health carries `service: "sauri"`, so another local program is never taken for the app. */
+export function isSauriHealth(body: unknown): boolean {
   if (!body || typeof body !== "object" || Array.isArray(body)) return false;
   const fields = body as Record<string, unknown>;
-  if (fields.status !== "ok") return false;
-  if (fields.service === "sauri") return true;
-  return url === LEGACY_BACKEND_URL && Object.keys(fields).length === 1;
+  return fields.status === "ok" && fields.service === "sauri";
 }
 
 /** Whether Sauri, and not another local program, answers at `url`. Never sends credentials. */
@@ -32,7 +25,7 @@ export async function answersAsSauri(url: string): Promise<boolean> {
     const response = await fetch(`${url}/health`, {
       cache: "no-store", credentials: "omit", redirect: "error", signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
     });
-    return response.ok && isSauriHealth(await response.json(), url);
+    return response.ok && isSauriHealth(await response.json());
   } catch {
     return false;
   }

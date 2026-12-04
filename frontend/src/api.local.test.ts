@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// @vitest-environment-options {"url":"http://localhost:8000/"}
+// @vitest-environment-options {"url":"http://localhost:41750/"}
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as api from "./api";
 import { createMemoryStorage } from "./test/storage";

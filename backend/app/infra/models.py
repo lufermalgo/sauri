@@ -651,7 +651,7 @@ class ManualRecoveryPilotGate(Base):
 class User(Base):
     """Minimal store of authorized sauri sales users (Req. 13.1, 13.2).
 
-    This is NOT an integration with Summan's IdP: it is a minimal,
+    This is NOT an integration with an external identity provider: it is a minimal,
     deterministically seeded store backing the Authentication_Service
     (`POST /api/v1/auth/login`) until an IdP integration exists.
     """

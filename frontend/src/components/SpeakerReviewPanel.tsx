@@ -57,7 +57,7 @@ export function avatarText(label: string, generic: boolean): string {
 }
 
 /**
- * Splits the "Name - Organization" convention used for speakers (for example "Ana Perez - Summan") so the
+ * Splits the "Name - Organization" convention used for speakers (for example "Ana Perez - Northwind") so the
  * organization can be shown as secondary text. The stored label is never changed: `tail` keeps the original
  * separator, so name + tail is exactly the label.
  */

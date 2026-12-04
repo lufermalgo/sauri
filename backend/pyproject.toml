@@ -54,6 +54,10 @@ target-version = "py311"
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "A", "SIM"]
 
+[tool.ruff.lint.per-file-ignores]
+# Shipped migrations are never edited (AGENTS.md rule 14), not even to sort imports.
+"alembic/versions/009_recording_media_sources.py" = ["I001"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"

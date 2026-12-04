@@ -80,8 +80,8 @@ async def _rows(factory: async_sessionmaker[AsyncSession]) -> list[AuthRefreshTo
 async def test_portal_login_response_carries_no_refresh_token_and_stores_none(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    await add_user(api_session_factory, "portal@summan.com")
-    response = await api_client.post(LOGIN, json=login_body("portal@summan.com"))
+    await add_user(api_session_factory, "portal@example.com")
+    response = await api_client.post(LOGIN, json=login_body("portal@example.com"))
     assert response.status_code == 200
     assert set(response.json()) == {"access_token", "token_type", "expires_in"}
     assert response.json()["expires_in"] == 3600  # The access token lifetime is unchanged.
@@ -92,8 +92,8 @@ async def test_portal_login_response_carries_no_refresh_token_and_stores_none(
 async def test_extension_login_returns_a_refresh_token_and_stores_only_its_digest(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession], clock: FakeClock
 ) -> None:
-    user_id = await add_user(api_session_factory, "ext@summan.com")
-    body = await _extension_login(api_client, "ext@summan.com")
+    user_id = await add_user(api_session_factory, "ext@example.com")
+    body = await _extension_login(api_client, "ext@example.com")
     assert body["expires_in"] == 3600
     token = str(body["refresh_token"])
     assert len(token) >= 43  # 256 bits, URL-safe base64.
@@ -112,8 +112,8 @@ async def test_extension_login_returns_a_refresh_token_and_stores_only_its_diges
 async def test_unknown_client_value_is_rejected(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    await add_user(api_session_factory, "bad@summan.com")
-    response = await api_client.post(LOGIN, json={**login_body("bad@summan.com"), "client": "portal"})
+    await add_user(api_session_factory, "bad@example.com")
+    response = await api_client.post(LOGIN, json={**login_body("bad@example.com"), "client": "portal"})
     assert response.status_code == 422
 
 
@@ -124,8 +124,8 @@ async def test_unknown_client_value_is_rejected(
 async def test_refresh_rotates_the_token_and_returns_a_working_access_token(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession], clock: FakeClock
 ) -> None:
-    user_id = await add_user(api_session_factory, "rotate@summan.com")
-    first = str((await _extension_login(api_client, "rotate@summan.com"))["refresh_token"])
+    user_id = await add_user(api_session_factory, "rotate@example.com")
+    first = str((await _extension_login(api_client, "rotate@example.com"))["refresh_token"])
     clock.advance(minutes=61)  # The access token from login would have expired by now.
 
     status, body = await _refresh(api_client, first)
@@ -149,8 +149,8 @@ async def test_refresh_rotates_the_token_and_returns_a_working_access_token(
 async def test_idle_expiry_slides_but_never_passes_the_absolute_limit(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession], clock: FakeClock
 ) -> None:
-    await add_user(api_session_factory, "slide@summan.com")
-    token = str((await _extension_login(api_client, "slide@summan.com"))["refresh_token"])
+    await add_user(api_session_factory, "slide@example.com")
+    token = str((await _extension_login(api_client, "slide@example.com"))["refresh_token"])
     body: dict[str, object] = {}
     for _ in range(3):  # Days 25, 50 and 75: each use is within the 30 idle days of the previous token.
         clock.advance(days=25)
@@ -167,8 +167,8 @@ async def test_idle_expiry_slides_but_never_passes_the_absolute_limit(
 async def test_idle_expiry_rejects_with_the_uniform_error(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession], clock: FakeClock
 ) -> None:
-    await add_user(api_session_factory, "idle@summan.com")
-    token = str((await _extension_login(api_client, "idle@summan.com"))["refresh_token"])
+    await add_user(api_session_factory, "idle@example.com")
+    token = str((await _extension_login(api_client, "idle@example.com"))["refresh_token"])
     clock.advance(days=30, seconds=1)
     response = await api_client.post(REFRESH, json={"refresh_token": token})
     assert response.status_code == 401 and response.json() == UNIFORM_401
@@ -178,8 +178,8 @@ async def test_idle_expiry_rejects_with_the_uniform_error(
 async def test_absolute_expiry_rejects_even_for_a_recently_used_family(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession], clock: FakeClock
 ) -> None:
-    await add_user(api_session_factory, "absolute@summan.com")
-    token = str((await _extension_login(api_client, "absolute@summan.com"))["refresh_token"])
+    await add_user(api_session_factory, "absolute@example.com")
+    token = str((await _extension_login(api_client, "absolute@example.com"))["refresh_token"])
     for _ in range(3):
         clock.advance(days=29)
         status, body = await _refresh(api_client, token)
@@ -198,12 +198,12 @@ async def test_reusing_a_rotated_token_revokes_the_whole_family(
     api_session_factory: async_sessionmaker[AsyncSession],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    await add_user(api_session_factory, "reuse@summan.com")
-    first = str((await _extension_login(api_client, "reuse@summan.com"))["refresh_token"])
+    await add_user(api_session_factory, "reuse@example.com")
+    first = str((await _extension_login(api_client, "reuse@example.com"))["refresh_token"])
     status, body = await _refresh(api_client, first)
     assert status == 200
     second = str(body["refresh_token"])
-    other_family = str((await _extension_login(api_client, "reuse@summan.com"))["refresh_token"])
+    other_family = str((await _extension_login(api_client, "reuse@example.com"))["refresh_token"])
 
     with caplog.at_level(logging.DEBUG):
         replay = await api_client.post(REFRESH, json={"refresh_token": first})
@@ -221,9 +221,9 @@ async def test_reusing_a_rotated_token_revokes_the_whole_family(
 async def test_unknown_malformed_and_revoked_tokens_get_the_identical_response(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    await add_user(api_session_factory, "uniform@summan.com")
-    live = str((await _extension_login(api_client, "uniform@summan.com"))["refresh_token"])
-    revoked = str((await _extension_login(api_client, "uniform@summan.com"))["refresh_token"])
+    await add_user(api_session_factory, "uniform@example.com")
+    live = str((await _extension_login(api_client, "uniform@example.com"))["refresh_token"])
+    revoked = str((await _extension_login(api_client, "uniform@example.com"))["refresh_token"])
     assert (await api_client.post(REVOKE, json={"refresh_token": revoked})).status_code == 204
 
     responses = [
@@ -247,8 +247,8 @@ async def test_bad_request_shapes_are_422_without_echoing_input(api_client: Asyn
 async def test_logout_revokes_the_refresh_family_and_the_access_token(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    await add_user(api_session_factory, "bye@summan.com")
-    body = await _extension_login(api_client, "bye@summan.com")
+    await add_user(api_session_factory, "bye@example.com")
+    body = await _extension_login(api_client, "bye@example.com")
     refresh_token, access = str(body["refresh_token"]), str(body["access_token"])
     assert (await api_client.post(LOGOUT, headers=_bearer(access))).status_code == 204
     assert (await _refresh(api_client, refresh_token))[0] == 401
@@ -259,9 +259,9 @@ async def test_logout_revokes_the_refresh_family_and_the_access_token(
 async def test_portal_logout_also_revokes_the_extension_refresh_tokens(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    await add_user(api_session_factory, "both@summan.com")
-    extension = str((await _extension_login(api_client, "both@summan.com"))["refresh_token"])
-    portal = (await api_client.post(LOGIN, json=login_body("both@summan.com"))).json()["access_token"]
+    await add_user(api_session_factory, "both@example.com")
+    extension = str((await _extension_login(api_client, "both@example.com"))["refresh_token"])
+    portal = (await api_client.post(LOGIN, json=login_body("both@example.com"))).json()["access_token"]
     assert (await api_client.post(LOGOUT, headers=_bearer(portal))).status_code == 204
     assert (await _refresh(api_client, extension))[0] == 401
 
@@ -270,8 +270,8 @@ async def test_portal_logout_also_revokes_the_extension_refresh_tokens(
 async def test_revoke_endpoint_ends_the_session_without_an_access_token_and_is_uniform(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    await add_user(api_session_factory, "rev@summan.com")
-    token = str((await _extension_login(api_client, "rev@summan.com"))["refresh_token"])
+    await add_user(api_session_factory, "rev@example.com")
+    token = str((await _extension_login(api_client, "rev@example.com"))["refresh_token"])
     known = await api_client.post(REVOKE, json={"refresh_token": token})
     unknown = await api_client.post(REVOKE, json={"refresh_token": "never-issued"})
     assert (known.status_code, known.content) == (unknown.status_code, unknown.content) == (204, b"")
@@ -282,8 +282,8 @@ async def test_revoke_endpoint_ends_the_session_without_an_access_token_and_is_u
 async def test_revoking_a_rotated_token_still_ends_the_family(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    await add_user(api_session_factory, "late@summan.com")
-    first = str((await _extension_login(api_client, "late@summan.com"))["refresh_token"])
+    await add_user(api_session_factory, "late@example.com")
+    first = str((await _extension_login(api_client, "late@example.com"))["refresh_token"])
     status, body = await _refresh(api_client, first)
     assert status == 200
     assert (await api_client.post(REVOKE, json={"refresh_token": first})).status_code == 204
@@ -314,8 +314,8 @@ async def test_password_reset_revokes_every_refresh_token(
 async def test_a_token_version_change_alone_rejects_and_revokes_the_family(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    user_id = await add_user(api_session_factory, "tv@summan.com")
-    token = str((await _extension_login(api_client, "tv@summan.com"))["refresh_token"])
+    user_id = await add_user(api_session_factory, "tv@example.com")
+    token = str((await _extension_login(api_client, "tv@example.com"))["refresh_token"])
     async with api_session_factory() as session, session.begin():
         user = await get_user(api_session_factory, user_id)
         user = await session.merge(user)
@@ -330,8 +330,8 @@ async def test_a_token_version_change_alone_rejects_and_revokes_the_family(
 async def test_a_deleted_account_cannot_refresh(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    user_id = await add_user(api_session_factory, "gone@summan.com")
-    token = str((await _extension_login(api_client, "gone@summan.com"))["refresh_token"])
+    user_id = await add_user(api_session_factory, "gone@example.com")
+    token = str((await _extension_login(api_client, "gone@example.com"))["refresh_token"])
     async with api_session_factory() as session, session.begin():
         user = await session.get(type(await get_user(api_session_factory, user_id)), user_id)
         assert user is not None
@@ -347,8 +347,8 @@ async def test_a_deleted_account_cannot_refresh(
 async def test_rejected_refreshes_lock_the_address_with_a_uniform_429(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession], clock: FakeClock
 ) -> None:
-    await add_user(api_session_factory, "limit@summan.com")
-    valid = str((await _extension_login(api_client, "limit@summan.com"))["refresh_token"])
+    await add_user(api_session_factory, "limit@example.com")
+    valid = str((await _extension_login(api_client, "limit@example.com"))["refresh_token"])
     threshold = rate_limit.REFRESH_THRESHOLD
     statuses = [(await _refresh(api_client, f"guess-{i}"))[0] for i in range(threshold)]
     assert statuses == [401] * threshold
@@ -388,8 +388,8 @@ async def test_refresh_never_logs_a_token(
     api_session_factory: async_sessionmaker[AsyncSession],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    await add_user(api_session_factory, "quiet@summan.com")
-    first = str((await _extension_login(api_client, "quiet@summan.com"))["refresh_token"])
+    await add_user(api_session_factory, "quiet@example.com")
+    first = str((await _extension_login(api_client, "quiet@example.com"))["refresh_token"])
     status, body = await _refresh(api_client, first)
     with caplog.at_level(logging.DEBUG):
         await api_client.post(REFRESH, json={"refresh_token": first})  # Reuse: logs a warning.
@@ -410,8 +410,8 @@ async def test_refresh_never_logs_a_token(
 async def test_spent_rows_are_pruned_after_the_retention_window(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession], clock: FakeClock
 ) -> None:
-    await add_user(api_session_factory, "prune@summan.com")
-    token = str((await _extension_login(api_client, "prune@summan.com"))["refresh_token"])
+    await add_user(api_session_factory, "prune@example.com")
+    token = str((await _extension_login(api_client, "prune@example.com"))["refresh_token"])
     for _ in range(3):
         clock.advance(days=1)
         token = str((await _refresh(api_client, token))[1]["refresh_token"])
@@ -428,6 +428,6 @@ async def test_password_is_not_needed_again_for_a_refresh(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
     """The refresh request carries the token only: no email, no password."""
-    await add_user(api_session_factory, "nopw@summan.com", password=PASSWORD)
-    token = str((await _extension_login(api_client, "nopw@summan.com"))["refresh_token"])
+    await add_user(api_session_factory, "nopw@example.com", password=PASSWORD)
+    token = str((await _extension_login(api_client, "nopw@example.com"))["refresh_token"])
     assert (await api_client.post(REFRESH, json={"refresh_token": token, "password": PASSWORD})).status_code == 422

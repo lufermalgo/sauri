@@ -104,7 +104,9 @@ export interface MeetingDiarization {
   assignments: Array<{ turn_id: string; speaker_id: string }>;
 }
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
+// Builds the app ships set VITE_API_BASE_URL to "" (same origin as the API); the default only serves the Vite dev
+// server and tests, pointing at the desktop API port.
+const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:41750";
 export const TOKEN_KEY = "sauri_token";
 
 let localMode = false;

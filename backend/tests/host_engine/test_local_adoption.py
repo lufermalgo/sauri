@@ -17,11 +17,11 @@ from typing import Any
 
 import local_models
 import pytest
-from conftest import MANAGEMENT_TOKEN
 from fastapi.testclient import TestClient
 from sauri_engine_common.local_model_use import LocalModelError, select_local_model
 from sauri_engine_common.recommend import CatalogModel, HardwareProfile, parse_catalog
 
+from tests.host_engine.host_support import MANAGEMENT_TOKEN
 from tests.local_models_support import route_header
 
 AUTH = {"Authorization": f"Bearer {MANAGEMENT_TOKEN}"}

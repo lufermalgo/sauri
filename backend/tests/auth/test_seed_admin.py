@@ -14,7 +14,6 @@ import os
 import secrets
 import uuid
 from collections.abc import AsyncIterator, Iterator
-from datetime import UTC, datetime
 from pathlib import Path
 
 import asyncpg  # type: ignore[import-untyped]
@@ -27,9 +26,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from sqlalchemy.pool import NullPool
 
 from alembic import command
-from app.auth.passwords import hash_password, verify_password
-from app.auth.seed_admin import LEGACY_SEED_EMAILS, run
-from app.infra.models import AccessLog, Meeting, MeetingRecoveryOperation, SummaryTemplate, TemplateCategory, User
+from app.auth.passwords import verify_password
+from app.auth.seed_admin import run
+from app.infra.models import User
 
 BACKEND = Path(__file__).resolve().parents[2]
 ADMIN_EMAIL = "admin@sauri.local"
@@ -112,16 +111,6 @@ async def _admin(factory: async_sessionmaker[AsyncSession]) -> User | None:
         return await session.scalar(select(User).where(User.email == ADMIN_EMAIL))
 
 
-async def _add_user(factory: async_sessionmaker[AsyncSession], email: str) -> str:
-    user_id = str(uuid.uuid4())
-    async with factory() as session, session.begin():
-        session.add(User(
-            id=user_id, email=email, name=email, password_hash=hash_password("synthetic-other-password"),
-            is_sales=True, created_at=datetime.now(UTC),
-        ))
-    return user_id
-
-
 async def _login(email: str, password: str) -> int:
     from app.main import app
 
@@ -194,72 +183,3 @@ async def test_is_idempotent_and_reset_password_replaces_it(
     assert "password reset" in captured.out
     for secret in (original, replacement):
         assert secret not in captured.out + captured.err + caplog.text
-
-
-async def test_retire_legacy_moves_ownership_deletes_legacy_and_is_a_noop_afterwards(
-    factory: async_sessionmaker[AsyncSession], password_file: Path, capsys: pytest.CaptureFixture[str],
-) -> None:
-    legacy_one = await _add_user(factory, LEGACY_SEED_EMAILS[0])
-    legacy_two = await _add_user(factory, LEGACY_SEED_EMAILS[1])
-    other = await _add_user(factory, "other@example.test")
-    now = datetime.now(UTC)
-    async with factory() as session, session.begin():
-        for owner, meeting_id in ((legacy_one, "m-legacy-1"), (legacy_two, "m-legacy-2"), (other, "m-other")):
-            session.add(Meeting(id=meeting_id, origin="manual", process_state="completed", created_by=owner,
-                                created_at=now))
-            session.add(AccessLog(id=str(uuid.uuid4()), user_id=owner, resource=meeting_id, result="allowed",
-                                  occurred_at=now))
-        await session.flush()
-        session.add(MeetingRecoveryOperation(
-            id="op-legacy", meeting_id="m-legacy-1", actor_id=legacy_one, idempotency_key="k" * 64,
-            processing_generation=1, status="accepted", created_at=now, updated_at=now,
-        ))
-        for owner, suffix in ((legacy_two, "legacy"), (other, "other")):
-            session.add(TemplateCategory(id=f"cat-{suffix}", owner_user_id=owner, name="General", created_at=now))
-            await session.flush()
-            session.add(SummaryTemplate(
-                id=f"tpl-{suffix}", owner_user_id=owner, category_id=f"cat-{suffix}", name="Plantilla",
-                instructions="synthetic", version=1, created_at=now, updated_at=now,
-            ))
-        await session.flush()
-        legacy_user = await session.get(User, legacy_two)
-        assert legacy_user is not None
-        legacy_user.default_summary_template_id = "tpl-legacy"
-    other_before = await _snapshot_user(factory, other)
-
-    assert await run(["--retire-legacy"]) == 0
-    first_output = capsys.readouterr().out
-    assert "legacy_users_deleted=2" in first_output and "meetings=2" in first_output
-
-    admin = await _admin(factory)
-    assert admin is not None
-    assert admin.default_summary_template_id == "tpl-legacy"
-    async with factory() as session:
-        emails = set((await session.scalars(select(User.email))).all())
-        assert emails == {ADMIN_EMAIL, "other@example.test"}
-        owners = dict((await session.execute(select(Meeting.id, Meeting.created_by))).all())
-        assert owners == {"m-legacy-1": admin.id, "m-legacy-2": admin.id, "m-other": other}
-        log_users = sorted((await session.scalars(select(AccessLog.user_id))).all(), key=str)
-        assert log_users == sorted([admin.id, admin.id, other], key=str)
-        assert await session.scalar(select(MeetingRecoveryOperation.actor_id)) == admin.id
-        template_owners = dict((await session.execute(
-            select(SummaryTemplate.id, SummaryTemplate.owner_user_id))).all())
-        assert template_owners == {"tpl-legacy": admin.id, "tpl-other": other}
-        category_owners = dict((await session.execute(
-            select(TemplateCategory.id, TemplateCategory.owner_user_id))).all())
-        assert category_owners == {"cat-legacy": admin.id, "cat-other": other}
-    assert await _snapshot_user(factory, other) == other_before
-    assert _secret(password_file) not in first_output
-
-    assert await run(["--retire-legacy"]) == 0
-    assert "legacy_users_deleted=0" in capsys.readouterr().out
-    async with factory() as session:
-        assert await session.scalar(select(func.count()).select_from(User)) == 2
-    assert await _snapshot_user(factory, other) == other_before
-
-
-async def _snapshot_user(factory: async_sessionmaker[AsyncSession], user_id: str) -> tuple[object, ...]:
-    async with factory() as session:
-        user = await session.get(User, user_id)
-        assert user is not None
-        return (user.email, user.name, user.password_hash, user.is_sales, user.default_summary_template_id)

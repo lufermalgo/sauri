@@ -20,7 +20,6 @@ from types import ModuleType
 from typing import Any
 
 import pytest
-from conftest import MANAGEMENT_TOKEN
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from providers import (
@@ -40,6 +39,8 @@ from providers import (
 from providers import ModelInfo as Model
 from sauri_engine_common.external.errors import ProviderError
 from sauri_engine_common.secrets import FileSecretStore, SecretRecord
+
+from tests.host_engine.host_support import MANAGEMENT_TOKEN
 
 KEY = "sk-test-KEY-0123456789abcdef"
 REF = "sauri/owner-1/provider-1"
