@@ -20,7 +20,7 @@ def keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
     return local, external
 
 
-@pytest.mark.parametrize("host", ["localhost", "127.0.0.1", "127.0.0.2", "[::1]", "host.docker.internal"])
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1", "127.0.0.2", "[::1]"])
 async def test_local_destination_uses_only_engine_token(
     keys: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, host: str
 ) -> None:
@@ -31,7 +31,9 @@ async def test_local_destination_uses_only_engine_token(
     assert engine._api_key == local.read_text()
 
 
-@pytest.mark.parametrize("host", ["provider.example", "localhost.evil.test", "host.docker.internal.evil.test"])
+@pytest.mark.parametrize(
+    "host", ["provider.example", "localhost.evil.test", "host.docker.internal", "host.docker.internal.evil.test"],
+)
 def test_external_host_is_refused_whatever_the_environment_holds(
     keys: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, host: str
 ) -> None:
@@ -47,7 +49,7 @@ async def test_a_provider_key_file_in_the_environment_is_never_read_or_sent(
     keys: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     local, external = keys
-    monkeypatch.setenv("SUMMARIZATION_BASE_URL", "http://host.docker.internal:8003/v1")
+    monkeypatch.setenv("SUMMARIZATION_BASE_URL", "http://127.0.0.1:8003/v1")
     monkeypatch.setenv("SUMMARIZATION_API_KEY_FILE", str(external))
     requests = []
 

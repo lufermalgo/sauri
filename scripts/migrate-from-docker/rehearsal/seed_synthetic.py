@@ -3,7 +3,7 @@
 Refuses a database or S3 endpoint that is not on 127.0.0.1 or that uses one of the owner's ports
 (5432, 9000, 9001, 5672, 8000). Nothing here is real data.
 
-    cd backend && uv run python ../scripts/migrate-from-docker/rehearsal/seed_synthetic.py \
+    cd backend && uv run --extra migrate python ../scripts/migrate-from-docker/rehearsal/seed_synthetic.py \
         --database-url "$URL" --s3-endpoint http://127.0.0.1:19000 --access-key-file F --secret-key-file F
 """
 

@@ -123,3 +123,14 @@ torch's exporter otherwise writes its own version into the file, and moving from
 else: the graphs and weights came out byte-identical. *Consequence:* a torch upgrade that keeps the graph keeps the
 hashes, and the CI hash check against `models.json` then proves it. If an upgrade changes the graph, the hashes change,
 `models.json` moves with new components for Windows and Linux in the same release, and the stamp moves to that torch.
+
+## D-014
+
+**One job queue and one object store: PostgreSQL and a folder on disk.** The worker's jobs live in the app's own
+PostgreSQL database (`backend/app/infra/queue_postgres.py`) and recordings in the Recordings folder
+(`backend/app/infra/object_store_fs.py`); the engines read each recording in place from `SAURI_RECORDINGS_DIR`.
+`QUEUE_KIND` and `OBJECT_STORE_KIND` accept only `postgres` and `filesystem`, their defaults. *Why:* the desktop app
+always ran these two, and the RabbitMQ queue and S3 (MinIO) store only served the Docker stack that D-004 removed;
+keeping them meant two more clients (`aio-pika`, `boto3`) in every runtime and code paths no installation exercised.
+*Rejected:* keeping them as optional backends. `scripts/migrate-from-docker/` still reads an old install's MinIO through
+the backend's `migrate` extra (`uv run --extra migrate`), never part of the app's runtime.

@@ -40,7 +40,7 @@ Esta herramienta copia **una sola vez** tus reuniones de la instalación con Doc
 
 ```bash
 cd ~/work/sauri/backend   # la carpeta donde clonaste Sauri
-uv run python ../scripts/migrate-from-docker/migrate.py --dry-run --recordings "$REC" --config "$APP/config.json"
+uv run --extra migrate python ../scripts/migrate-from-docker/migrate.py --dry-run --recordings "$REC" --config "$APP/config.json"
 ```
 
 Qué revisar en lo que imprime:
@@ -54,7 +54,7 @@ Si ya completaste la configuración inicial de la app (aunque no hayas grabado n
 ## Paso 2: traslado (`--run`)
 
 ```bash
-uv run python ../scripts/migrate-from-docker/migrate.py --run --recordings "$REC" --config "$APP/config.json"
+uv run --extra migrate python ../scripts/migrate-from-docker/migrate.py --run --recordings "$REC" --config "$APP/config.json"
 # si el paso 1 lo pidió:  ... --run --replace-fresh-app-db ...
 ```
 

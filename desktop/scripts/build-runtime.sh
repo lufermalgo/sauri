@@ -543,8 +543,8 @@ verify_runtime() {
     show() { local n="$1" rc=0; shift; "$@" >"$1.out" 2>&1 || rc=$?; head -n "$n" "$1.out"; echo "(exit $rc)"; }
     echo "PATH=$PATH"; ! command -v brew >/dev/null || { echo "brew visible"; exit 1; }
     echo "--- python"; "$R/python/bin/python3" -I -c "import sys; print(sys.version.split()[0], sys.prefix)"
-    for c in core:fastapi,sqlalchemy,asyncpg,alembic,uvicorn,argon2,jwt,aio_pika host-engine:fastapi,uvicorn,httpx \
-             asr-engine:fastapi,uvicorn,pydantic,boto3,httpx llm-engine:fastapi,uvicorn,httpx diar:fastapi,senko,coremltools; do
+    for c in core:fastapi,sqlalchemy,asyncpg,alembic,uvicorn,argon2,jwt host-engine:fastapi,uvicorn,httpx \
+             asr-engine:fastapi,uvicorn,pydantic,httpx llm-engine:fastapi,uvicorn,httpx diar:fastapi,senko,coremltools; do
       name="${c%%:*}"; mods="${c#*:}"
       PYTHONPATH="$R/components/$name" PYTHONNOUSERSITE=1 PYTHONSAFEPATH=1 "$R/python/bin/python3" -c "import $mods" \
         && echo "component $name: import $mods ok"

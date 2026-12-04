@@ -4,20 +4,18 @@
 Task: 7.3 — Validates: Requirements 8.3, 8.4
 
 Exercises the same observable contract against multiple conforming
-implementations of `ObjectStore` and `JobQueue`. PostgreSQL and RabbitMQ
-join the queue contract when their disposable SAURI_QA_* URLs are configured;
+implementations of `ObjectStore` and `JobQueue`. PostgreSQL joins the queue
+contract when its disposable SAURI_QA_POSTGRES_URL is configured;
 the default suite keeps the in-memory adapters without contacting live services.
 """
 
 from __future__ import annotations
 
 import asyncio
-import os
 from collections.abc import Awaitable, Callable
 from typing import Any
 from uuid import uuid4
 
-import aio_pika
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
@@ -25,7 +23,6 @@ from hypothesis import strategies as st
 from app.infra.object_store import ObjectStore
 from app.infra.queue import JobQueue
 from app.infra.queue_postgres import PostgresJobQueue
-from app.infra.queue_rabbitmq import RabbitMQJobQueue
 from tests.infra.test_queue_postgres import pg_url  # noqa: F401 - shared disposable database fixture
 
 
@@ -239,19 +236,3 @@ _MESSAGES = st.dictionaries(
 @given(message=_MESSAGES)
 async def test_property_13_postgres_queue(pg_url: str, message: dict[str, Any]) -> None:  # noqa: F811
     await _assert_queue_delivery(PostgresJobQueue(pg_url), f"qa_{uuid4().hex}", message)
-
-
-@_LIVE_SETTINGS
-@given(message=_MESSAGES)
-async def test_property_13_rabbitmq_queue(monkeypatch: pytest.MonkeyPatch, message: dict[str, Any]) -> None:
-    raw = os.environ.get("SAURI_QA_RABBITMQ_URL")
-    if not raw:
-        pytest.skip("requires disposable RabbitMQ in SAURI_QA_RABBITMQ_URL")
-    monkeypatch.setenv("QUEUE_MESSAGE_SIGNING_KEY", "synthetic-test-key-0123456789abcdef")
-    topic = f"sauri_qa_conformance_{uuid4().hex}"
-    try:
-        await _assert_queue_delivery(RabbitMQJobQueue(raw), topic, message)
-    finally:
-        async with await aio_pika.connect_robust(raw) as cleanup:
-            channel = await cleanup.channel()
-            await channel.queue_delete(topic)

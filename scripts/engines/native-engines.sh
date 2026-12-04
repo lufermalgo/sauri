@@ -11,6 +11,8 @@ ENGINE_TOKEN_FILE="${HOME}/.config/sauri/engine_token"
 # Separate credential: only the API container and the host service hold it; engines and the worker never do.
 MANAGEMENT_TOKEN_FILE="${HOME}/.config/sauri/management_token"
 RECORDING_CAPABILITY_KEY_FILE="${HOME}/.config/sauri/recording_capability_key"
+# The speech and speaker engines read each recording in place from this folder.
+RECORDINGS_DIR="${SAURI_RECORDINGS_DIR:-${HOME}/.local/share/sauri/recordings}"
 
 usage() {
   echo "Usage: $0 {start|stop|status} {asr|diar|llm|host|all}" >&2
@@ -87,14 +89,8 @@ start_engine() {
     echo "Recording capability key missing: $RECORDING_CAPABILITY_KEY_FILE (run make engines-install)" >&2
     return 1
   }
-  if [[ "$1" != "llm" && "$1" != host ]]; then
-    local key_file
-    for key_file in "$HOME/.config/sauri/object_store_access_key" "$HOME/.config/sauri/object_store_secret_key"; do
-      [[ -s "$key_file" ]] || {
-        echo "Object-store key missing: $key_file (run make build)" >&2
-        return 1
-      }
-    done
+  if [[ "$1" == asr || "$1" == diar ]]; then
+    mkdir -p "$RECORDINGS_DIR"
   fi
   [[ -x "$ENGINE_PYTHON" ]] || {
     echo "Native engine Python not executable: $ENGINE_PYTHON (run make engines-install)" >&2
@@ -103,6 +99,7 @@ start_engine() {
 
   PYTHONPATH="$ROOT_DIR/backend/engine-common${PYTHONPATH:+:$PYTHONPATH}" \
     SAURI_RECORDING_CAPABILITY_KEY_FILE="$RECORDING_CAPABILITY_KEY_FILE" \
+    SAURI_RECORDINGS_DIR="$RECORDINGS_DIR" \
     nohup "$ENGINE_PYTHON" -m uvicorn native_main:app \
     --app-dir "$ENGINE_APP_DIR" --host 127.0.0.1 --port "$ENGINE_PORT" $ENGINE_EXTRA_FLAGS \
     >>"$LOG_FILE" 2>&1 </dev/null &

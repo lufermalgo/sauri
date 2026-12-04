@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.infra.database import create_engine, create_session_factory
 from app.infra.models import JobMessage
 from app.infra.queue import DeferDelivery, JobQueue
-from app.infra.queue_rabbitmq import _read_defer_delay, _read_max_retries, _read_retry_delay
+from app.infra.queue_settings import read_defer_delay, read_max_retries, read_retry_delay
 
 logger = logging.getLogger(__name__)
 VISIBILITY_SECONDS = 1800.0
@@ -101,7 +101,7 @@ class PostgresJobQueue(JobQueue):
 
     @staticmethod
     def _ready() -> tuple[Any, Any]:
-        # Parked deliveries are not ready, just like RabbitMQ's retry/defer queues.
+        # Parked deliveries (a pending retry or deferral) are not ready.
         return (
             JobMessage.available_at <= func.now(),
             or_(JobMessage.locked_until.is_(None), JobMessage.locked_until <= func.now()),
@@ -172,7 +172,7 @@ class PostgresJobQueue(JobQueue):
             raise RuntimeError("Queue is stopping")
         wake = asyncio.Event()
         self._wakeups.add(wake)
-        max_retries, retry_delay, defer_delay = _read_max_retries(topic), _read_retry_delay(topic), _read_defer_delay()
+        max_retries, retry_delay, defer_delay = read_max_retries(topic), read_retry_delay(topic), read_defer_delay()
 
         async def consume() -> None:
             try:

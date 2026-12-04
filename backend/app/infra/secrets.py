@@ -1,7 +1,7 @@
-"""Read service credentials from private files mounted into the container.
+"""Read service credentials from private files the app writes for its processes.
 
 Each credential can come from a file named by ``<NAME>_FILE`` (preferred: the value never
-appears in the container environment) or, as a fallback for tests and CI, from a plain
+appears in the process environment) or, as a fallback for tests and CI, from a plain
 environment variable. Values are never logged.
 """
 
@@ -35,15 +35,6 @@ def read_secret(file_env: str, value_env: str | None = None) -> str | None:
     return None
 
 
-def require_secret(file_env: str, value_env: str | None = None) -> str:
-    """Like :func:`read_secret` but fails when the credential is absent."""
-    value = read_secret(file_env, value_env)
-    if value is None:
-        names = f"{file_env} or {value_env}" if value_env else file_env
-        raise SecretUnavailableError(f"Set {names}")
-    return value
-
-
 def with_password(url: str, password: str | None) -> str:
     """Insert ``password`` into a ``scheme://user@host/...`` URL (no-op when None)."""
     if password is None:
@@ -57,13 +48,6 @@ def with_password(url: str, password: str | None) -> str:
     port = f":{parts.port}" if parts.port is not None else ""
     netloc = f"{quote(parts.username, safe='')}:{quote(password, safe='')}@{host}{port}"
     return urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
-
-
-def object_store_credentials() -> tuple[str, str]:
-    """Access and secret key for the S3-compatible object store."""
-    access_key = require_secret("OBJECT_STORE_ACCESS_KEY_FILE", "MINIO_ROOT_USER")
-    secret_key = require_secret("OBJECT_STORE_SECRET_KEY_FILE", "MINIO_ROOT_PASSWORD")
-    return access_key, secret_key
 
 
 def require_url_password(url: str, file_env: str, label: str) -> None:
@@ -93,11 +77,7 @@ def secret_source(file_env: str, value_env: str | None = None) -> str:
 
 _STARTUP_SECRETS: tuple[tuple[str, str, str | None], ...] = (
     ("database_password", "DATABASE_PASSWORD_FILE", None),
-    ("queue_password", "QUEUE_BROKER_PASSWORD_FILE", None),
-    ("object_store_access_key", "OBJECT_STORE_ACCESS_KEY_FILE", "MINIO_ROOT_USER"),
-    ("object_store_secret_key", "OBJECT_STORE_SECRET_KEY_FILE", "MINIO_ROOT_PASSWORD"),
     ("jwt_secret", "JWT_SECRET_FILE", "JWT_SECRET"),
-    ("queue_message_signing_key", "QUEUE_MESSAGE_SIGNING_KEY_FILE", "QUEUE_MESSAGE_SIGNING_KEY"),
 )
 
 

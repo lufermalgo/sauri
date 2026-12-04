@@ -24,20 +24,14 @@ sys.modules[MODULE_SPEC.name] = native
 MODULE_SPEC.loader.exec_module(native)
 
 
-class FakeS3:
-    def download_file(self, bucket: str, audio_ref: str, path: str) -> None:
-        assert bucket == "synthetic-bucket"
-        assert audio_ref == "synthetic/recording.wav"
-        Path(path).write_bytes(_minimal_wav_bytes())
-
-
-class WebMS3:
-    """Writes opaque synthetic WebM data for the mocked ffmpeg boundary."""
-
-    def download_file(self, bucket: str, audio_ref: str, path: str) -> None:
-        assert bucket == "synthetic-bucket"
-        assert audio_ref == "synthetic/recording.webm"
-        Path(path).write_bytes(b"synthetic-webm-container")
+def _local_recording(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, audio_ref: str, content: bytes) -> Path:
+    """Place a synthetic recording in a recordings folder, which the engine reads in place."""
+    folder = tmp_path / "recordings-folder"
+    path = folder / audio_ref
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content)
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(folder))
+    return path
 
 
 def _minimal_wav_bytes() -> bytes:
@@ -98,11 +92,10 @@ async def test_diarize_preserves_contract_and_cleans_temp_file(
     monkeypatch.setattr(native, "ENGINE_TOKEN_PATH", token_path)
     monkeypatch.setattr(native, "RECORDING_CAPABILITY_KEY_PATH", capability_key_path)
     monkeypatch.setattr(native, "MINIO_AUDIO_PREFIX", "synthetic/")
-    monkeypatch.setattr(native, "s3_client", FakeS3())
+    source = _local_recording(monkeypatch, tmp_path, "synthetic/recording.wav", _minimal_wav_bytes())
     monkeypatch.setattr(native, "diarization_pipeline", SimpleNamespace(
         diarize=lambda *, wav_path, accurate, generate_colors: run_pipeline(wav_path)
     ))
-    monkeypatch.setattr(native, "MINIO_BUCKET", "synthetic-bucket")
     monkeypatch.setattr(shutil, "which", lambda _name: "/usr/bin/ffmpeg")
 
     def fake_ffmpeg(command: list[str], **_options: Any) -> None:
@@ -131,6 +124,7 @@ async def test_diarize_preserves_contract_and_cleans_temp_file(
     assert data["engine"] == {"name": "senko", "model": "senko-coreml", "device": "coreml"}
     assert data["diagnostics"]["audio_ms"] == 10
     assert seen_paths and not Path(seen_paths[0]).exists()
+    assert source.read_bytes() == _minimal_wav_bytes()  # the recording itself is never deleted
 
 
 @pytest.mark.asyncio
@@ -153,11 +147,10 @@ async def test_diarize_converts_webm_to_wav_before_senko(
     monkeypatch.setattr(native, "ENGINE_TOKEN_PATH", token_path)
     monkeypatch.setattr(native, "RECORDING_CAPABILITY_KEY_PATH", key_path)
     monkeypatch.setattr(native, "MINIO_AUDIO_PREFIX", "synthetic/")
-    monkeypatch.setattr(native, "s3_client", WebMS3())
+    _local_recording(monkeypatch, tmp_path, "synthetic/recording.webm", b"synthetic-webm-container")
     monkeypatch.setattr(native, "diarization_pipeline", SimpleNamespace(
         diarize=lambda *, wav_path, accurate, generate_colors: run_pipeline(wav_path)
     ))
-    monkeypatch.setattr(native, "MINIO_BUCKET", "synthetic-bucket")
     monkeypatch.setattr(shutil, "which", lambda _name: "/usr/bin/ffmpeg")
     ffmpeg_calls: list[list[str]] = []
 
@@ -257,9 +250,9 @@ async def test_diarize_denies_expired_or_overlong_capability_before_io(
     downloads: list[str] = []
     invocations: list[str] = []
 
-    class RecordingS3:
-        def download_file(self, bucket: str, audio_ref: str, path: str) -> None:
-            downloads.append(audio_ref)
+    def record_download(audio_ref: str, *_args: Any) -> str:
+        downloads.append(audio_ref)
+        return str(tmp_path / "unused.wav")
 
     class EmptyAnnotation:
         def itertracks(self, yield_label: bool = False) -> Any:
@@ -274,7 +267,8 @@ async def test_diarize_denies_expired_or_overlong_capability_before_io(
     monkeypatch.setattr(native, "ENGINE_TOKEN_PATH", token_path)
     monkeypatch.setattr(native, "RECORDING_CAPABILITY_KEY_PATH", key_path)
     monkeypatch.setattr(native, "MINIO_AUDIO_PREFIX", "recordings/")
-    monkeypatch.setattr(native, "s3_client", RecordingS3())
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path))
+    monkeypatch.setattr(native, "_download_audio", record_download)
     monkeypatch.setattr(native, "diarization_pipeline", SimpleNamespace(
         diarize=lambda *, wav_path, accurate, generate_colors: run_pipeline(wav_path)
     ))
@@ -308,9 +302,9 @@ async def test_diarize_denies_capability_for_another_owners_recording_before_io(
     downloads: list[str] = []
     invocations: list[str] = []
 
-    class RecordingS3:
-        def download_file(self, bucket: str, audio_ref: str, path: str) -> None:
-            downloads.append(audio_ref)
+    def record_download(audio_ref: str, *_args: Any) -> str:
+        downloads.append(audio_ref)
+        return str(tmp_path / "unused.wav")
 
     class EmptyAnnotation:
         def itertracks(self, yield_label: bool = False) -> Any:
@@ -324,7 +318,8 @@ async def test_diarize_denies_capability_for_another_owners_recording_before_io(
     monkeypatch.setattr(native, "ENGINE_TOKEN_PATH", token_path)
     monkeypatch.setattr(native, "RECORDING_CAPABILITY_KEY_PATH", key_path)
     monkeypatch.setattr(native, "MINIO_AUDIO_PREFIX", "recordings/")
-    monkeypatch.setattr(native, "s3_client", RecordingS3())
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path))
+    monkeypatch.setattr(native, "_download_audio", record_download)
     monkeypatch.setattr(native, "diarization_pipeline", SimpleNamespace(
         diarize=lambda *, wav_path, accurate, generate_colors: run_pipeline(wav_path)
     ))
@@ -355,10 +350,9 @@ async def test_diarize_denies_missing_recording_capability_before_io(
     downloads: list[str] = []
     invocations: list[str] = []
 
-    class RecordingS3:
-        def download_file(self, bucket: str, audio_ref: str, path: str) -> None:
-            downloads.append(audio_ref)
-            Path(path).write_bytes(_minimal_wav_bytes())
+    def record_download(audio_ref: str, *_args: Any) -> str:
+        downloads.append(audio_ref)
+        return str(tmp_path / "unused.wav")
 
     class EmptyAnnotation:
         def itertracks(self, yield_label: bool = False) -> Any:
@@ -376,7 +370,8 @@ async def test_diarize_denies_missing_recording_capability_before_io(
     monkeypatch.setattr(subprocess, "run", fake_ffmpeg)
     monkeypatch.setattr(native, "ENGINE_TOKEN_PATH", token_path)
     monkeypatch.setattr(native, "MINIO_AUDIO_PREFIX", "recordings/")
-    monkeypatch.setattr(native, "s3_client", RecordingS3())
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path))
+    monkeypatch.setattr(native, "_download_audio", record_download)
     monkeypatch.setattr(native, "diarization_pipeline", SimpleNamespace(
         diarize=lambda *, wav_path, accurate, generate_colors: run_pipeline(wav_path)
     ))
@@ -426,10 +421,9 @@ async def test_diarize_denies_invalid_authorization_before_io(
         else capability(audio_ref, secret, expires_at)
     )
 
-    class RecordingS3:
-        def download_file(self, bucket: str, requested_ref: str, path: str) -> None:
-            downloads.append(requested_ref)
-            Path(path).write_bytes(_minimal_wav_bytes())
+    def record_download(requested_ref: str, *_args: Any) -> str:
+        downloads.append(requested_ref)
+        return str(tmp_path / "unused.wav")
 
     class EmptyAnnotation:
         def itertracks(self, yield_label: bool = False) -> Any:
@@ -448,7 +442,8 @@ async def test_diarize_denies_invalid_authorization_before_io(
     monkeypatch.setattr(native, "ENGINE_TOKEN_PATH", token_path)
     monkeypatch.setattr(native, "RECORDING_CAPABILITY_KEY_PATH", key_path, raising=False)
     monkeypatch.setattr(native, "MINIO_AUDIO_PREFIX", "recordings/")
-    monkeypatch.setattr(native, "s3_client", RecordingS3())
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path))
+    monkeypatch.setattr(native, "_download_audio", record_download)
     monkeypatch.setattr(native, "diarization_pipeline", SimpleNamespace(
         diarize=lambda *, wav_path, accurate, generate_colors: run_pipeline(wav_path)
     ))
@@ -470,7 +465,6 @@ async def test_diarize_denies_invalid_authorization_before_io(
 
 
 def test_native_defaults_configure_coreml() -> None:
-    assert native.MINIO_ENDPOINT == "http://localhost:9000"
     assert native.MODEL_ID == "senko-coreml"
     assert native.MODEL_DEVICE == "coreml"
 
@@ -511,9 +505,7 @@ async def test_startup_uses_exact_coreml_options(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(native, "USE_COREML", True)
     monkeypatch.setattr(native, "watch_stdin_for_shutdown", watch)
     monkeypatch.setitem(sys.modules, "senko", SimpleNamespace(Diarizer=constructor))
-    monkeypatch.setenv("MINIO_ROOT_USER", "synthetic-access-key")
-    monkeypatch.setenv("MINIO_ROOT_PASSWORD", "synthetic-secret-key")
-    monkeypatch.setattr(native.boto3, "client", Mock())
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", "synthetic-recordings")
     async with native.lifespan(native.app):
         assert native.diarization_pipeline is pipeline
         constructor.assert_called_once_with(
@@ -538,9 +530,7 @@ async def test_startup_off_macos_uses_the_onnx_pipeline_with_the_same_settings(
     monkeypatch.setattr(native, "watch_stdin_for_shutdown", Mock())
     monkeypatch.setitem(sys.modules, "onnx_diarizer", SimpleNamespace(OnnxDiarizer=constructor))
     monkeypatch.setitem(sys.modules, "senko", None)  # Senko is not even importable outside macOS
-    monkeypatch.setenv("MINIO_ROOT_USER", "synthetic-access-key")
-    monkeypatch.setenv("MINIO_ROOT_PASSWORD", "synthetic-secret-key")
-    monkeypatch.setattr(native.boto3, "client", Mock())
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", "synthetic-recordings")
     async with native.lifespan(native.app):
         assert native.diarization_pipeline is pipeline
         constructor.assert_called_once_with(mer_cos=0.78, min_duration_on=0.0, min_duration_off=0.0, warmup=True)
@@ -561,26 +551,29 @@ async def test_failures_remove_all_temporaries(
 ) -> None:
     from fastapi import HTTPException
 
-    paths: list[Path] = []
     secret = b"synthetic-secret"
     key = tmp_path / "key"
     key.write_bytes(secret)
     monkeypatch.setattr(native, "RECORDING_CAPABILITY_KEY_PATH", key)
-
-    class Store:
-        def download_file(self, bucket: str, audio_ref: str, path: str) -> None:
-            paths.extend([Path(path), Path(path + ".wav")])
-            Path(path).write_bytes(b"bad" if failure == "normalize" else _minimal_wav_bytes())
-            if failure == "download":
-                raise OSError("synthetic download error")
+    audio_ref = "recordings/synthetic.wav"
+    source = _local_recording(
+        monkeypatch, tmp_path, audio_ref, b"bad" if failure == "normalize" else _minimal_wav_bytes(),
+    )
+    temporary = tmp_path / "temporary"
+    temporary.mkdir()
+    monkeypatch.setattr(native.tempfile, "tempdir", str(temporary))
+    if failure == "download":
+        def unreadable(_audio_ref: str) -> str:
+            raise OSError("synthetic read error")
+        monkeypatch.setattr(native, "_download_audio", unreadable)
+    converted: list[Path] = []
 
     def infer(**kwargs: Any) -> None:
-        assert paths[1].exists()
+        converted.append(Path(kwargs["wav_path"]))
+        assert converted[0].exists()
         raise RuntimeError("synthetic inference error")
 
-    monkeypatch.setattr(native, "s3_client", Store())
     monkeypatch.setattr(native, "diarization_pipeline", SimpleNamespace(diarize=infer))
-    audio_ref = "recordings/synthetic.wav"
     with pytest.raises(HTTPException) as error:
         await native.diarize(
             native.DiarizeRequest(audio_ref=audio_ref),
@@ -591,7 +584,9 @@ async def test_failures_remove_all_temporaries(
     assert error.value.status_code == (422 if failure == "normalize" else 500)
     if failure == "normalize":
         assert error.value.detail == "normalize_failed"
-    assert paths and all(not path.exists() for path in paths)
+    assert len(converted) == (1 if failure == "inference" else 0)
+    assert list(temporary.iterdir()) == []
+    assert source.exists()  # the recording itself is never deleted
 
 
 def test_no_voice_is_valid_empty_result(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -601,12 +596,11 @@ def test_no_voice_is_valid_empty_result(monkeypatch: pytest.MonkeyPatch) -> None
 
 
 @pytest.fixture
-def synthetic_client(monkeypatch: pytest.MonkeyPatch) -> httpx.AsyncClient:
+def synthetic_client(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> httpx.AsyncClient:
     monkeypatch.setitem(native.app.dependency_overrides, native._require_engine_token, lambda: None)
     monkeypatch.setattr(native, "_require_recording_capability", lambda *_args: None)
     monkeypatch.setattr(native, "MINIO_AUDIO_PREFIX", "synthetic/")
-    monkeypatch.setattr(native, "MINIO_BUCKET", "synthetic-bucket")
-    monkeypatch.setattr(native, "s3_client", FakeS3())
+    _local_recording(monkeypatch, tmp_path, "synthetic/recording.wav", _minimal_wav_bytes())
     monkeypatch.setattr(native, "diarization_pipeline", SimpleNamespace(diarize=lambda **kwargs: None))
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=native.app), base_url="http://test")
 
@@ -686,7 +680,6 @@ def local_media(monkeypatch, tmp_path):
     key_path.write_bytes(b"synthetic-secret")
     monkeypatch.setattr(native, "ENGINE_TOKEN_PATH", token_path)
     monkeypatch.setattr(native, "RECORDING_CAPABILITY_KEY_PATH", key_path)
-    monkeypatch.setattr(native, "s3_client", None)
     monkeypatch.setattr(native, "KeepAwake", nullcontext)
     monkeypatch.setattr(native, "diarization_pipeline", SimpleNamespace(diarize=lambda **kwargs: fake_result()))
     monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(root))
@@ -742,13 +735,14 @@ async def test_local_media_rejects_escapes_before_open(monkeypatch, tmp_path, lo
     opened.assert_not_called()
 
 
-async def test_local_startup_does_not_create_s3(monkeypatch, local_media):
+async def test_startup_requires_the_recordings_folder(monkeypatch, local_media):
     from unittest.mock import Mock
 
     vad = SimpleNamespace(vad_processor_pyannote_coreml=SimpleNamespace(lib=Mock(), processor=None))
     monkeypatch.setitem(sys.modules, "senko", SimpleNamespace(Diarizer=lambda **kwargs: vad))
-    client = Mock(side_effect=AssertionError("must not initialize S3"))
-    monkeypatch.setattr(native.boto3, "client", client)
     async with native.lifespan(native.app):
         pass
-    client.assert_not_called()
+    monkeypatch.delenv("SAURI_RECORDINGS_DIR")
+    with pytest.raises(RuntimeError, match="SAURI_RECORDINGS_DIR"):
+        async with native.lifespan(native.app):
+            pytest.fail("The engine must not start without its recordings folder")

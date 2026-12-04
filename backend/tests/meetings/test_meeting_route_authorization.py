@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
@@ -197,12 +198,9 @@ async def test_request_join_requires_authentication(api_client: AsyncClient) -> 
 ])
 async def test_mutation_denials_are_audited_and_preserve_meeting(
     api_client: AsyncClient, api_db_url: str, monkeypatch: pytest.MonkeyPatch,
-    method: str, user_id: str, is_sales: bool, status_code: int,
+    method: str, user_id: str, is_sales: bool, status_code: int, tmp_path: Path,
 ) -> None:
-    monkeypatch.setenv("OBJECT_STORE_ENDPOINT", "http://localhost:1")
-    monkeypatch.setenv("OBJECT_STORE_BUCKET", "test-bucket")
-    monkeypatch.setenv("MINIO_ROOT_USER", "test")
-    monkeypatch.setenv("MINIO_ROOT_PASSWORD", "test")
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path))
     meeting_id = await _create_meeting(api_db_url)
     request = getattr(api_client, method)
     kwargs = {"headers": _headers(user_id, is_sales)}

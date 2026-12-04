@@ -1,4 +1,4 @@
-"""Abstract ObjectStore interface and creation factory."""
+"""ObjectStore interface and its factory; recordings live in a local folder (``object_store_fs.py``)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ ObjectAvailability = Literal["available", "missing"]
 
 
 class ObjectStore(ABC):
-    """Cloud-agnostic abstraction for object storage.
+    """Object storage abstraction.
 
     Contract:
     - save: persists an object and returns the reference key.
@@ -38,8 +38,8 @@ class ObjectStore(ABC):
     ) -> str:
         """Stores a seekable file object without requiring the adapter to hold it in memory.
 
-        Adapters able to stream (S3) override this. The fallback reads the whole file, so it
-        suits only stores of small objects, such as test doubles.
+        Adapters able to stream (the filesystem store) override this. The fallback reads the whole
+        file, so it suits only stores of small objects, such as test doubles.
         """
         content.seek(0)
         return await self.save(key, content.read(), content_type)
@@ -91,39 +91,16 @@ class ObjectStore(ABC):
 
 
 def create_object_store() -> ObjectStore:
-    """Factory that creates the configured ObjectStore implementation.
+    """Creates the object store: a folder on disk, the only kind.
 
-    Reads the environment variables:
-    - OBJECT_STORE_KIND: s3 (default) or filesystem.
-    - SAURI_RECORDINGS_DIR: root for the filesystem adapter.
-    - OBJECT_STORE_ENDPOINT: internal S3/MinIO endpoint URL used by backend I/O.
-    - OBJECT_STORE_PUBLIC_ENDPOINT: optional browser-reachable endpoint used only in signatures.
-    - OBJECT_STORE_BUCKET: bucket name.
-    - OBJECT_STORE_ACCESS_KEY_FILE / OBJECT_STORE_SECRET_KEY_FILE: private key files
-      (fallback: MINIO_ROOT_USER / MINIO_ROOT_PASSWORD values, used by tests and CI).
+    Reads OBJECT_STORE_KIND (``filesystem``, the default and only accepted value) and
+    SAURI_RECORDINGS_DIR, the root of the stored objects.
     """
-    kind = os.environ.get("OBJECT_STORE_KIND", "s3")
-    if kind == "filesystem":
-        from pathlib import Path
-
-        from app.infra.object_store_fs import FilesystemObjectStore
-
-        return FilesystemObjectStore(Path(os.environ["SAURI_RECORDINGS_DIR"]))
-    if kind != "s3":
+    kind = os.environ.get("OBJECT_STORE_KIND", "filesystem")
+    if kind != "filesystem":
         raise ValueError("Unsupported OBJECT_STORE_KIND")
+    from pathlib import Path
 
-    from app.infra.object_store_s3 import S3ObjectStore
-    from app.infra.secrets import object_store_credentials
+    from app.infra.object_store_fs import FilesystemObjectStore
 
-    endpoint_url = os.environ["OBJECT_STORE_ENDPOINT"]
-    public_endpoint_url = os.environ.get("OBJECT_STORE_PUBLIC_ENDPOINT")
-    bucket = os.environ["OBJECT_STORE_BUCKET"]
-    access_key, secret_key = object_store_credentials()
-
-    return S3ObjectStore(
-        endpoint_url=endpoint_url,
-        presign_endpoint_url=public_endpoint_url,
-        bucket=bucket,
-        access_key=access_key,
-        secret_key=secret_key,
-    )
+    return FilesystemObjectStore(Path(os.environ["SAURI_RECORDINGS_DIR"]))

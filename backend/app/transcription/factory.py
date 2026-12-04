@@ -15,7 +15,7 @@ def create_asr_engine() -> ASREngine:
     """Creates the ASREngine implementation configured by environment.
 
     Reads the ASR_PROVIDER environment variable (case-insensitive, stripped):
-    - "local" or absent/empty: local provider based on faster-whisper (Req. 2.2, 2.4).
+    - "local" or absent/empty: the local ASR engine (Req. 2.2, 2.4).
     - "cloud": cloud provider with an encrypted channel (Req. 2.3).
 
     Also reads ASR_LOCAL_URL for the local provider (required, Req. 2.6).

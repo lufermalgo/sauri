@@ -1,6 +1,6 @@
 /** T3.1 #627/#628: synthetic handles through real MV3 listeners, upload, protected API and portal.
  * Media/Chrome provider capture and worker completion are the only simulated boundaries.
- * No live meeting, owner DB/bucket, bypassed auth, or fake protected API response.
+ * No live meeting, owner database or recordings folder, bypassed auth, or fake protected API response.
  */
 import { test, expect, chromium, type BrowserContext, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";

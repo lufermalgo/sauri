@@ -469,8 +469,8 @@ verify_runtime() {
   env -i PATH=/usr/bin:/bin HOME="$tmp" TMPDIR="$tmp" /bin/bash -euo pipefail -c '
     R="$1/runtime"; M="$1/media"; D="$1/pgdata"; S="$1/run"; mkdir -p "$S"
     echo "--- python"; "$R/python/bin/python3" -I -c "import sys; print(sys.version.split()[0], sys.prefix)"
-    for c in core:fastapi,sqlalchemy,asyncpg,alembic,uvicorn,argon2,jwt,aio_pika host-engine:fastapi,uvicorn,httpx \
-             asr-engine:fastapi,uvicorn,pydantic,boto3,httpx llm-engine:fastapi,uvicorn,httpx \
+    for c in core:fastapi,sqlalchemy,asyncpg,alembic,uvicorn,argon2,jwt host-engine:fastapi,uvicorn,httpx \
+             asr-engine:fastapi,uvicorn,pydantic,httpx llm-engine:fastapi,uvicorn,httpx \
              diar:fastapi,onnxruntime,umap,hdbscan,sklearn; do
       name="${c%%:*}"; mods="${c#*:}"
       PYTHONPATH="$R/components/$name" PYTHONNOUSERSITE=1 PYTHONSAFEPATH=1 "$R/python/bin/python3" -c "import $mods" \

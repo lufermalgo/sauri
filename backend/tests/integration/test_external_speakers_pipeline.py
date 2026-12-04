@@ -153,10 +153,6 @@ async def world(factory: Factory, monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
     capability_key.write_bytes(b"synthetic-secret")
     senko_runs: list[str] = []
 
-    class SyntheticS3:
-        def download_file(self, bucket: str, audio_ref: str, path: str) -> None:
-            Path(path).write_bytes(b"synthetic audio")
-
     def senko(*, wav_path: str, accurate: bool, generate_colors: bool) -> dict[str, Any]:
         senko_runs.append(wav_path)
         return {"raw_segments": list(SENKO_SEGMENTS), "merged_segments": []}
@@ -167,11 +163,13 @@ async def world(factory: Factory, monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
     monkeypatch.setattr(native, "ENGINE_TOKEN_PATH", token)
     monkeypatch.setattr(native, "RECORDING_CAPABILITY_KEY_PATH", capability_key)
     monkeypatch.setattr(native, "MINIO_AUDIO_PREFIX", "synthetic/")
-    monkeypatch.setattr(native, "MINIO_BUCKET", "synthetic-bucket")
+    recordings = tmp_path / "recordings-folder"
+    (recordings / AUDIO_REF).parent.mkdir(parents=True)
+    (recordings / AUDIO_REF).write_bytes(b"synthetic audio")
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(recordings))
     monkeypatch.setattr(native, "secret_store", store)
     monkeypatch.setattr(native, "KeepAwake", nullcontext)
     monkeypatch.setattr(native.tempfile, "tempdir", str(tmp_path))
-    monkeypatch.setattr(native, "s3_client", SyntheticS3())
     monkeypatch.setattr(native, "diarization_pipeline", SimpleNamespace(diarize=senko))
     monkeypatch.setattr(
         native, "normalize_to_wav",

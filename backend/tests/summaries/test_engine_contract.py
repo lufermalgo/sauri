@@ -69,8 +69,11 @@ async def test_fail_closed(status: int, body: dict[str, object], error: type[Exc
 def test_defaults_and_https_compatibility(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     for key in ("SUMMARIZATION_BASE_URL", "SUMMARIZATION_MODEL", "SUMMARIZATION_API_KEY_FILE"):
         monkeypatch.delenv(key, raising=False)
+    with pytest.raises(ValueError, match="SUMMARIZATION_BASE_URL"):  # no built-in address: the app passes it
+        create_summarization_engine()
+    monkeypatch.setenv("SUMMARIZATION_BASE_URL", "http://127.0.0.1:41753/v1")
     engine = create_summarization_engine()
-    assert engine.base_url == "http://host.docker.internal:8003/v1" and engine.model == "qwen3.5-9b"
+    assert engine.base_url == "http://127.0.0.1:41753/v1" and engine.model == "qwen3.5-9b"
     monkeypatch.setenv("SUMMARIZATION_BASE_URL", "http://localhost:11434/v1/")
     assert create_summarization_engine().base_url == "http://localhost:11434/v1"
     monkeypatch.setenv("SUMMARIZATION_BASE_URL", "https://example.test/v1/")

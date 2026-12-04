@@ -1,9 +1,8 @@
-"""Cloud-agnostic job queue / messaging abstraction.
+"""Job queue abstraction.
 
 Defines the `JobQueue` interface with at-least-once delivery semantics,
-retries, and dead-letter support. The concrete implementation is selected
-via configuration (QUEUE_KIND environment variable) without
-modifying business logic.
+retries, and dead-letter support. The only implementation keeps the jobs in
+the application's PostgreSQL database (`queue_postgres.py`).
 """
 
 from __future__ import annotations
@@ -70,24 +69,10 @@ class JobQueue(ABC):
 
 
 def create_job_queue() -> JobQueue:
-    """Factory that creates the configured JobQueue implementation.
-
-    RabbitMQ remains the default; PostgreSQL uses the application database.
-    """
-    kind = os.environ.get("QUEUE_KIND", "rabbitmq")
-    if kind == "postgres":
-        from app.infra.queue_postgres import PostgresJobQueue
-
-        return PostgresJobQueue()
-    if kind != "rabbitmq":
+    """Creates the job queue: PostgreSQL, the only kind (QUEUE_KIND may name it, nothing else)."""
+    kind = os.environ.get("QUEUE_KIND", "postgres")
+    if kind != "postgres":
         raise ValueError(f"Unsupported QUEUE_KIND: {kind}")
+    from app.infra.queue_postgres import PostgresJobQueue
 
-    from app.infra.queue_rabbitmq import RabbitMQJobQueue
-    from app.infra.secrets import SecretUnavailableError, read_secret, require_url_password, with_password
-
-    broker_url = os.environ.get("QUEUE_BROKER_URL")
-    if not broker_url:
-        raise SecretUnavailableError("Set QUEUE_BROKER_URL (the password goes in QUEUE_BROKER_PASSWORD_FILE)")
-    broker_url = with_password(broker_url, read_secret("QUEUE_BROKER_PASSWORD_FILE"))
-    require_url_password(broker_url, "QUEUE_BROKER_PASSWORD_FILE", "QUEUE_BROKER_URL")
-    return RabbitMQJobQueue(broker_url=broker_url)
+    return PostgresJobQueue()

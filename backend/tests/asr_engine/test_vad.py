@@ -236,7 +236,7 @@ def test_no_voice_is_a_distinct_client_result_and_no_decoded_words_keeps_the_con
         native._transcribe_audio(native.TranscribeRequest(audio_ref="synthetic.wav"), time.monotonic() + 30)
     assert exc.value.status_code == status and exc.value.detail == detail
     assert len(commands) == (1 if empty_vad else 3)
-    assert not list(tmp_path.iterdir())
+    assert list(tmp_path.iterdir()) == [source]  # the recording itself is never deleted
     no_speech_lines = [record for record in caplog.records if "no speech" in record.getMessage()]
     assert len(no_speech_lines) == (1 if empty_vad else 0)
     assert str(tmp_path) not in caplog.text and "synthetic" not in caplog.text
@@ -357,7 +357,7 @@ def test_vad_response_preserves_full_duration_and_never_returns_partial_results(
         assert response.contract_version == 2
         assert len(response.words) == len(response.segments) == 2
         assert response.words[1].start_ms == 7800
-    assert list(tmp_path.iterdir()) == []
+    assert list(tmp_path.iterdir()) == [source]  # the recording itself is never deleted
 
 
 def test_each_vad_chunk_receives_the_default_prompt_without_vocabulary(monkeypatch, tmp_path):

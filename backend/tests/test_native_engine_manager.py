@@ -27,16 +27,17 @@ def test_native_asr_has_only_service_dependencies() -> None:
     requirements = (REPO_ROOT / "scripts/engines/requirements-native-asr.txt").read_text()
     assert [line for line in requirements.splitlines() if line and not line.startswith("#")] == [
         # httpx serves the external transcription routes of the gateway (#1117).
-        "fastapi>=0.115", "uvicorn[standard]>=0.30", "pydantic>=2", "boto3>=1.34", "httpx>=0.27",
+        "fastapi>=0.115", "uvicorn[standard]>=0.30", "pydantic>=2", "httpx>=0.27",
     ]
 
 
 def test_diarization_dependencies_stay_isolated_from_asr() -> None:
     makefile = (REPO_ROOT / "Makefile").read_text()
     assert "bash scripts/engines/install-diar-engine.sh" in makefile
-    requirements = (REPO_ROOT / "backend/diar-engine/requirements.txt").read_text()
-    assert "huggingface_hub==0.24.7" in requirements
-    assert "matplotlib==3.9.2" in requirements
+    diarization = (REPO_ROOT / "backend/diar-engine/requirements-native.txt").read_text()
+    transcription = (REPO_ROOT / "scripts/engines/requirements-native-asr.txt").read_text()
+    assert "senko @ git+" in diarization
+    assert "senko" not in transcription
     assert "backend/engine-common" in MANAGER.read_text()
 
 
@@ -74,6 +75,8 @@ def test_credential_provisioner_creates_shared_private_files_and_preserves_exist
     assert capability_key.is_file() and capability_key.stat().st_mode & 0o777 == 0o600
     assert token.read_text(encoding="utf-8").strip()
     assert capability_key.read_text(encoding="utf-8").strip()
+    for retired in ("object_store_access_key", "object_store_secret_key", "queue_password", "queue_signing_key"):
+        assert not (config_dir / retired).exists()
 
     token.write_text("preserved-engine-token", encoding="utf-8")
     capability_key.write_text("preserved-capability-key", encoding="utf-8")
@@ -132,8 +135,6 @@ def test_manager_starts_reports_and_stops_exact_server_pids(tmp_path: Path) -> N
     (token_file.parent / "recording_capability_key").write_text(
         "synthetic-capability-key", encoding="utf-8"
     )
-    for name in ("object_store_access_key", "object_store_secret_key"):
-        (token_file.parent / name).write_text(f"synthetic-{name}", encoding="utf-8")
     env = {
         "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
         "HOME": str(tmp_path),

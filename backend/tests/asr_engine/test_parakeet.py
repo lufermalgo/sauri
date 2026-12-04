@@ -19,7 +19,6 @@ import sys
 import threading
 import time
 from contextlib import nullcontext
-from io import BytesIO
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
@@ -235,11 +234,6 @@ class Setup:
             )
 
 
-class SyntheticS3:
-    def get_object(self, **kwargs: Any) -> dict[str, Any]:
-        return {"Body": BytesIO(b"synthetic audio")}
-
-
 @pytest.fixture
 def setup(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Setup:
     monkeypatch.setenv("SAURI_ASR_VAD", "off")
@@ -252,8 +246,10 @@ def setup(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Setup:
     monkeypatch.setattr(native, "ENGINE_TOKEN_PATH", token)
     monkeypatch.setattr(native, "RECORDING_CAPABILITY_KEY_PATH", key)
     monkeypatch.setattr(native, "MINIO_AUDIO_PREFIX", "synthetic/")
-    monkeypatch.setattr(native, "MINIO_BUCKET", "synthetic-bucket")
-    monkeypatch.setattr(native, "s3_client", SyntheticS3())
+    recordings = tmp_path / "recordings-folder"
+    (recordings / "synthetic").mkdir(parents=True)
+    (recordings / "synthetic" / "recording.wav").write_bytes(b"synthetic audio")
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(recordings))
     monkeypatch.setattr(native, "KeepAwake", nullcontext)
     monkeypatch.setattr(native.tempfile, "tempdir", str(tmp_path))
 

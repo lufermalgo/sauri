@@ -128,15 +128,14 @@ async def test_suffix_open_ended_and_invalid_ranges(tmp_path) -> None:
             assert (await client.get(url, headers={"Range": "bytes=99-100"})).status_code == 416
 
 
-async def test_origin_is_configurable_and_s3_mode_does_not_serve_files(tmp_path) -> None:
+async def test_origin_is_configurable(tmp_path) -> None:
     with patch.dict("os.environ", {**environment(tmp_path), "SAURI_PUBLIC_API_ORIGIN": "http://127.0.0.1:8999/"}):
         store = FilesystemObjectStore(tmp_path)
         await store.save(KEY, b"data")
         url = await store.temporary_read_url(KEY)
         assert url.startswith("http://127.0.0.1:8999/api/v1/media/")
-        with patch.dict("os.environ", {"OBJECT_STORE_KIND": "s3"}):
-            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-                assert (await client.get(urlsplit(url).path)).status_code == 404
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            assert (await client.get(urlsplit(url).path)).content == b"data"
 
 
 async def test_default_origin_follows_the_configured_api_port(tmp_path) -> None:

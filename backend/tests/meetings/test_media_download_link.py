@@ -6,16 +6,12 @@ import uuid
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
-from urllib.parse import parse_qs, unquote, urlparse
 
-import boto3
 import pytest
-from botocore.config import Config
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.auth.token import create_token
-from app.infra import object_store_s3
 from app.infra.models import Meeting, SessionRecording
 from app.meetings.download_filename import media_extension, media_filename
 from app.meetings.signed_urls import download_url_ttl_seconds
@@ -253,55 +249,3 @@ def test_media_filename(title: str | None, mime: str | None, ref: str, expected:
 
 def test_media_extension_ignores_mime_parameters() -> None:
     assert media_extension("video/webm; codecs=vp9", "a/b") == "webm"
-
-
-@pytest.mark.asyncio
-async def test_s3_store_signs_response_content_disposition(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: list[dict[str, Any]] = []
-
-    class _Client:
-        def generate_presigned_url(self, **kwargs: Any) -> str:
-            calls.append(kwargs)
-            return "http://localhost:9000/bucket/key?signature=synthetic"
-
-    monkeypatch.setattr(boto3, "client", lambda *args, **kwargs: _Client())
-    store = object_store_s3.S3ObjectStore(
-        endpoint_url="http://minio:9000", bucket="bucket", access_key="a", secret_key="b"
-    )
-    await store.temporary_download_url("private/key.webm", "Caf\u00e9 ni\u00f1o.webm", ttl_seconds=120)
-
-    assert calls[0]["ClientMethod"] == "get_object"
-    assert calls[0]["ExpiresIn"] == 120
-    params = calls[0]["Params"]
-    assert params["Key"] == "private/key.webm"
-    assert params["ResponseContentDisposition"] == (
-        'attachment; filename="Cafe nino.webm"; '
-        "filename*=UTF-8''Caf%C3%A9%20ni%C3%B1o.webm"
-    )
-
-
-@pytest.mark.parametrize("hostile", ['a"b; x=y.webm', "a\\b%2F.webm", "x\r\nSet-Cookie: a.webm"])
-def test_content_disposition_never_breaks_out_of_the_quoted_name(hostile: str) -> None:
-    header = object_store_s3.attachment_content_disposition(hostile)
-    fallback = header.split('filename="', 1)[1].split('"; filename*=', 1)[0]
-    assert '"' not in fallback and "\\" not in fallback and "%" not in fallback
-    assert "\r" not in header and "\n" not in header
-    assert unquote(header.split("UTF-8''", 1)[1]) == hostile
-
-
-def test_real_botocore_signature_carries_the_disposition_in_the_query() -> None:
-    client = boto3.client(
-        "s3", endpoint_url="http://localhost:9000", region_name="us-east-1",
-        aws_access_key_id="a", aws_secret_access_key="b", config=Config(signature_version="s3v4"),
-    )
-    url = client.generate_presigned_url(
-        "get_object",
-        Params={
-            "Bucket": "b", "Key": "k.webm",
-            "ResponseContentDisposition": object_store_s3.attachment_content_disposition("\u00d1.webm"),
-        },
-        ExpiresIn=300,
-    )
-    query = parse_qs(urlparse(url).query)
-    assert query["response-content-disposition"][0].startswith("attachment; filename=")
-    assert query["X-Amz-Expires"] == ["300"]

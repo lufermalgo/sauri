@@ -78,7 +78,7 @@ Chrome tab ──tabCapture──▶ offscreen recorder ──▶ IndexedDB (kep
    │ GET /health on localhost:41750, then :8000 (must answer service: "sauri")
    ▼ POST /api/v1/ingestion/upload   (multipart: audio, optional video, data JSON; Bearer local token)
 api ── checks size and container, writes files to Recordings, meeting → transcribing
-   │ publish "transcribe"            (queue in PostgreSQL: QUEUE_KIND=postgres)
+   │ publish "transcribe"            (job queue in PostgreSQL, the only kind; DECISIONS.md D-014)
    ▼
 worker ──▶ asr-engine :41751  (engine token + recording capability; engine reads the file from Recordings)
    │ words and segments saved; publish "diarize"

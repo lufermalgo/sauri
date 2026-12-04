@@ -17,7 +17,8 @@ _MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]*\Z")
 
 
 def create_summarization_engine() -> OpenAICompatibleSummarizationEngine:
-    url = os.getenv("SUMMARIZATION_BASE_URL", "http://host.docker.internal:8003/v1")
+    # No default: the app passes the loopback address of its own LLM engine, whose port it chooses.
+    url = os.getenv("SUMMARIZATION_BASE_URL", "")
     model = os.getenv("SUMMARIZATION_MODEL", "qwen3.5-9b")
     try:
         parsed = urlsplit(url)
@@ -43,13 +44,13 @@ def create_summarization_engine() -> OpenAICompatibleSummarizationEngine:
     # The client waits for the gateway's cold start (120 s) plus 5 s for the HTTP response.
     client_timeout_seconds = timeout_seconds + 120.0 + 5.0
     if client_timeout_seconds > SUMMARY_ENGINE_CALL_TIMEOUT_S:
-        # Otherwise the worker would cut the call short, or the broker would drop the delivery.
+        # Otherwise the worker would cut the call short, or the queue's delivery lease would run out.
         raise ValueError(
             "SUMMARIZATION_TIMEOUT_SECONDS must be at most "
-            f"{SUMMARY_ENGINE_CALL_TIMEOUT_S - 125.0:g} to finish within the broker consumer timeout"
+            f"{SUMMARY_ENGINE_CALL_TIMEOUT_S - 125.0:g} to finish within the queue's delivery lease"
         )
     hostname = (parsed.hostname or "").rstrip(".").lower()
-    is_local = hostname in ("localhost", "host.docker.internal")
+    is_local = hostname == "localhost"
     with suppress(ValueError):
         is_local = is_local or ip_address(hostname).is_loopback
     if not is_local:

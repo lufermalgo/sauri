@@ -12,7 +12,6 @@ import sys
 import threading
 import time
 from contextlib import nullcontext
-from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -27,17 +26,6 @@ assert MODULE_SPEC is not None and MODULE_SPEC.loader is not None
 native = importlib.util.module_from_spec(MODULE_SPEC)
 sys.modules[MODULE_SPEC.name] = native
 MODULE_SPEC.loader.exec_module(native)
-
-
-class SyntheticBody(BytesIO):
-    """Like a real streaming body here: no set_socket_timeout (it breaks on current botocore)."""
-
-
-class FakeS3:
-    def get_object(self, **kwargs):
-        assert kwargs["Bucket"] == "synthetic-bucket"
-        assert kwargs["Key"] == "synthetic/recording.wav"
-        return {"Body": SyntheticBody(b"synthetic audio")}
 
 
 def capability(audio_ref: str, secret: bytes, expires_at: int) -> str:
@@ -58,8 +46,10 @@ def configured(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     monkeypatch.setattr(native, "ENGINE_TOKEN_PATH", token_path)
     monkeypatch.setattr(native, "RECORDING_CAPABILITY_KEY_PATH", key_path)
     monkeypatch.setattr(native, "MINIO_AUDIO_PREFIX", "synthetic/")
-    monkeypatch.setattr(native, "MINIO_BUCKET", "synthetic-bucket")
-    monkeypatch.setattr(native, "s3_client", FakeS3())
+    recordings = tmp_path / "recordings-folder"
+    (recordings / "synthetic").mkdir(parents=True)
+    (recordings / "synthetic" / "recording.wav").write_bytes(b"synthetic audio")
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(recordings))
     monkeypatch.setattr(native, "KeepAwake", nullcontext)
     monkeypatch.setattr(native.tempfile, "tempdir", str(tmp_path))
     # The built-in Whisper model must be on disk for a Whisper request (startup hashes it; see the startup tests).
@@ -149,7 +139,7 @@ async def test_failures_are_categorized_private_and_clean(monkeypatch, tmp_path,
     elif failure == "keep_awake_failed":
         monkeypatch.setattr(native, "KeepAwake", fail)
     elif failure == "download_failed":
-        monkeypatch.setattr(native.s3_client, "get_object", fail)
+        monkeypatch.setattr(native, "_download_audio", fail)
     elif failure == "no_speech":
         monkeypatch.setattr(native, "_transcribe_wav", fail_no_speech)
     elif failure == "no_word_timestamps":
@@ -227,7 +217,7 @@ async def test_transcribe_rejects_audio_refs_outside_configured_prefix(
 
 
 @pytest.mark.asyncio
-async def test_transcribe_returns_503_until_model_is_initialized(
+async def test_transcribe_returns_503_without_a_recordings_folder(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     token_path = tmp_path / "engine_token"
@@ -237,7 +227,7 @@ async def test_transcribe_returns_503_until_model_is_initialized(
     monkeypatch.setattr(native, "ENGINE_TOKEN_PATH", token_path)
     monkeypatch.setattr(native, "RECORDING_CAPABILITY_KEY_PATH", key_path)
     monkeypatch.setattr(native, "MINIO_AUDIO_PREFIX", "synthetic/")
-    monkeypatch.setattr(native, "s3_client", None)
+    monkeypatch.delenv("SAURI_RECORDINGS_DIR", raising=False)
     transport = httpx.ASGITransport(app=native.app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         response = await client.post(
@@ -266,9 +256,9 @@ async def test_transcribe_denies_expired_or_overlong_capability_before_io(
     downloads: list[str] = []
     invocations: list[str] = []
 
-    class RecordingS3:
-        def download_file(self, bucket: str, audio_ref: str, path: str) -> None:
-            downloads.append(audio_ref)
+    def record_download(audio_ref: str, *_args: Any) -> str:
+        downloads.append(audio_ref)
+        return str(tmp_path / "unused.wav")
 
     def transcribe(path: str, **_kwargs: Any) -> dict[str, Any]:
         invocations.append(path)
@@ -278,7 +268,8 @@ async def test_transcribe_denies_expired_or_overlong_capability_before_io(
     monkeypatch.setattr(native, "ENGINE_TOKEN_PATH", token_path)
     monkeypatch.setattr(native, "RECORDING_CAPABILITY_KEY_PATH", key_path)
     monkeypatch.setattr(native, "MINIO_AUDIO_PREFIX", "recordings/")
-    monkeypatch.setattr(native, "s3_client", RecordingS3())
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path))
+    monkeypatch.setattr(native, "_download_audio", record_download)
     monkeypatch.setattr(native, "_run_whisper", transcribe)
     transport = httpx.ASGITransport(app=native.app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
@@ -310,9 +301,9 @@ async def test_transcribe_denies_capability_for_another_owners_recording_before_
     downloads: list[str] = []
     invocations: list[str] = []
 
-    class RecordingS3:
-        def download_file(self, bucket: str, audio_ref: str, path: str) -> None:
-            downloads.append(audio_ref)
+    def record_download(audio_ref: str, *_args: Any) -> str:
+        downloads.append(audio_ref)
+        return str(tmp_path / "unused.wav")
 
     def transcribe(path: str, **_kwargs: Any) -> dict[str, Any]:
         invocations.append(path)
@@ -321,7 +312,8 @@ async def test_transcribe_denies_capability_for_another_owners_recording_before_
     monkeypatch.setattr(native, "ENGINE_TOKEN_PATH", token_path)
     monkeypatch.setattr(native, "RECORDING_CAPABILITY_KEY_PATH", key_path)
     monkeypatch.setattr(native, "MINIO_AUDIO_PREFIX", "recordings/")
-    monkeypatch.setattr(native, "s3_client", RecordingS3())
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path))
+    monkeypatch.setattr(native, "_download_audio", record_download)
     monkeypatch.setattr(native, "_run_whisper", transcribe)
     audio_ref = "recordings/owner-b/recording.wav"
     owner_a_capability = capability("recordings/owner-a/recording.wav", secret, int(time.time()) + 60)
@@ -350,9 +342,9 @@ async def test_transcribe_denies_missing_recording_capability_before_io(
     downloads: list[str] = []
     invocations: list[str] = []
 
-    class RecordingS3:
-        def download_file(self, bucket: str, audio_ref: str, path: str) -> None:
-            downloads.append(audio_ref)
+    def record_download(audio_ref: str, *_args: Any) -> str:
+        downloads.append(audio_ref)
+        return str(tmp_path / "unused.wav")
 
     def transcribe(path: str, **_kwargs: Any) -> dict[str, Any]:
         invocations.append(path)
@@ -360,7 +352,8 @@ async def test_transcribe_denies_missing_recording_capability_before_io(
 
     monkeypatch.setattr(native, "ENGINE_TOKEN_PATH", token_path)
     monkeypatch.setattr(native, "MINIO_AUDIO_PREFIX", "recordings/")
-    monkeypatch.setattr(native, "s3_client", RecordingS3())
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path))
+    monkeypatch.setattr(native, "_download_audio", record_download)
     monkeypatch.setattr(native, "_run_whisper", transcribe)
     transport = httpx.ASGITransport(app=native.app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
@@ -408,9 +401,9 @@ async def test_transcribe_denies_invalid_authorization_before_io(
         else capability(audio_ref, secret, expires_at)
     )
 
-    class RecordingS3:
-        def download_file(self, bucket: str, requested_ref: str, path: str) -> None:
-            downloads.append(requested_ref)
+    def record_download(requested_ref: str, *_args: Any) -> str:
+        downloads.append(requested_ref)
+        return str(tmp_path / "unused.wav")
 
     def transcribe(path: str, **_kwargs: Any) -> dict[str, Any]:
         invocations.append(path)
@@ -419,7 +412,8 @@ async def test_transcribe_denies_invalid_authorization_before_io(
     monkeypatch.setattr(native, "ENGINE_TOKEN_PATH", token_path)
     monkeypatch.setattr(native, "RECORDING_CAPABILITY_KEY_PATH", key_path, raising=False)
     monkeypatch.setattr(native, "MINIO_AUDIO_PREFIX", "recordings/")
-    monkeypatch.setattr(native, "s3_client", RecordingS3())
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path))
+    monkeypatch.setattr(native, "_download_audio", record_download)
     monkeypatch.setattr(native, "_run_whisper", transcribe)
     bearer = "synthetic-token" if bearer_kind == "valid" else "wrong-token"
     transport = httpx.ASGITransport(app=native.app)
@@ -438,8 +432,7 @@ async def test_transcribe_denies_invalid_authorization_before_io(
     assert invocations == []
 
 
-def test_native_defaults_use_host_minio_and_expected_model() -> None:
-    assert native.MINIO_ENDPOINT == "http://localhost:9000"
+def test_native_defaults_use_expected_model() -> None:
     assert native.MODEL_ID == "ggml-large-v3-turbo-q5_0"
     assert native.MODEL_DEVICE == "metal"
 
@@ -522,8 +515,7 @@ async def test_startup_verifies_assets_once(monkeypatch, tmp_path, tamper):
     hashes.write_text(json.dumps(manifest))
     monkeypatch.setenv("SAURI_ENGINE_HASHES_FILE", str(hashes))
     monkeypatch.setenv("SAURI_ASR_VENV", str(tmp_path / "asr-venv"))
-    monkeypatch.setenv("MINIO_ROOT_USER", "synthetic-access-key")
-    monkeypatch.setenv("MINIO_ROOT_PASSWORD", "synthetic-secret-key")
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path))
     monkeypatch.setattr(native, "ASR_MODEL_PATH", model)
     monkeypatch.setattr(native, "WHISPER_CLI", str(binary))
     path = provenance_path()
@@ -539,12 +531,9 @@ async def test_startup_verifies_assets_once(monkeypatch, tmp_path, tamper):
         path.unlink()
     elif tamper == "provenance":
         path.write_text("{}")
-    calls = []
-    monkeypatch.setattr(native.boto3, "client", lambda *args, **kwargs: calls.append(True) or FakeS3())
     if tamper in ("model", "missing_model"):
         # A Whisper file belongs to Whisper: without it (or with another file) only Whisper requests are refused.
         async with native.lifespan(native.app):
-            assert calls == [True]
             expected = "model_not_verified" if tamper == "model" else "model_not_installed"
             assert native._file_problem(model) == expected
             with pytest.raises(native.LocalModelError) as refused:
@@ -554,13 +543,9 @@ async def test_startup_verifies_assets_once(monkeypatch, tmp_path, tamper):
         with pytest.raises(RuntimeError, match="asset verification failed"):
             async with native.lifespan(native.app):
                 pytest.fail("Tampered assets must not start")
-        assert calls == []
     else:
         async with native.lifespan(native.app):
-            assert calls == [True]
-            assert native.s3_client is not None
             assert native._file_problem(model) is None
-        assert native.s3_client is None
 
 
 @pytest.mark.asyncio
@@ -601,14 +586,14 @@ async def test_download_is_inside_http_budget_and_expired_work_cannot_infer(monk
     monkeypatch.setenv("ASR_TIMEOUT_SECONDS", "0.2")
     entered, release = threading.Event(), threading.Event()
     before = set(tmp_path.iterdir())
-    original = native.s3_client.get_object
-    def slow_download(**kwargs):
+    original = native._download_audio
+    def slow_download(audio_ref, deadline):
         entered.set()
         assert release.wait(2)
-        return original(**kwargs)
+        return original(audio_ref, deadline)
     def no_inference(*args):
         pytest.fail("Expired download must not reach inference")
-    monkeypatch.setattr(native.s3_client, "get_object", slow_download)
+    monkeypatch.setattr(native, "_download_audio", slow_download)
     monkeypatch.setattr(native, "_run_whisper", no_inference)
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=native.app), base_url="http://test") as client:
         task = asyncio.create_task(client.post("/transcribe", json={"audio_ref": "synthetic/recording.wav"},
@@ -622,24 +607,6 @@ async def test_download_is_inside_http_budget_and_expired_work_cannot_infer(monk
             assert await asyncio.to_thread(native._job_lock.acquire, timeout=2)
             native._job_lock.release()
     assert set(tmp_path.iterdir()) == before
-
-
-def test_streaming_download_timeout_closes_body_and_removes_partial_file(monkeypatch, tmp_path):
-    body = SyntheticBody(b"partial")
-    reads = []
-    original = body.read
-    def read(count):
-        reads.append(count)
-        if len(reads) == 2:
-            raise TimeoutError("private audio path")
-        return original(count)
-    monkeypatch.setattr(body, "read", read)
-    monkeypatch.setattr(native, "s3_client", SimpleNamespace(get_object=lambda **kwargs: {"Body": body}))
-    monkeypatch.setattr(native.tempfile, "tempdir", str(tmp_path))
-    with pytest.raises(RuntimeError, match="Audio download failed"):
-        native._download_audio("recordings/synthetic.wav", time.monotonic() + 1)
-    assert body.closed and len(reads) == 2
-    assert list(tmp_path.iterdir()) == []
 
 
 def test_missing_vocabulary(tmp_path):
@@ -804,7 +771,6 @@ async def test_local_media_is_not_downloaded_or_deleted(monkeypatch, tmp_path, c
     source.parent.mkdir()
     source.write_bytes(b"original-recording")
     monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path))
-    monkeypatch.setattr(native, "s3_client", None)
     seen = []
 
     def normalize(path, destination, **kwargs):
@@ -852,15 +818,14 @@ async def test_local_media_rejects_escapes_before_open(monkeypatch, tmp_path, co
     opened.assert_not_called()
 
 
-async def test_local_startup_does_not_create_s3(monkeypatch, tmp_path):
-    from unittest.mock import Mock
-
-    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path))
+async def test_startup_requires_the_recordings_folder(monkeypatch, tmp_path):
     monkeypatch.setattr(native, "verify_runtime", lambda *a: {})
     monkeypatch.setattr(native, "_check_whisper_files", lambda *a: None)
     monkeypatch.setattr(native, "_parakeet_default", lambda: None)
-    client = Mock(side_effect=AssertionError("must not initialize S3"))
-    monkeypatch.setattr(native.boto3, "client", client)
+    monkeypatch.delenv("SAURI_RECORDINGS_DIR", raising=False)
+    with pytest.raises(RuntimeError, match="SAURI_RECORDINGS_DIR"):
+        async with native.lifespan(native.app):
+            pytest.fail("The engine must not start without its recordings folder")
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path))
     async with native.lifespan(native.app):
         pass
-    client.assert_not_called()
