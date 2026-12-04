@@ -18,6 +18,7 @@ class ObjectStore(ABC):
     - delete: deletes an object by reference.
     - temporary_read_url: generates a pre-signed read URL with a TTL.
     - temporary_download_url: the same, forcing a download under a given file name.
+    - media_content_type: the object's real content type, from its bytes, when the store can read them.
     """
 
     @abstractmethod
@@ -80,13 +81,25 @@ class ObjectStore(ABC):
         """Generates a temporary pre-signed URL for reading the object."""
         ...
 
+    async def media_content_type(self, reference: str, *, video: bool = False) -> str | None:
+        """The stored object's real content type, read from its bytes; None when the store cannot tell.
+
+        ``video`` asks for the container's video type (a muxed recording is stored as its audio).
+        Raises ``FileNotFoundError`` when the object is missing.
+        """
+        return None
+
     async def temporary_download_url(
         self,
         reference: str,
         filename: str,
         ttl_seconds: int = 300,
+        content_type: str | None = None,
     ) -> str:
-        """Pre-signed read URL that makes the browser save the object as ``filename``."""
+        """Pre-signed read URL that makes the browser save the object as ``filename``.
+
+        ``content_type`` overrides the type the store would derive for the response.
+        """
         raise NotImplementedError("attachment download links are not supported by this object store")
 
 

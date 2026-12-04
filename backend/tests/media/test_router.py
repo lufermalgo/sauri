@@ -194,3 +194,19 @@ async def test_meetings_use_filesystem_urls_end_to_end(tmp_path, api_db_url) -> 
             response = await client.get(download.json()["url"])
             assert response.status_code == 200 and response.content == content
             assert response.headers["content-disposition"].startswith("attachment;")
+
+
+async def test_download_type_follows_the_caller_and_muxed_video_reads_as_video(tmp_path) -> None:
+    content = b"\x00\x00\x00\x20ftypisom" + b"\x00" * 16
+    with patch.dict("os.environ", environment(tmp_path)):
+        store = FilesystemObjectStore(tmp_path)
+        await store.save(KEY, content)
+        assert await store.media_content_type(KEY) == "audio/mp4"
+        assert await store.media_content_type(KEY, video=True) == "video/mp4"
+        url = await store.temporary_download_url(KEY, "Sync.mp4", content_type="video/mp4")
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app)) as client:
+            response = await client.get(url)
+        assert response.headers["content-type"] == "video/mp4"
+        assert response.headers["content-disposition"] == 'attachment; filename="Sync.mp4"'
+        with pytest.raises(FileNotFoundError):
+            await store.media_content_type(KEY.replace("audio", "missing"))
