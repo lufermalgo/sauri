@@ -9,7 +9,8 @@ Run from a throwaway environment, never from the app runtime:
 `--senko-src` is a checkout of narcotic-sh/senko at the commit pinned in requirements-native.txt. CAM++ is exported
 from the same Core ML friendly variant (`CAMPPlusCoreML`) Senko converted to Core ML, so both share its StatsPool.
 Constant folding stays off: folded weights depend on the CPU's float rounding, and the pinned hashes must come out
-the same on macOS and Linux.
+the same on macOS and Linux. The files carry a fixed producer version, not the running torch's, so a torch upgrade
+that exports the same graph keeps the pinned hashes and the published speaker components (rules/DECISIONS.md D-013).
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import onnx
 import onnxruntime as ort
 import torch
 
@@ -30,6 +32,7 @@ EMBEDDING_FILE = "campplus-sv-zh-en-16k-common-advanced.onnx"
 CHUNK_SAMPLES = 160_000
 EMBEDDING_FRAMES = 150
 OPSET = 17
+PRODUCER_VERSION = "2.8.0"  # the torch that first exported the pinned models (D-013)
 
 
 def _sha256(path: Path) -> str:
@@ -71,6 +74,9 @@ def _export(model: torch.nn.Module, example: torch.Tensor, path: Path, input_nam
         dynamic_axes={input_name: {0: "batch"}, output_name: {0: "batch"}}, opset_version=OPSET,
         do_constant_folding=False, dynamo=False,
     )
+    exported = onnx.load(str(path))
+    exported.producer_version = PRODUCER_VERSION
+    onnx.save(exported, str(path))
     # Check the export against torch on a different batch size than the one traced.
     probe = torch.randn(3, *example.shape[1:]) * example.std()
     with torch.no_grad():

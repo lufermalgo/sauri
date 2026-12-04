@@ -112,3 +112,14 @@ every update, and the CUDA libraries would sit twice, once per project); `GGML_B
 Vulkan, so both programs would keep choosing Vulkan). *Consequence:* the accelerator counts as in use by transcription
 and summaries, so it is never removed from under a running program. A first run adds it only when NVML reports a card
 and driver able to run the CUDA 12 build, and the catalog lists it only once its asset is published.
+
+## D-013
+
+**The speaker models' ONNX files carry a fixed producer version.** `backend/diar-engine/tools/export_onnx.py` writes
+`producer_version` `2.8.0` (the torch that first exported them) into both files, whatever torch runs the export.
+*Why:* the engine checks each file against `onnx_diarizer/models.json` before loading it, and the files ship in the
+published `diar-*` components, so a new hash would make an app with new pins reject every installed component.
+torch's exporter otherwise writes its own version into the file, and moving from torch 2.8.0 to 2.15.0 changed nothing
+else: the graphs and weights came out byte-identical. *Consequence:* a torch upgrade that keeps the graph keeps the
+hashes, and the CI hash check against `models.json` then proves it. If an upgrade changes the graph, the hashes change,
+`models.json` moves with new components for Windows and Linux in the same release, and the stamp moves to that torch.
