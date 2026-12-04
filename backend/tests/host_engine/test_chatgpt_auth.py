@@ -8,7 +8,6 @@ from types import ModuleType
 
 import chatgpt_auth
 import pytest
-from conftest import MANAGEMENT_TOKEN
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from providers import ProviderService
@@ -17,6 +16,7 @@ from sauri_engine_common.chatgpt_login import ACCESS_REF, REFRESH_REF, ChatGptLo
 from sauri_engine_common.secrets import FileSecretStore, SecretRecord
 
 from tests.engine_common.chatgpt_support import ACCOUNT, EMAIL, NOW, Clock, ScriptedHttp, fake_jwt, reply
+from tests.host_engine.host_support import MANAGEMENT_TOKEN
 
 ACCESS = fake_jwt(exp=NOW + 3600)
 REFRESH = "refresh-synthetic-1"

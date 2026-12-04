@@ -13,11 +13,12 @@ from types import ModuleType
 from typing import Any
 
 import pytest
-from conftest import ENGINE_TOKEN, MANAGEMENT_TOKEN
 from fastapi.testclient import TestClient
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from sauri_engine_common.secrets import SecretRecord, SecretUnavailableError
+
+from tests.host_engine.host_support import ENGINE_TOKEN, MANAGEMENT_TOKEN
 
 REF = "sauri/owner-1/provider-1"
 URL = f"/v1/secrets/{REF}"
@@ -322,7 +323,7 @@ def fake_gateways() -> Iterator[dict[str, int]]:
 def test_engine_ports_follow_the_api_port(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, setting: str | None, first: int
 ) -> None:
-    from conftest import load_host_module
+    from tests.host_engine.host_support import load_host_module
 
     if setting is None:
         monkeypatch.delenv("SAURI_API_PORT", raising=False)

@@ -26,7 +26,7 @@ from httpx import ASGITransport, AsyncClient
 from app.engines.host_client import CUSTOM_TIMEOUT_S, LOCAL_TIMEOUT_S, HostClient, get_host_client
 from app.main import app
 from tests.engines.conftest import MANAGEMENT_TOKEN, auth_headers
-from tests.host_engine.conftest import load_host_module
+from tests.host_engine.host_support import load_host_module
 from tests.local_models_support import REVISION, catalog_entry, write_catalog
 
 LOCAL = "/api/v1/engines/local"

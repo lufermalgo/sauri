@@ -24,9 +24,10 @@ from typing import Any
 
 import local_models
 import pytest
-from conftest import MANAGEMENT_TOKEN
 from fastapi.testclient import TestClient
 from sauri_engine_common.recommend import RELEASE_URL_TEMPLATE, parse_catalog
+
+from tests.host_engine.host_support import MANAGEMENT_TOKEN
 
 AUTH = {"Authorization": f"Bearer {MANAGEMENT_TOKEN}"}
 REPO = "owner/sauri-releases"

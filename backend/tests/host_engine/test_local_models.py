@@ -26,10 +26,11 @@ from typing import Any
 import hardware
 import local_models
 import pytest
-from conftest import MANAGEMENT_TOKEN
 from fastapi.testclient import TestClient
 from hardware import detect_hardware
 from sauri_engine_common.recommend import parse_catalog
+
+from tests.host_engine.host_support import MANAGEMENT_TOKEN
 
 AUTH = {"Authorization": f"Bearer {MANAGEMENT_TOKEN}"}
 PAYLOAD = random.Random(7).randbytes(700_000)
