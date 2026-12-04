@@ -116,7 +116,7 @@ Sauri is young and under active development. The Mac app is usable day to day; W
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), then [AGENTS.md](AGENTS.md) for the project rules (written for people and AI coding agents) and follow the [Code of Conduct](CODE_OF_CONDUCT.md). Please do not attach real meeting recordings or transcripts to issues.
+Questions, problems and ideas are welcome in [Discussions](https://github.com/lufermalgo/sauri/discussions); confirmed bugs and pull requests too. Start with [CONTRIBUTING.md](CONTRIBUTING.md), then [AGENTS.md](AGENTS.md) for the project rules (written for people and AI coding agents) and follow the [Code of Conduct](CODE_OF_CONDUCT.md). Please do not attach real meeting recordings or transcripts to discussions or issues.
 
 Security problems go through private vulnerability reporting, not public issues: see [SECURITY.md](SECURITY.md).
 
