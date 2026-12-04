@@ -24,7 +24,7 @@ import httpx
 import pytest
 
 from tests.external_asr_support import PHRASE, PROVIDER_KEY, FakeAssemblyAI, Served, serve, write_tone_wav
-from tests.external_diar_support import FakeDeepgram
+from tests.external_diar_support import FakeDeepgram, pin_macos_speaker_engine
 
 MODULE_PATH = Path(__file__).resolve().parents[2] / "diar-engine" / "native_main.py"
 sys.path[:0] = [str(MODULE_PATH.parent), str(MODULE_PATH.parent.parent / "engine-common")]
@@ -171,6 +171,7 @@ async def test_a_local_route_is_the_local_engine_and_never_calls_a_provider(
     gateway: Gateway, deepgram: tuple[FakeDeepgram, Served], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     fake, _served = deepgram
+    pin_macos_speaker_engine(monkeypatch, native)
     monkeypatch.setattr(native, "diarization_pipeline", SimpleNamespace(
         diarize=lambda *, wav_path, accurate, generate_colors: {
             "raw_segments": [{"start": 0.5, "end": 2.25, "speaker": "SPEAKER_00"}], "merged_segments": []}

@@ -16,6 +16,8 @@ from typing import Any
 import httpx
 import pytest
 
+from tests.external_diar_support import pin_macos_speaker_engine
+
 MODULE_PATH = Path(__file__).resolve().parents[2] / "diar-engine" / "native_main.py"
 MODULE_SPEC = importlib.util.spec_from_file_location("native_diar_engine", MODULE_PATH)
 assert MODULE_SPEC is not None and MODULE_SPEC.loader is not None
@@ -78,6 +80,7 @@ def fake_result() -> dict[str, Any]:
 async def test_diarize_preserves_contract_and_cleans_temp_file(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    pin_macos_speaker_engine(monkeypatch, native)
     seen_paths: list[str] = []
 
     def run_pipeline(path: str) -> dict[str, Any]:
@@ -132,6 +135,7 @@ async def test_diarize_converts_webm_to_wav_before_senko(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """A downloaded .webm must reach Senko as a 16 kHz mono WAV file."""
+    pin_macos_speaker_engine(monkeypatch, native)
     seen_paths: list[str] = []
 
     def run_pipeline(path: str) -> dict[str, Any]:
@@ -464,9 +468,19 @@ async def test_diarize_denies_invalid_authorization_before_io(
     assert invocations == []
 
 
-def test_native_defaults_configure_coreml() -> None:
-    assert native.MODEL_ID == "senko-coreml"
-    assert native.MODEL_DEVICE == "coreml"
+@pytest.mark.parametrize(
+    ("system", "model", "device"),
+    [("darwin", "senko-coreml", "coreml"), ("linux", "senko-onnx", "cpu"), ("win32", "senko-onnx", "cpu")],
+)
+def test_the_engine_picks_its_speaker_model_from_the_system(
+    monkeypatch: pytest.MonkeyPatch, system: str, model: str, device: str
+) -> None:
+    monkeypatch.setattr(sys, "platform", system)
+    spec = importlib.util.spec_from_file_location(f"native_diar_engine_{system}", MODULE_PATH)
+    assert spec is not None and spec.loader is not None
+    loaded = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(loaded)
+    assert (system == "darwin", model, device) == (loaded.USE_COREML, loaded.MODEL_ID, loaded.MODEL_DEVICE)
 
 
 @pytest.mark.asyncio
@@ -737,6 +751,8 @@ async def test_local_media_rejects_escapes_before_open(monkeypatch, tmp_path, lo
 
 async def test_startup_requires_the_recordings_folder(monkeypatch, local_media):
     from unittest.mock import Mock
+
+    pin_macos_speaker_engine(monkeypatch, native)  # the stub below is Senko's Core ML pipeline
 
     vad = SimpleNamespace(vad_processor_pyannote_coreml=SimpleNamespace(lib=Mock(), processor=None))
     monkeypatch.setitem(sys.modules, "senko", SimpleNamespace(Diarizer=lambda **kwargs: vad))

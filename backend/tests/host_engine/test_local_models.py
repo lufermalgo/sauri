@@ -709,6 +709,10 @@ def test_memory_bytes_reads_sysctl_on_macos(monkeypatch: pytest.MonkeyPatch) -> 
     assert hardware.memory_bytes() == 0
 
 
-def test_the_shipped_catalog_loads_through_the_service(host: ModuleType, tmp_path: Path) -> None:
+def test_the_shipped_catalog_loads_through_the_service(
+    host: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(platform, "system", lambda: "Darwin")  # senko-coreml is offered on Apple silicon only
+    monkeypatch.setattr(platform, "machine", lambda: "arm64")
     svc = local_models.LocalModelService(models_dir=tmp_path / "models")
     assert {model.id for model in svc.catalog.models} >= {"whisper-large-v3-turbo-q5_0", "senko-coreml"}

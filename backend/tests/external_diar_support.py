@@ -21,6 +21,16 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
 
+def pin_macos_speaker_engine(monkeypatch: Any, module: ModuleType) -> None:
+    """Make ``module`` (a loaded diar-engine ``native_main``) the macOS engine, whatever system runs the test.
+
+    The engine picks Core ML or ONNX from ``sys.platform`` at import (AGENTS.md rule 19).
+    """
+    monkeypatch.setattr(module, "USE_COREML", True)
+    monkeypatch.setattr(module, "MODEL_ID", "senko-coreml")
+    monkeypatch.setattr(module, "MODEL_DEVICE", "coreml")
+
+
 def load_native_diar(name: str) -> ModuleType:
     """Import ``backend/diar-engine/native_main.py`` under ``name`` (as the gateway tests do)."""
     path = Path(__file__).resolve().parents[1] / "diar-engine" / "native_main.py"
