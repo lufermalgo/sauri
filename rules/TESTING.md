@@ -29,9 +29,9 @@ add failures to them.
 
 A green test run is not proof that the feature works. After the checks:
 
-1. Start the app from your sources: `npm run desktop:dev`. Its data lives in `~/Sauri-dev` and
-   `~/Library/Application Support/Sauri-dev`, and logs in `~/Library/Logs/Sauri-dev`; a real installation is never
-   touched.
+1. Start the app from your sources: `npm run desktop:dev`. Its data lives in `~/Sauri-dev` and, on macOS,
+   `~/Library/Application Support/Sauri-dev`, with logs in `~/Library/Logs/Sauri-dev` (the Windows and Linux folders
+   are in [`HUMAN_MODEL.md`](HUMAN_MODEL.md#2-where-data-lives)); a real installation is never touched.
 2. Exercise the path you changed, end to end, with synthetic audio: upload a file or record a tab playing a synthetic
    meeting through the extension.
 3. For a screen: light and dark mode, Spanish and English, and narrow widths where they apply. Attach the screenshots to
