@@ -140,7 +140,7 @@ class FilesystemObjectStore(ObjectStore):
         async with asyncio.timeout(deadline_monotonic - time.monotonic()):
             return await asyncio.to_thread(read)
 
-    def _content_type(self, reference: str) -> str:
+    def _content_type(self, reference: str, *, video: bool = False) -> str:
         path = self.local_path(reference)
         # Keys have no extension; derive MIME from the same container signatures as ingestion.
         with path.open("rb") as source:
@@ -149,16 +149,27 @@ class FilesystemObjectStore(ObjectStore):
             return "image/jpeg"
         container = detect_container(header)
         if container is not None:
-            return container.video_type if path.name == "video" else container.audio_type
+            video = video or path.name == "video"
+            return container.video_type if video else container.audio_type
         return mimetypes.guess_type(path.name)[0] or "application/octet-stream"
 
-    async def _url(self, reference: str, ttl_seconds: int, filename: str | None = None) -> str:
-        content_type = await asyncio.to_thread(self._content_type, reference)
+    async def media_content_type(self, reference: str, *, video: bool = False) -> str | None:
+        return await asyncio.to_thread(self._content_type, reference, video=video)
+
+    async def _url(
+        self, reference: str, ttl_seconds: int, filename: str | None = None,
+        content_type: str | None = None,
+    ) -> str:
+        if content_type is None:
+            content_type = await asyncio.to_thread(self._content_type, reference)
         token = sign_media_token(reference, ttl_seconds, content_type, filename=filename)
         return f"{public_api_origin()}/api/v1/media/{token}"
 
     async def temporary_read_url(self, reference: str, ttl_seconds: int = 3600) -> str:
         return await self._url(reference, ttl_seconds)
 
-    async def temporary_download_url(self, reference: str, filename: str, ttl_seconds: int = 300) -> str:
-        return await self._url(reference, ttl_seconds, filename)
+    async def temporary_download_url(
+        self, reference: str, filename: str, ttl_seconds: int = 300,
+        content_type: str | None = None,
+    ) -> str:
+        return await self._url(reference, ttl_seconds, filename, content_type)

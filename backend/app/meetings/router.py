@@ -15,6 +15,7 @@ Requirements: 4.5, 7.1, 7.2, 8.3, 8.4
 from __future__ import annotations
 
 import logging
+from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
@@ -53,7 +54,7 @@ from app.infra.models import (
 from app.infra.object_store import ObjectStore, create_object_store
 from app.infra.queue import JobQueue, create_job_queue
 from app.meetings import service as meeting_service
-from app.meetings.download_filename import media_filename
+from app.meetings.download_filename import known_media_extension, media_filename
 from app.meetings.schemas import MeetingCreate, ResourceId, RevisionId
 from app.meetings.service import (
     delete_meeting,
@@ -630,16 +631,38 @@ async def get_media_download_link(
                 if not aligned:
                     raise api_error(status.HTTP_404_NOT_FOUND, NOT_FOUND)
                 source = aligned[0]
+            store = _get_object_store()
+            try:
+                # The bytes decide the extension: older recordings were stored with no type,
+                # or a generic one, under a key with no extension, and downloaded as ".bin".
+                stored_type = await store.media_content_type(
+                    source.object_ref, video=inventory.video_presence in {"muxed", "separate"}
+                )
+            except FileNotFoundError as exc:
+                raise api_error(status.HTTP_404_NOT_FOUND, NOT_FOUND) from exc
+            if known_media_extension(stored_type) is None:
+                stored_type = source.mime_type
             filename = media_filename(
-                meeting.title, meeting_id, source.mime_type, source.object_ref
+                meeting.title, meeting_id, stored_type, source.object_ref,
+                _local_date(meeting.recorded_at or meeting.created_at),
             )
             ttl_seconds = download_url_ttl_seconds()
-            url = await _get_object_store().temporary_download_url(
-                source.object_ref, filename, ttl_seconds=ttl_seconds
+            url = await store.temporary_download_url(
+                source.object_ref, filename, ttl_seconds=ttl_seconds,
+                content_type=stored_type if known_media_extension(stored_type) else None,
             )
             return {"url": url, "filename": filename, "expires_in_seconds": ttl_seconds}
     finally:
         await engine.dispose()
+
+
+def _local_date(moment: datetime | None) -> date | None:
+    """The day on this computer's clock, as the library shows it; stored times are UTC."""
+    if moment is None:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return moment.astimezone().date()
 
 
 def _latest_completed_diarization(meeting_id: str) -> Select[Diarization]:
