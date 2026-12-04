@@ -1,7 +1,6 @@
-"""Read-only in-flight query shared by local status and the deployment guard.
+"""Read-only in-flight query shared by local status and the Docker migration tool.
 
-Keep imports light: pipeline_admission.py prints the SQL with the host's Python,
-without requiring the backend's installed dependencies.
+Keep imports light: scripts/migrate-from-docker imports it without the backend's installed dependencies.
 """
 
 from __future__ import annotations
@@ -11,7 +10,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
-# Preserve every guard predicate; keep full ids so status can count distinct busy meetings.
+# Keep full ids so status can count distinct busy meetings.
 INFLIGHT_QUERY = """
 SELECT 'meeting' AS kind, m.id AS meeting_id, m.process_state AS state,
        max(h.occurred_at) AS since
@@ -28,15 +27,6 @@ UNION ALL
 SELECT 'live-claim', meeting_id, claim_kind, claim_expires_at
   FROM meeting_processing_claims
  WHERE claim_kind IN ('transcription', 'diarization') AND claim_expires_at > CURRENT_TIMESTAMP
-""".strip()
-
-
-# Keep the guard's original short ids and UTC display without duplicating its selection rules.
-DEPLOY_GUARD_QUERY = f"""
-SELECT kind, substr(meeting_id, 1, 8), state,
-       coalesce(to_char(since AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI'), '?')
-  FROM ({INFLIGHT_QUERY}) AS inflight
- ORDER BY 1, 4;
 """.strip()
 
 

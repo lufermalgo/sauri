@@ -26,10 +26,6 @@ frontend/dist/
 .DS_Store
 Thumbs.db
 
-# Docker volumes (local)
-pgdata/
-minio-data/
-
 # Tool caches
 .mypy_cache/
 .pytest_cache/

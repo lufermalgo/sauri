@@ -6,7 +6,7 @@ Entries are never rewritten: a change of mind is a new entry that says which one
 
 ## D-001
 
-**Local first.** Recording, transcription, speakers and summaries run on the user's Mac. External providers are opt-in
+**Local first.** Recording, transcription, speakers and summaries run on the user's computer. External providers are opt-in
 per task, and the app shows what leaves before it leaves. *Why:* conversations are private, and a meeting tool that
 uploads them by default asks for trust it has not earned. *Rejected:* a cloud service as the default path.
 
@@ -20,19 +20,19 @@ models change fast; swapping one must not touch the domain. *Rejected:* importin
 
 **One heavy engine at a time.** Inference takes a PostgreSQL advisory lock (`backend/app/infra/engine_slot.py`), so
 two workers never load large models at once. *Why:* the target machines have 8–16 GB shared between CPU and GPU, and
-two models at once can push the Mac into swap. *Rejected:* a per-engine queue with free concurrency.
+two models at once can push the computer into swap. *Rejected:* a per-engine queue with free concurrency.
 
 ## D-004
 
 **A desktop app, not a Docker stack.** The app ships a relocatable runtime (Python, PostgreSQL, ffmpeg, engine binaries)
 and supervises every process itself. *Why:* people who record meetings should not need Docker, and native engines need
 direct access to the Apple GPU and Neural Engine. *Rejected:* Docker Desktop as a requirement. The earlier Compose stack
-remains in the repository while it is retired.
+was removed from the repository; `scripts/migrate-from-docker/` still moves an old install's data into the app.
 
 ## D-005
 
 **Loopback and pairing instead of accounts.** Services bind to `127.0.0.1`; the extension pairs with the app on the same
-Mac; native engines also check a per-recording capability token. *Why:* no server of ours means nothing to sign in to,
+computer; native engines also check a per-recording capability token. *Why:* no server of ours means nothing to sign in to,
 and nothing to breach. *Rejected:* email and password login for a local app.
 
 ## D-006

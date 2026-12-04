@@ -1,4 +1,4 @@
-"""Wiring of the host service: credentials, Compose mount, process manager and a real uvicorn run."""
+"""Wiring of the host service: credentials, process manager and a real uvicorn run."""
 
 from __future__ import annotations
 
@@ -10,11 +10,9 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any
 
 import httpx
 import pytest
-import yaml
 from conftest import BACKEND
 
 REPO_ROOT = BACKEND.parent
@@ -44,47 +42,6 @@ def test_provisioner_creates_a_private_management_token_distinct_from_the_engine
     assert run(["bash", str(PROVISIONER)], env).returncode == 0
     assert (config / "management_token").read_text().strip() == "preserved-token"
     assert stat.S_IMODE((config / "management_token").stat().st_mode) == 0o600
-
-
-# --- Compose ----------------------------------------------------------------------------------------
-
-
-def _compose() -> dict[str, Any]:
-    services: dict[str, Any] = yaml.safe_load((REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8"))[
-        "services"
-    ]
-    return services
-
-
-def test_the_management_token_is_mounted_read_only_in_the_api_and_nowhere_else() -> None:
-    services = _compose()
-    api = services["api"]
-    assert any(
-        mount.endswith("/.config/sauri/management_token:/run/secrets/management_token:ro") for mount in api["volumes"]
-    )
-    assert "MANAGEMENT_TOKEN_FILE=/run/secrets/management_token" in api["environment"]
-    assert any(item.startswith("HOST_ENGINE_URL=") and ":8005" in item for item in api["environment"])
-    for name, service in services.items():
-        if name == "api":
-            continue
-        text = yaml.safe_dump(service)
-        assert "management_token" not in text and "MANAGEMENT_TOKEN" not in text and "HOST_ENGINE_URL" not in text, name
-
-
-def test_the_worker_receives_exactly_its_previous_credential_files() -> None:
-    targets = {mount.rsplit(":", 2)[1] for mount in _compose()["worker"]["volumes"]}
-    assert targets == {
-        f"/run/secrets/{name}"
-        for name in (
-            "sauri_engine_token", "recording_capability_key", "database_password", "queue_password",
-            "object_store_access_key", "object_store_secret_key",
-        )
-    }
-
-
-def test_compose_publishes_no_host_service_port() -> None:
-    for service in _compose().values():
-        assert not any("8005" in str(port) for port in service.get("ports", []))
 
 
 # --- process manager --------------------------------------------------------------------------------

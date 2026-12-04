@@ -3,9 +3,10 @@
 A map of the system for someone who will not read every file. Update it in the same pull request when a process,
 module, port, folder or boundary changes. Names below are the ones in the code; search for them.
 
-Sauri is a local-first meeting recorder for Apple-silicon Macs. A Chrome extension records a browser tab, the Mac app
-transcribes it, finds who spoke and drafts a summary, and everything stays on the Mac unless the user connects an
-external provider.
+Sauri is a local-first meeting recorder for macOS (Apple silicon), Windows x64 and Linux x64. A Chrome extension
+records a browser tab, the desktop app transcribes it, finds who spoke and drafts a summary, and everything stays on the
+user's computer unless the user connects an external provider. What differs per system lives in
+`desktop/src/main/platform/` (`mac.ts`, `win.ts`, `linux.ts`).
 
 ## 1. Processes that run
 
@@ -14,18 +15,19 @@ The installed app is one Electron process that starts and supervises the rest (`
 
 | Process | Entry | Role | Port (installed app) | Lifetime |
 |---|---|---|---|---|
-| **desktop** | `desktop/src/main/main.ts` | Single instance. Setup, portal window, menu-bar icon, updater; starts and stops everything below. | — | While the app runs. Closing the window keeps services up; quitting asks first if meetings are processing. |
-| **postgres** | runtime `pg/bin/postgres` | The database. No TCP: `listen_addresses=` empty, Unix socket `.s.PGSQL.5432` in the run folder, mode 0700. | none | Starts first; stopped with SIGINT (fast shutdown). |
+| **desktop** | `desktop/src/main/main.ts` | Single instance. Setup, portal window, menu-bar or tray icon, updater; starts and stops everything below. | — | While the app runs. Closing the window keeps services up; quitting asks first if meetings are processing. |
+| **postgres** | runtime `pg/bin/postgres` | The database. macOS and Linux: no TCP (`listen_addresses=` empty), Unix socket `.s.PGSQL.5432` in the run folder, mode 0700. Windows: loopback TCP only. | none | Starts first; stopped with SIGINT (fast shutdown). |
 | **api** | `backend/app/main.py` (`uvicorn app.main:app`) | FastAPI. Serves the portal (`app/portal/static.py`), ingestion, meetings, media, settings. | `127.0.0.1:41750` | Starts after migrations (`alembic upgrade head`). The portal opens once it answers `/health`. |
 | **worker** | `backend/app/worker.py` (`python -m app.worker`) | Consumes queue jobs (`transcribe`, `diarize`, `summarize`), runs sweepers (orphans, stale requests, retention, thumbnails). | none | Starts last, after the engines, so it never sends a job to an engine that is not listening. |
-| **asr-engine** | `backend/asr-engine/native_main.py` | Transcription: Parakeet on Core ML when installed and verified, else whisper.cpp on Metal. | `41751` | Behind the open portal; blocked (not faked) while its model files are missing. |
+| **asr-engine** | `backend/asr-engine/native_main.py` | Transcription. macOS: Parakeet on Core ML when installed and verified, else whisper.cpp on Metal. Windows and Linux: whisper.cpp with the runtime's GPU backend when there is one, else CPU. | `41751` | Behind the open portal; blocked (not faked) while its model files are missing. |
 | **diar-engine** | `backend/diar-engine/native_main.py` | Speakers: Senko on Core ML on macOS; the same pipeline on ONNX Runtime (CPU, no torch) elsewhere (`backend/diar-engine/onnx_diarizer/`). | `41752` | Blocked until the downloadable speaker component is installed. |
 | **llm-engine** | `backend/llm-engine/native_main.py` | Authenticated chat gateway for summaries. | `41753` | Always up; it starts `llama-server` on demand. |
 | **llama-server** | runtime `bin/llama-server` | llama.cpp inference, child of llm-engine. | `41754` | Lazy; released after 120 s idle (5 s on low memory). |
 | **host-engine** | `backend/host-engine/native_main.py` | Host administration: model installs, components, provider secrets, engine status, ChatGPT sign-in. | `41755` | Behind the open portal. Every route needs the management token. |
 
 `SAURI_API_PORT` moves the whole block (API, +1 … +5); `SAURI_DESKTOP_HOME` swaps the home folder. Both exist to
-isolate test runs. Logs go to `~/Library/Logs/Sauri/<name>.log` (`postgres`, `api`, `worker`, `asr-engine`, …).
+isolate test runs. Each process logs to `<logs>/<name>.log` (`postgres`, `api`, `worker`, `asr-engine`, …); where
+`<logs>` and the other folders are on each system is in section 2.
 
 Other processes:
 
@@ -33,8 +35,7 @@ Other processes:
 |---|---|---|---|
 | **extension** | `extension/src/background.ts`, `offscreen.ts`, `panel/` | MV3 service worker, offscreen recorder, side panel. Records a tab and uploads it to the app. | Chrome's. |
 | **portal** | `frontend/` (React, Vite) | The app's UI, built with `VITE_API_BASE_URL=` empty and served same-origin by the API. | Per window or tab. |
-| **Docker dev stack** (retiring) | `docker-compose.yml`, `make up` | API `127.0.0.1:8000`, portal `:5173`, PostgreSQL `:5432`, MinIO `:9000/9001`, RabbitMQ `:5672/15672`. | Until retired. |
-| **native dev engines** | `scripts/engines/native-engines.sh`, `make engines-up` | The same engines for the Docker stack: ASR `8001`, diar `8002`, LLM `8003`, llama `8004`, host `8005`. | Until stopped. |
+| **dev engines** | `scripts/engines/native-engines.sh`, `make engines-up` | The engines outside the app, for working on one in isolation: ASR `8001`, diar `8002`, LLM `8003`, llama `8004`, host `8005`. | Until stopped. |
 
 ## 2. Where data lives
 
@@ -42,9 +43,12 @@ Other processes:
 |---|---|---|
 | User folders (chosen in setup) | `~/Sauri/Recordings`, `~/Sauri/Database`, `~/Sauri/Models` by default | `~/Sauri-dev/…` |
 | Database cluster | `<Database>/pgdata`; update backups in `<Database>/backups/` | same, under `Sauri-dev` |
-| App support | `~/Library/Application Support/Sauri/` | `~/Library/Application Support/Sauri-dev/` |
-| Logs | `~/Library/Logs/Sauri/` | `~/Library/Logs/Sauri-dev/` |
-| Runtime (Python, PostgreSQL, ffmpeg, whisper.cpp, llama.cpp) | inside `Sauri.app/Contents/Resources/runtime` | `~/Library/Caches/sauri-runtime-build/runtime-current` (`SAURI_RUNTIME_DIR`) |
+| App support, macOS | `~/Library/Application Support/Sauri/` | `~/Library/Application Support/Sauri-dev/` |
+| App support, Windows | `%LOCALAPPDATA%\Sauri\` (logs in its `logs\`) | `%LOCALAPPDATA%\Sauri-dev\` |
+| App support, Linux | data `$XDG_DATA_HOME/sauri/`, config and `secrets/` `$XDG_CONFIG_HOME/sauri/`, cache `$XDG_CACHE_HOME/sauri/` | the same with `sauri-dev` |
+| Logs, macOS | `~/Library/Logs/Sauri/` | `~/Library/Logs/Sauri-dev/` |
+| Logs, Linux | `$XDG_STATE_HOME/sauri/logs/` | `$XDG_STATE_HOME/sauri-dev/logs/` |
+| Runtime (Python, PostgreSQL, ffmpeg, whisper.cpp, llama.cpp) | inside the installed app (`Sauri.app/Contents/Resources/runtime` on macOS) | `~/Library/Caches/sauri-runtime-build/runtime-current` on macOS, `%LOCALAPPDATA%\sauri-runtime-build\runtime-current` on Windows (`SAURI_RUNTIME_DIR`) |
 
 Inside app support (`desktop/src/main/paths.ts`, `appPaths`; the per-OS values live in `desktop/src/main/platform/`):
 
@@ -59,11 +63,12 @@ Inside app support (`desktop/src/main/paths.ts`, `appPaths`; the per-OS values l
 | `cache/`, `electron/` | Python bytecode cache; Electron's own user data. |
 
 Each user folder carries a `.sauri-folder` marker (`installId`, `kind`). The core refuses to start on a folder that
-is missing, unmarked or marked by another installation. Provider keys live in the macOS Keychain (service `sauri`),
-with a private-file fallback (`backend/engine-common/sauri_engine_common/secrets.py`). The extension keeps its token
+is missing, unmarked or marked by another installation. Provider keys live in the macOS Keychain (service `sauri`, with a
+private-file fallback), the Linux desktop keyring (refused when no keyring answers) or, on Windows, private files encrypted with DPAPI
+(`backend/engine-common/sauri_engine_common/secrets.py`). The extension keeps its token
 in `chrome.storage.local` and recordings waiting to upload in IndexedDB (`extension/src/recording-db.ts`).
 
-The Docker/native dev setup uses other places: tokens in `~/.config/sauri/`, engine environments in
+The dev engines (`make engines-up`) use other places: tokens in `~/.config/sauri/`, engine environments in
 `~/.local/share/sauri/native-engines/`, engine pids and logs in `~/.local/state/sauri/native-engines/`.
 
 ## 3. One recording, end to end
@@ -92,7 +97,7 @@ left without an owner. Meeting states are in `backend/app/meetings/state_machine
 ## 4. Pairing the extension with the app
 
 1. The extension finds the app by probing `/health` (`extension/src/core/backend.ts`). Port 41750 first; 8000 stays a
-   fallback for the Docker stack and older apps.
+   fallback for installs that still run the app that came before the desktop app.
 2. It calls `POST /api/v1/local/pair` (`backend/app/local/router.py`). The API answers only when the request's
    `Origin` is in `SAURI_EXTENSION_ORIGINS`, which the desktop app builds from `ALLOWED_EXTENSION_IDS` in
    `desktop/src/main/services.ts`. Any other copy gets `403 extension_not_allowed`.
@@ -105,11 +110,11 @@ No account, email or password is involved. A new extension build with a new id m
 ## 5. First run and model install
 
 - **Phase A, in the app** (`desktop/src/main/setup.ts`): hardware check against `runtime-manifest.json` and
-  `scripts/engines/model-catalog.json` (Apple silicon and the minimum macOS block setup; low memory or disk only
-  warn), the user's name, the three folders,
+  `scripts/engines/model-catalog.json` (the processor and the minimum system version block setup: Apple silicon and
+  macOS, or x64 with Windows or glibc; low memory or disk only warn), the user's name, the three folders,
   then `initdb`, the `sauri` database, migrations and the local user (`python -m app.local.bootstrap`).
 - **Phase B, in the portal** at `/bienvenida` (`frontend/src/components/welcome/WelcomeView.tsx`): installs the
-  recommended models for this Mac without asking, then waits for the extension to pair, then marks setup done.
+  recommended models for this computer without asking, then waits for the extension to pair, then marks setup done.
 - Installs go portal → API (`/api/v1/engines/local/…`) → host-engine (`host-engine/local_models.py`). URLs are built
   only from catalog fields (repository, pinned revision, file) on Hugging Face hosts. Each download is size-capped,
   resumable (`.part`), and kept only when its SHA-256 equals the catalog value.
@@ -170,8 +175,8 @@ local apps such as Ollama or LM Studio, Deepgram, AssemblyAI, a ChatGPT plan sig
 
 | Path | What |
 |---|---|
-| `desktop/src/main/` | Electron main: `services.ts` (what runs), `ports.ts`, `paths.ts`, `config.ts`, `setup.ts`, `updater.ts`, `releases.ts`, `tray.ts`, `relocate.ts` (move folders), `uninstall.ts`, `platform/` (what differs per OS: paths, service environment, process control, database transport, updater; `mac.ts`, `win.ts`). |
-| `desktop/scripts/` | `build-runtime.sh`, `stage.mjs`, `verify-package.mjs`, `package-diar-component.sh`, `dev.mjs`. |
+| `desktop/src/main/` | Electron main: `services.ts` (what runs), `ports.ts`, `paths.ts`, `config.ts`, `setup.ts`, `updater.ts`, `releases.ts`, `tray.ts`, `relocate.ts` (move folders), `uninstall.ts`, `platform/` (what differs per OS: paths, service environment, process control, database transport, updater; `mac.ts`, `win.ts`, `linux.ts`). |
+| `desktop/scripts/` | `build-runtime.sh` (macOS), `build-runtime-{windows,linux}.sh`, `package-{windows,linux}.sh`, `package-appimage.mjs`, `stage.mjs`, `verify-package.mjs`, `package-diar-component.sh`, `dev.mjs`, the `e2e-*` end-to-end runners. |
 | `desktop/electron-builder.json`, `runtime-manifest.json` | Packaging config; pinned runtime artifacts. |
 | `backend/app/` | API and worker: `ingestion`, `meetings`, `transcription`, `diarization`, `summaries`, `engines`, `media`, `local`, `auth`, `infra`, `retention`, `thumbnails`, `portal`. |
 | `backend/alembic/` | Database migrations. |
@@ -181,5 +186,6 @@ local apps such as Ollama or LM Studio, Deepgram, AssemblyAI, a ChatGPT plan sig
 | `extension/` | Chrome MV3 extension; store material in `CHROMEWEBSTORE.md` and `store/`. |
 | `packages/shared-types/` | TypeScript types shared by the extension and the portal. |
 | `landing/` | Static landing and privacy policy, published by `.github/workflows/pages.yml`. |
-| `scripts/dev/`, `scripts/platform/`, `scripts/tests/` | Worktree helpers and repo checks; Docker stack helpers; script tests. |
-| `docker-compose.yml`, `Makefile` | Docker dev stack (retiring) and common targets (`make package`, `make check-private`). |
+| `scripts/dev/`, `scripts/platform/`, `scripts/tests/` | Worktree helpers and repo checks (`check_private_terms.py`, `check_english_only.py`); CSP hash reference and pipeline admission harness; script tests. |
+| `Makefile` | Common targets (`make package` for macOS, `make check-private`, `make engines-up`). |
+| `scripts/migrate-from-docker/` | One-time move of an old Docker Compose install into the desktop app (macOS). |

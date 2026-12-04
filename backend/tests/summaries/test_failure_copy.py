@@ -28,11 +28,9 @@ def test_texts_never_name_a_key_or_carry_placeholders() -> None:
         assert text.endswith(".") and "{" not in text and "sk-" not in text
 
 
-def test_the_provider_key_file_setting_is_gone_from_the_app_and_the_worker_service() -> None:
+def test_the_provider_key_file_setting_is_gone_from_the_app() -> None:
     offenders = [
         str(path.relative_to(BACKEND)) for path in (BACKEND / "app").rglob("*.py")
         if "SUMMARIZATION_API_KEY_FILE" in path.read_text(encoding="utf-8")
     ]
     assert offenders == []
-    compose = (BACKEND.parent / "docker-compose.yml").read_text(encoding="utf-8")
-    assert "SUMMARIZATION_API_KEY_FILE" not in compose

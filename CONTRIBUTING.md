@@ -21,9 +21,12 @@ written for people and AI coding agents alike, so point your agent at `AGENTS.md
 
 ## Development setup
 
-You need an Apple silicon Mac with macOS 14 or later, Node.js 20 or later,
-[uv](https://docs.astral.sh/uv/), `cmake`, `pkg-config`, and Swift 6 with the Xcode
-Command Line Tools.
+The setup below is for macOS: an Apple silicon Mac with macOS 14 or later, Node.js 20
+or later, [uv](https://docs.astral.sh/uv/), `cmake`, `pkg-config`, and Swift 6 with the
+Xcode Command Line Tools. The Windows and Linux builds are made in CI
+(`.github/workflows/package-windows.yml`, `package-linux.yml`) with
+`desktop/scripts/build-runtime-windows.sh` and `build-runtime-linux.sh`, and CI runs the tests on
+Windows and Linux too.
 
 ```bash
 npm ci                                  # JavaScript workspaces; also installs the git hooks
@@ -39,9 +42,10 @@ npm run desktop:dev                     # run the desktop app against the reposi
 the worker and the native engines from the runtime, using the Python sources in
 `backend/`. Its data lives in `~/Library/Application Support/Sauri-dev` and
 `~/Sauri-dev`, so it never touches a real installation. Logs are in
-`~/Library/Logs/Sauri-dev`.
+`~/Library/Logs/Sauri-dev`. The folders on Windows and Linux are listed in
+[`rules/HUMAN_MODEL.md`](rules/HUMAN_MODEL.md#2-where-data-lives).
 
-`make package` builds an installable `.dmg` in `desktop/out/`.
+`make package` builds an installable macOS `.dmg` in `desktop/out/`.
 
 ### The Chrome extension
 
@@ -55,10 +59,11 @@ mode on). The app only pairs with extension IDs listed in `ALLOWED_EXTENSION_IDS
 test it against a development build of the app, add that ID locally and do not
 commit it.
 
-### Older Docker stack
+### Engines on their own
 
-The repository still contains the earlier Docker Compose development stack
-(`make up`, `make engines-install`, `make engines-up`). It is being retired in favour of the desktop app; use it only if your change targets it.
+`make engines-install` and `make engines-up` run the engines outside the app (ports 8001-8005, credentials in
+`~/.config/sauri/`), which helps when you work on one engine in isolation. Everything else runs through
+`npm run desktop:dev`.
 
 ## Pull requests
 
