@@ -13,7 +13,7 @@ Esta herramienta copia **una sola vez** tus reuniones de la instalación con Doc
 3. Detén solo las partes de Docker que escriben datos. La base de datos, el almacén de archivos y la cola siguen encendidos porque la herramienta los lee:
 
    ```bash
-   cd ~/Proyectos/sauri
+   cd ~/work/sauri   # la carpeta donde clonaste Sauri
    docker compose -p sauri stop api worker portal
    ```
 
@@ -39,7 +39,7 @@ Esta herramienta copia **una sola vez** tus reuniones de la instalación con Doc
 ## Paso 1: ensayo sin cambios (`--dry-run`)
 
 ```bash
-cd ~/Proyectos/sauri/backend
+cd ~/work/sauri/backend   # la carpeta donde clonaste Sauri
 uv run python ../scripts/migrate-from-docker/migrate.py --dry-run --recordings "$REC" --config "$APP/config.json"
 ```
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Blocks direct commits to main. Part of the branch-isolation policy in CONTRIBUTING.md.
 #
-# Installed via `core.hooksPath .githooks` (see CONTRIBUTING.md / Makefile `make setup`).
+# Installed via `core.hooksPath .githooks` (see CONTRIBUTING.md; `npm ci` or `make setup-hooks`).
 # Bypass: `git commit --no-verify` (intentional escape hatch, not silent).
 
 branch="$(git symbolic-ref --short HEAD 2>/dev/null)"

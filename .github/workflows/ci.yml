@@ -256,4 +256,3 @@ jobs:
         # A test that hangs prints every thread's stack after 5 minutes instead of eating the job's time.
         run: >-
           pytest -q --continue-on-collection-errors -o faulthandler_timeout=300
-          --deselect tests/integration/test_pipeline_e2e.py

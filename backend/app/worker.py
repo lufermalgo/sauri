@@ -42,7 +42,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # How long a stopping worker lets running jobs finish before it gives their claims back.
-# docker-compose's stop_grace_period for the worker must stay above this.
+# Whoever stops the worker must wait longer than this before killing it.
 DEFAULT_SHUTDOWN_GRACE_SECONDS = 540.0
 
 

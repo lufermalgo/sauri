@@ -1,5 +1,6 @@
 // Prints the CSP source ("sha256-<base64>") of the single inline classic script in a built HTML file.
-// Used by frontend/Dockerfile so the portal CSP can allow the theme bootstrap without 'unsafe-inline'.
+// Reference for backend/app/portal/csp.py, which must pick the same script so the portal CSP can allow the theme
+// bootstrap without 'unsafe-inline'; backend/tests/portal/test_csp.py checks that both agree.
 // Exits non-zero when there is no inline script or more than one: the CSP must be reviewed then.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";

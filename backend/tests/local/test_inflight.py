@@ -1,18 +1,13 @@
-"""The status API and deploy guard share the same real SQL and retain fail-closed behavior."""
+"""The status API counts every kind of work in flight with the shared SQL."""
 
-import os
-import subprocess
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.infra.models import Diarization, Meeting, MeetingProcessingClaim, SummaryRequestOutbox
-from app.local.inflight import DEPLOY_GUARD_QUERY, INFLIGHT_QUERY, count_processing
-
-ROOT = Path(__file__).resolve().parents[3]
+from app.local.inflight import INFLIGHT_QUERY, count_processing
 
 
 @pytest.mark.parametrize(
@@ -89,40 +84,3 @@ async def test_all_guard_predicates(db_session: AsyncSession, kind: str, state: 
         # Two live signals for one meeting must not inflate the shutdown prompt's count.
         await db_session.execute(text("UPDATE meetings SET process_state = 'transcribing'"))
         assert await count_processing(db_session) == 1
-
-
-@pytest.mark.parametrize(
-    ("rows", "query_exit", "expected"), [("", "0", 0), ("meeting synthetic pending", "0", 1), ("", "1", 1)]
-)
-def test_deploy_guard_calls_shared_query_and_stays_fail_closed(
-    tmp_path: Path,
-    rows: str,
-    query_exit: str,
-    expected: int,
-) -> None:
-    docker = tmp_path / "docker"
-    docker.write_text("""#!/usr/bin/env bash
-case "$*" in
-  "compose ps --status running --quiet postgres") echo synthetic-container ;;
-  "compose exec -T postgres psql"*)
-    printf '%s' "${@: -1}" > "$SQL_CAPTURE"
-    printf '%s' "$SQL_ROWS"
-    exit "$SQL_EXIT" ;;
-esac
-""")
-    docker.chmod(0o700)
-    capture = tmp_path / "query.sql"
-    result = subprocess.run(
-        ["bash", str(ROOT / "scripts/platform/deploy-guard.sh"), "synthetic test"],
-        env={
-            "HOME": str(tmp_path),
-            "PATH": f"{tmp_path}:{os.environ['PATH']}",
-            "SQL_CAPTURE": str(capture),
-            "SQL_ROWS": rows,
-            "SQL_EXIT": query_exit,
-        },
-        capture_output=True,
-        text=True,
-    )
-    assert result.returncode == expected, result.stderr
-    assert capture.read_text() == DEPLOY_GUARD_QUERY
