@@ -23,9 +23,9 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 logger = logging.getLogger(__name__)
 
@@ -171,6 +171,34 @@ def child_group_kwargs() -> dict[str, Any]:
     if sys.platform == "win32":
         return {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
     return {"start_new_session": True}
+
+
+# The CUDA component's folder (Windows: <components>\\cuda), set by the desktop app where that component exists.
+GGML_CUDA_DIR_ENV: Final = "SAURI_GGML_CUDA_DIR"
+GGML_CUDA_LIBRARY: Final = "ggml-cuda.dll" if sys.platform == "win32" else "libggml-cuda.so"
+_LIBRARY_PATH_ENV: Final = "PATH" if sys.platform == "win32" else "LD_LIBRARY_PATH"
+
+
+def ggml_backend_launch(
+    project: Literal["whisper", "llama"], environ: Mapping[str, str] | None = None,
+) -> dict[str, Any]:
+    """``cwd`` and ``env`` for a whisper.cpp or llama.cpp program, so that it loads the installed CUDA component.
+
+    ggml looks for its backends in the program's folder and then in the working folder, CUDA before Vulkan; the
+    component stays in Sauri's components folder (an update replaces the program's), so the program runs from
+    ``<component>/<project>`` with the component's runtime libraries first on the library path (design D7).
+    Empty when the component is not installed: the program starts as before.
+    """
+    source = os.environ if environ is None else environ
+    root = source.get(GGML_CUDA_DIR_ENV)
+    if not root:
+        return {}
+    folder = Path(root) / project
+    if not (folder / GGML_CUDA_LIBRARY).is_file():
+        return {}
+    env = dict(source)
+    env[_LIBRARY_PATH_ENV] = os.pathsep.join(part for part in (root, env.get(_LIBRARY_PATH_ENV)) if part)
+    return {"cwd": str(folder), "env": env}
 
 
 class ProcessTree:

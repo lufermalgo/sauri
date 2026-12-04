@@ -112,6 +112,26 @@ async def test_transcribe_preserves_response_contract_and_cleans_temp_file(monke
 
 
 @pytest.mark.asyncio
+async def test_whisper_runs_from_the_cuda_component_once_it_is_installed(monkeypatch, tmp_path, configured):
+    from sauri_engine_common import portable
+
+    root = tmp_path / "components" / "cuda"
+    (root / "whisper").mkdir(parents=True)
+    (root / "whisper" / portable.GGML_CUDA_LIBRARY).write_bytes(b"stand-in")
+    monkeypatch.setenv(portable.GGML_CUDA_DIR_ENV, str(root))
+    seen = []
+    def run(command, **kwargs):
+        seen.append(kwargs.get("cwd"))
+        Path(command[-1] + ".json").write_text(json.dumps(document()))
+    monkeypatch.setattr(native, "run_group", run)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=native.app), base_url="http://test") as client:
+        response = await client.post("/transcribe", json={"audio_ref": "synthetic/recording.wav", "language": "auto"},
+                                     headers=configured)
+    assert response.status_code == 200, response.text
+    assert seen == [str(root / "whisper")]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(("failure", "status"), [
     ("normalize_failed", 422), ("no_word_timestamps", 500), ("no_speech", 422), ("engine_failed", 500),
     ("keep_awake_failed", 503), ("download_failed", 500),

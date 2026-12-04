@@ -428,6 +428,7 @@ export const win: Platform = {
 
   /** Provider keys encrypted with DPAPI, one file each (design D11). */
   providerSecretsEnv: (paths) => ({ SAURI_SECRET_STORE: "dpapi", SAURI_SECRETS_DIR: w.join(paths.secretsDir, "providers") }),
+  gpuComponentEnv: (paths) => ({ SAURI_GGML_CUDA_DIR: w.join(paths.componentsDir, "cuda") }),
 
   devRuntimeDir: (env) => w.join(localAppData(env), "sauri-runtime-build", "runtime-current"),
 

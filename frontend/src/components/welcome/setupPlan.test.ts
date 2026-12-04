@@ -26,6 +26,14 @@ describe("setup plan", () => {
     expect(pendingItems(desktopListing(memory))).toEqual(pendingItems(desktopListing(memory)));
   });
 
+  it("names the CUDA backend by what it does, not by the process it is listed under", () => {
+    const list = desktopListing(16);
+    const cuda = { ...list.models.find((model) => model.id === DIAR)!, id: "gpu-cuda-windows-x64", process: "transcription" as const, kind: "accelerator" as const, size: 1_000 };
+    const items = pendingItems({ ...list, models: [...list.models, cuda], setup_plan: [...list.setup_plan!, cuda.id] });
+    expect(items.at(-1)).toEqual({ id: cuda.id, process: "transcription", what: "accelerator", bytes: 1_000 });
+    expect(items.filter((item) => item.id !== cuda.id).every((item) => item.what === item.process)).toBe(true);
+  });
+
   it("skips what is already installed and adds up only what is left to download", () => {
     const items = pendingItems(withInstalled(desktopListing(16), [PARAKEET]));
     expect(items.map((item) => item.id)).toEqual([LARGE_LLM, DIAR]);

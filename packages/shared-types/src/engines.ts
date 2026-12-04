@@ -259,9 +259,10 @@ export type LocalModelMark = "measured" | "proposal";
 
 /**
  * `auxiliary` supports a model of its process (voice detection); `managed_engine` ships with its engine;
- * `component` is a runtime the desktop app downloads once (the speaker runtime) and starts when it is installed.
+ * `component` is a runtime the desktop app downloads once (the speaker runtime) and starts when it is installed;
+ * `accelerator` is a graphics-card backend (CUDA) the programs of every process load once installed: no one's choice.
  */
-export type LocalModelKind = "model" | "auxiliary" | "managed_engine" | "component";
+export type LocalModelKind = "model" | "auxiliary" | "managed_engine" | "component" | "accelerator";
 
 /** State of the files on disk; `managed` has no download and `installing` is an install in progress. */
 export type LocalModelState =

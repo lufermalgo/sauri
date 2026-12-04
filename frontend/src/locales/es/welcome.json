@@ -25,7 +25,8 @@
     "items": {
       "transcription": "lo que convierte la voz en texto",
       "diarization": "lo que distingue quién habla",
-      "summary": "lo que redacta los resúmenes"
+      "summary": "lo que redacta los resúmenes",
+      "accelerator": "lo que acelera Sauri con tu tarjeta NVIDIA"
     },
     "progressLabel": "Avance de la instalación",
     "bytes": "{{done}} de {{total}}",

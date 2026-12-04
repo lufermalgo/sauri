@@ -72,7 +72,7 @@ from sauri_engine_common.local_model_use import (
     select_local_model,
     select_preferred,
 )
-from sauri_engine_common.portable import watch_stdin_for_shutdown
+from sauri_engine_common.portable import ggml_backend_launch, watch_stdin_for_shutdown
 from sauri_engine_common.process_group import kill_all as kill_helpers
 from sauri_engine_common.process_group import run as run_group
 from sauri_engine_common.route import ROUTE_HEADER, Route, RouteError
@@ -370,7 +370,7 @@ def _run_whisper(
         command.extend(["--prompt", prompt, "--carry-initial-prompt"])
     command.extend(["-ojf", "-of", str(output)])
     try:
-        run_group(command, check=True, capture_output=True, timeout=timeout_s)
+        run_group(command, check=True, capture_output=True, timeout=timeout_s, **ggml_backend_launch("whisper"))
     except subprocess.CalledProcessError as exc:
         logger.error("whisper-cli failed (exit_code=%s); stderr_tail=%s", exc.returncode, diagnostic_tail(exc.stderr))
         if model_path is not None and whisper_load_failed(exc.returncode, exc.stderr):
@@ -409,7 +409,7 @@ def _transcribe_wav(
     try:
         process = run_group(
             [str(vad_cli_path()), "-f", str(wav_path), "-vm", str(vad_model_path()), "-vt", str(vad_threshold())],
-            check=True, capture_output=True, text=True, timeout=remaining(deadline),
+            check=True, capture_output=True, text=True, timeout=remaining(deadline), **ggml_backend_launch("whisper"),
         )
     except subprocess.CalledProcessError as exc:
         logger.error("VAD failed (exit_code=%s); stderr_tail=%s", exc.returncode, diagnostic_tail(exc.stderr))

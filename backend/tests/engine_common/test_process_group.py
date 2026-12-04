@@ -112,3 +112,18 @@ def test_the_helper_gets_the_environment_it_is_given():
     code = "import os; print(os.environ['SAURI_TEST_ENV'])"
     done = process_group.run([PY, "-c", code], timeout=10, text=True, env=env)
     assert done.stdout == "given\n"
+
+
+def test_a_ggml_helper_runs_from_the_cuda_component_with_its_libraries_on_the_path(tmp_path: Path, monkeypatch):
+    from sauri_engine_common import portable
+
+    root = tmp_path / "cuda"
+    (root / "whisper").mkdir(parents=True)
+    (root / "whisper" / portable.GGML_CUDA_LIBRARY).write_bytes(b"stand-in")
+    monkeypatch.setenv(portable.GGML_CUDA_DIR_ENV, str(root))
+    variable = "PATH" if sys.platform == "win32" else "LD_LIBRARY_PATH"
+    code = f"import os; print(os.getcwd()); print(os.environ[{variable!r}].split(os.pathsep)[0])"
+    done = process_group.run([PY, "-c", code], timeout=10, text=True, **portable.ggml_backend_launch("whisper"))
+    cwd, first = done.stdout.splitlines()
+    assert Path(cwd).resolve() == (root / "whisper").resolve()
+    assert Path(first) == root

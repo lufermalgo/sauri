@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from sauri_engine_common.recommend import (
+    DEFAULT_CATALOG_PATH as DEFAULT_CATALOG,
+)
 from sauri_engine_common.recommend import Catalog, HardwareProfile, companions, load_catalog, recommend, setup_plan
 
 CATALOG = load_catalog()
@@ -212,7 +216,8 @@ def test_a_pc_is_never_offered_core_ml_models_or_components() -> None:
     result = recommend(pc(64, "cuda", 24), CATALOG)
     assert result["transcription"].model_id == "whisper-large-v3-turbo-q5_0"
     assert result["transcription"].reason_key == "fits"  # Parakeet is not a "better" model here, it does not exist
-    assert result["diarization"].model_id is None and "needs" not in result["diarization"].reason_params
+    # Speakers come from the ONNX component built for Windows, never from the Mac's Core ML one.
+    assert result["diarization"].model_id == "diar-runtime-windows-x64"
     plan = setup_plan(result, CATALOG)
     assert not [m for m in plan if "coreml" in m or m == "diar-runtime"]
 
@@ -245,3 +250,63 @@ def test_a_pc_gets_the_models_of_the_memory_it_was_sold_with(system: str, gib: f
     result = recommend(pc(gib, "cuda", 12, system), CATALOG)
     assert result["summary"].model_id == summary
     assert ("low_memory_slow" in result["summary"].warnings) is low
+
+
+# --- accelerators (the CUDA backend, design D7) ----------------------------------------------------------------
+
+CUDA_ID = "gpu-cuda-windows-x64"
+
+
+def cuda_entry(**change: object) -> dict[str, object]:
+    entry: dict[str, object] = {
+        "id": CUDA_ID, "process": "transcription", "kind": "accelerator", "engine": "ggml-cuda", "component": "cuda",
+        "replaces": None, "repo": "ggml-org/llama.cpp", "revision": "0" * 40, "version": "0.1.0",
+        "release_tag": "gpu-cuda-0.1.0", "url_template": "https://github.com/{releases_repo}/releases/download/{tag}/{file}",
+        "file": "gpu-cuda-0.1.0-windows-x64.tar.gz", "size": 1000, "sha256": "a" * 64, "tree_sha256": "b" * 64,
+        "unpacked_size": 2000, "min_ram_gib": 0, "requires": ["cuda"], "rank": 0, "status": "measured",
+        "default": False, "platforms": ["windows-x64"],
+    }
+    entry.update(change)
+    return entry
+
+
+def with_cuda(**change: object) -> Catalog:
+    from sauri_engine_common.recommend import parse_catalog
+
+    raw = json.loads(Path(DEFAULT_CATALOG).read_text())
+    raw["models"].append(cuda_entry(**change))
+    return parse_catalog(raw)
+
+
+def test_a_card_able_to_run_cuda_gets_the_cuda_backend_last_in_its_first_run() -> None:
+    catalog = with_cuda()
+    for profile in (replace(pc(32, "vulkan", 12), cuda_capable=True), pc(32, "cuda", 12)):
+        plan = setup_plan(recommend(profile, catalog), catalog, profile)
+        assert plan[-1] == CUDA_ID and plan.count(CUDA_ID) == 1
+
+
+@pytest.mark.parametrize(
+    "profile",
+    [pc(32, "vulkan", 12), pc(32, "cpu"), hardware(16),
+     replace(pc(32, "vulkan", 12, system="Linux"), cuda_capable=True)],
+)
+def test_a_machine_that_cannot_use_the_cuda_backend_never_downloads_it(profile: HardwareProfile) -> None:
+    catalog = with_cuda()
+    assert CUDA_ID not in setup_plan(recommend(profile, catalog), catalog, profile)
+
+
+def test_the_cuda_backend_is_never_a_process_choice() -> None:
+    catalog = with_cuda(rank=99)
+    profile = replace(pc(32, "cuda", 12), cuda_capable=True)
+    assert CUDA_ID not in {rec.model_id for rec in recommend(profile, catalog).values()}
+
+
+@pytest.mark.parametrize(
+    "change",
+    [{"requires": []}, {"requires": ["metal"]}, {"platforms": []}, {"default": True}],
+)
+def test_an_accelerator_names_its_card_and_systems_and_is_never_a_default(change: dict[str, object]) -> None:
+    from sauri_engine_common.recommend import CatalogError
+
+    with pytest.raises(CatalogError, match="accelerator"):
+        with_cuda(**change)

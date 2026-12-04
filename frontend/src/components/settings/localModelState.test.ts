@@ -1,7 +1,7 @@
 import type { LocalHardware, LocalModel, LocalRecommendation } from "@sauri/shared-types";
 import { describe, expect, it } from "vitest";
 import { t } from "../../i18n";
-import { fitsHardware, reasonText } from "./localModelState";
+import { fitsHardware, reasonText, splitEntries } from "./localModelState";
 
 const mac: LocalHardware = { arch: "arm64", system: "Darwin", memory_gib: 16, cores: 8, metal: true, macos_major: 26, disk_free_bytes: 1e12 };
 const pc = (accel: string, vram_gib: number): LocalHardware => ({
@@ -33,5 +33,16 @@ describe("reasonText names the graphics card limits", () => {
 
   it.each(["gpu", "vram", "metal"] as const)("%s", (limit) => {
     expect(reasonText(reduced(limit), pc("cpu", 0))).toContain(t(`engines:local.limits.${limit}`));
+  });
+});
+
+describe("splitEntries", () => {
+  it("never offers the CUDA backend as a choice of the process it is listed under", () => {
+    const base = { process: "transcription", engine: "ggml-cuda" } as LocalModel;
+    const whisper = { ...base, id: "whisper", kind: "model" } as LocalModel;
+    const cuda = { ...base, id: "gpu-cuda-windows-x64", kind: "accelerator" } as LocalModel;
+    const { options, supporting, engines } = splitEntries([whisper, cuda], "transcription");
+    expect(options.map((model) => model.id)).toEqual(["whisper"]);
+    expect([...supporting, ...engines]).toEqual([]);
   });
 });

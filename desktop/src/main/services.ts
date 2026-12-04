@@ -288,6 +288,11 @@ export function engineEnv(ctx: ServiceContext, name: EngineName): Record<string,
   }
   // The two engines that read provider keys learn where the platform keeps them (Windows: DPAPI files).
   if (name === "host" || name === "llm") Object.assign(env, platformOf(ctx).providerSecretsEnv?.(paths) ?? {});
+  // whisper.cpp and llama.cpp load the CUDA component from its folder once it is installed; the host lists its
+  // devices with the runtime's llama-server to choose the acceleration level.
+  const gpu = platformOf(ctx).gpuComponentEnv?.(paths);
+  if (gpu && (name === "host" || name === "asr" || name === "llm")) Object.assign(env, gpu);
+  if (gpu && name === "host") env.SAURI_LLAMA_SERVER = exe(ctx, platformOf(ctx).engineToolDirs?.llama ?? ["bin"], "llama-server");
   if (name === "asr") {
     env.WHISPER_CLI = whisperTool(ctx, "whisper-cli");
     env.SAURI_ASR_VAD_CLI = whisperTool(ctx, "whisper-vad-speech-segments");

@@ -78,7 +78,7 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
-from hardware import detect_hardware, disk_free_bytes
+from hardware import detect_hardware, disk_free_bytes, forget_acceleration
 from hf_custom import HubClient, Source, parse_source
 from sauri_engine_common.custom_models import (
     COMMIT,
@@ -426,7 +426,7 @@ class LocalModelService:
                 replaced = {model.replaces for model in native if model.kind == "component"}
                 models = tuple(model for model in native if model.id not in replaced)
             else:
-                models = tuple(model for model in native if model.kind != "component")
+                models = tuple(model for model in native if not model.released)
             self._view = Catalog(version=self._catalog.version, models=models)
         return self._view
 
@@ -443,7 +443,7 @@ class LocalModelService:
 
     def _paths(self, model: CatalogModel) -> tuple[Path, Path, Path]:
         assert model.file is not None
-        if model.kind == "component":
+        if model.released:
             assert self.components_dir is not None and model.component is not None
             root = self.components_dir
             return (
@@ -642,7 +642,7 @@ class LocalModelService:
         absent = {"installed_size": None, "installed_at": None, "location": None, "reason": None}
         if self._active and self._active.type == "install" and self._active.model_id == model.id:
             return {"state": "installing", **absent}
-        if model.kind == "component":
+        if model.released:
             return self._component_state(model, absent)
         found = self._locate_file(model)
         if found is None:
@@ -762,6 +762,8 @@ class LocalModelService:
         """Processes that currently run ``model``; see the module docstring for the marker contract."""
         if model.kind == "auxiliary":
             return [model.process]
+        if model.kind == "accelerator":
+            return ["transcription", "summary"]  # whisper.cpp and llama.cpp load it whenever it is installed
         chosen = self._read_selection().get(model.process)
         if chosen is None:
             return [model.process] if model.default or model.preferred else []
@@ -814,7 +816,8 @@ class LocalModelService:
             selection = {}
         active: dict[str, str | None] = {}
         for process in dict.fromkeys(model.process for model in self.catalog.models):
-            candidates = [m for m in (*self.catalog.models, *custom) if m.process == process and m.kind != "auxiliary"]
+            candidates = [m for m in (*self.catalog.models, *custom) if m.process == process
+                          and m.kind not in ("auxiliary", "accelerator")]
             chosen = selection.get(process)
             def ready(model: CatalogModel) -> bool:
                 return availability[model.id] == "installed" and self.needs_ready(model)
@@ -835,7 +838,7 @@ class LocalModelService:
         required = self._disk_required(model)
         hint: dict[str, Any] = {"method": "download", "managed_by": None, "download_bytes": model.size,
                 "disk_required_bytes": required, "fits_on_disk": free_bytes >= required}  # fmt: skip
-        if model.kind == "component":
+        if model.released:
             # No download place yet (design D13): the listing says so instead of offering a failing install.
             hint["source_available"] = self.release_policy.configured
         return hint
@@ -901,7 +904,7 @@ class LocalModelService:
             "models": models,
             "recommendations": {process: rec.as_dict() for process, rec in recommendations.items()},
             # What the first run installs on its own, in order (installed entries included; the portal skips them).
-            "setup_plan": list(setup_plan(recommendations, self.catalog)),
+            "setup_plan": list(setup_plan(recommendations, self.catalog, profile)),
             "active_job": self._active.id if self._active else None,
             "active": active,
             "adoption": self._last_adoption,
@@ -940,15 +943,15 @@ class LocalModelService:
         model = self._downloadable(model_id)
         assert model.size is not None
         self._require_idle()
-        if model.kind == "component" and not self.release_policy.configured:
+        if model.released and not self.release_policy.configured:
             raise LocalModelError(409, "component_not_published")
         current = self._state(model)
         incomplete = model.bundle and current["state"] == "unverified" and current["installed_size"] is None
-        if model.kind == "component" and current["location"] == LOCATION_LEGACY:
+        if model.released and current["location"] == LOCATION_LEGACY:
             raise LocalModelError(409, "already_installed")
         if not incomplete and (
             current["state"] == "installed"
-            or (current["state"] == "unverified" and current["reason"] is None and model.kind != "component")
+            or (current["state"] == "unverified" and current["reason"] is None and not model.released)
         ):
             raise LocalModelError(409, "already_installed")
         final, part, _manifest = self._paths(model)
@@ -967,7 +970,7 @@ class LocalModelService:
         total = model.size + sum(companion.size or 0 for companion in extra)
         job = Job(id=uuid.uuid4().hex, model_id=model.id, type="install", bytes_total=total)
         logger.info("local_model_install_started model=%s", model.id)
-        if model.kind == "component":
+        if model.released:
             body = self._install_component(job, model)
         elif is_custom_id(model.id):
             body = self._install_custom(job, model, extra)
@@ -986,7 +989,7 @@ class LocalModelService:
         model = self._downloadable(model_id)
         assert model.size is not None
         self._require_idle()
-        if model.kind == "component":
+        if model.released:
             found = self._locate_component(model)
             if found is None or found.location != LOCATION_MODELS_DIR:
                 raise LocalModelError(404, "not_installed")
@@ -1021,7 +1024,7 @@ class LocalModelService:
         if self._active is not None and self._active.model_id == model.id:
             raise LocalModelError(409, "job_active", job_id=self._active.id)
         final, part, manifest = self._paths(model)
-        found = self._locate_component(model) if model.kind == "component" else self._locate_file(model)
+        found = self._locate_component(model) if model.released else self._locate_file(model)
         if found is None:
             raise LocalModelError(404, "not_installed")
         if found.location == LOCATION_LEGACY:
@@ -1030,7 +1033,7 @@ class LocalModelService:
         processes = self.in_use_processes(model)
         if processes:
             raise LocalModelError(409, "model_in_use", processes=processes)
-        if model.kind == "component":
+        if model.released:
             _unlink(manifest)
             _unlink(part)
             shutil.rmtree(final, ignore_errors=True)
@@ -1220,6 +1223,8 @@ class LocalModelService:
             shutil.rmtree(staging, ignore_errors=True)
         _unlink(part)
         self._write_component_manifest(model, manifest, "installed")
+        if model.kind == "accelerator":
+            forget_acceleration()  # the level shown next is the one the new backend gives
         job.result = "installed"
 
     @staticmethod
@@ -1454,7 +1459,7 @@ class LocalModelService:
     def _adoption_candidates(self, *, reverify_only: bool = False) -> list[tuple[CatalogModel, _Found]]:
         candidates = []
         for model in self.catalog.models:
-            if not model.downloadable or model.kind == "component":
+            if not model.downloadable or model.released:
                 continue
             found = self._locate_file(model)
             if found is None or self._state(model)["state"] == "installed":

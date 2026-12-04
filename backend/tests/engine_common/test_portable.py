@@ -444,3 +444,36 @@ def test_a_uvicorn_service_stops_in_order_when_stdin_ends(tmp_path: Path) -> Non
     lines += child.stdout.readlines()
     assert any("stopped in order" in line for line in lines), "".join(lines)
 
+
+
+# --- the CUDA component (design D7) ----------------------------------------------------------------------------
+
+
+def _cuda_component(root: Path, *projects: str) -> Path:
+    for project in projects:
+        (root / project).mkdir(parents=True)
+        (root / project / portable.GGML_CUDA_LIBRARY).write_bytes(b"stand-in")
+    return root
+
+
+def test_without_the_cuda_component_a_ggml_program_starts_as_before(tmp_path: Path) -> None:
+    assert portable.ggml_backend_launch("whisper", {}) == {}
+    assert portable.ggml_backend_launch("whisper", {portable.GGML_CUDA_DIR_ENV: str(tmp_path / "cuda")}) == {}
+    # Only llama.cpp's backend present: whisper.cpp's programs keep their own folder.
+    root = _cuda_component(tmp_path / "cuda", "llama")
+    assert portable.ggml_backend_launch("whisper", {portable.GGML_CUDA_DIR_ENV: str(root)}) == {}
+
+
+def test_with_the_cuda_component_a_ggml_program_runs_from_its_backend_folder_with_the_component_libraries_first(
+    tmp_path: Path,
+) -> None:
+    root = _cuda_component(tmp_path / "cuda", "whisper", "llama")
+    library_path = "PATH" if sys.platform == "win32" else "LD_LIBRARY_PATH"
+    environ = {portable.GGML_CUDA_DIR_ENV: str(root), library_path: "elsewhere", "KEPT": "yes"}
+    launch = portable.ggml_backend_launch("llama", environ)
+    assert launch["cwd"] == str(root / "llama")
+    assert launch["env"][library_path] == os.pathsep.join([str(root), "elsewhere"])
+    assert launch["env"]["KEPT"] == "yes"
+    assert environ[library_path] == "elsewhere"  # the engine's own environment is left as it was
+    alone = portable.ggml_backend_launch("whisper", {portable.GGML_CUDA_DIR_ENV: str(root)})
+    assert alone["env"][library_path] == str(root)

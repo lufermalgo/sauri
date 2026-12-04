@@ -30,7 +30,7 @@ from sauri_engine_common.keep_awake import KeepAwake, KeepAwakeError
 from sauri_engine_common.local_model_use import LocalModelError, LocalSelection, select_local_model
 from sauri_engine_common.memory import low_memory_mode
 from sauri_engine_common.offered_providers import LOCAL_SERVER_KINDS, OfferedMatrix
-from sauri_engine_common.portable import ProcessTree, child_group_kwargs, watch_stdin_for_shutdown
+from sauri_engine_common.portable import ProcessTree, child_group_kwargs, ggml_backend_launch, watch_stdin_for_shutdown
 from sauri_engine_common.route import LOCAL_KIND, ROUTE_HEADER, Route, RouteError, decode_route, validate_route
 from sauri_engine_common.secrets import SecretError, SecretRecord, SecretStore, default_secret_store
 
@@ -166,6 +166,7 @@ class LlamaServer:
         self.process = await asyncio.create_subprocess_exec(
             *self.launch_args(model, alias, port),
             stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL, **child_group_kwargs(),
+            **ggml_backend_launch("llama"),
         )
         self.tree = ProcessTree(self.process.pid)
         self.loaded_model = model

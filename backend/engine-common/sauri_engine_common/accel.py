@@ -28,6 +28,8 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any, Final, Literal
 
+from sauri_engine_common.portable import ggml_backend_launch
+
 MIB: Final = 1024 * 1024
 CUDA_MIN_DRIVER: Final = (12, 0)
 CUDA_MIN_COMPUTE: Final = (6, 1)
@@ -182,6 +184,7 @@ def _run(command: Sequence[str]) -> str:
         flags = subprocess.CREATE_NO_WINDOW
     done = subprocess.run(
         list(command), capture_output=True, text=True, timeout=PROBE_TIMEOUT_S, check=False, creationflags=flags,
+        **ggml_backend_launch("llama"),  # with the CUDA component installed, its devices are listed too
     )
     return done.stdout + done.stderr
 

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 from hypothesis import given
@@ -130,3 +132,27 @@ def test_the_cli_prints_one_json_object(capsys: pytest.CaptureFixture[str], monk
     monkeypatch.setattr(accel, "detect", lambda _: accel.Acceleration(Level.CPU, (), 0, None))
     assert accel.main(["--json"]) == 0
     assert json.loads(capsys.readouterr().out) == {"level": "cpu", "gpus": [], "vram_bytes": 0, "reason": None}
+
+
+def test_the_device_probe_runs_llama_server_where_it_loads_the_cuda_component(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sauri_engine_common import portable
+
+    root = tmp_path / "cuda"
+    (root / "llama").mkdir(parents=True)
+    (root / "llama" / portable.GGML_CUDA_LIBRARY).write_bytes(b"stand-in")
+    monkeypatch.setenv(portable.GGML_CUDA_DIR_ENV, str(root))
+    calls: list[dict[str, Any]] = []
+
+    def run(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        calls.append(kwargs)
+        listed = "CUDA0: NVIDIA GeForce RTX 4070 (12281 MiB, 11000 MiB free)\n"
+        return subprocess.CompletedProcess(command, 0, listed, "")
+
+    monkeypatch.setattr(accel.subprocess, "run", run)
+    binary = tmp_path / "llama-server.exe"
+    binary.write_bytes(b"")
+    devices = accel.list_devices(binary)
+    assert [device.backend for device in devices] == ["CUDA"]
+    assert calls[0]["cwd"] == str(root / "llama")
