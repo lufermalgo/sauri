@@ -19,7 +19,7 @@ from app.infra.models import User
 async def test_user_can_be_created_and_read(db_session: AsyncSession) -> None:
     user = User(
         id=str(uuid.uuid4()),
-        email="comercial@summan.com",
+        email="comercial@example.com",
         name="Comercial Uno",
         password_hash="$2b$12$hashfalsoparapruebas",
         is_sales=True,
@@ -30,13 +30,13 @@ async def test_user_can_be_created_and_read(db_session: AsyncSession) -> None:
 
     retrieved = await db_session.get(User, user.id)
     assert retrieved is not None
-    assert retrieved.email == "comercial@summan.com"
+    assert retrieved.email == "comercial@example.com"
     assert retrieved.is_sales is True
 
 
 @pytest.mark.asyncio
 async def test_user_email_is_unique(db_session: AsyncSession) -> None:
-    email = "duplicado@summan.com"
+    email = "duplicado@example.com"
     db_session.add(
         User(
             id=str(uuid.uuid4()),

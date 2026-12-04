@@ -52,7 +52,7 @@ async def test_concurrent_failures_are_all_counted_and_lock_the_key(
 ) -> None:
     async def fail_once() -> None:
         async with factory() as session:
-            await rate_limit.record_failure(session, "10.1.1.1", "race@summan.com")
+            await rate_limit.record_failure(session, "10.1.1.1", "race@example.com")
             await session.commit()
 
     await asyncio.gather(*(fail_once() for _ in range(rate_limit.PAIR_THRESHOLD)))
@@ -62,8 +62,8 @@ async def test_concurrent_failures_are_all_counted_and_lock_the_key(
         assert rows[rate_limit.SCOPE_PAIR].failures == rate_limit.PAIR_THRESHOLD
         assert rows[rate_limit.SCOPE_EMAIL].failures == rate_limit.PAIR_THRESHOLD
         assert rows[rate_limit.SCOPE_PAIR].locked_until is not None
-        assert await rate_limit.lockout_remaining(session, "10.1.1.1", "race@summan.com") > 0
-        assert await rate_limit.lockout_remaining(session, "10.2.2.2", "race@summan.com") == 0
-        await rate_limit.clear_failures(session, "10.1.1.1", "race@summan.com")
+        assert await rate_limit.lockout_remaining(session, "10.1.1.1", "race@example.com") > 0
+        assert await rate_limit.lockout_remaining(session, "10.2.2.2", "race@example.com") == 0
+        await rate_limit.clear_failures(session, "10.1.1.1", "race@example.com")
         await session.commit()
         assert (await session.scalars(select(LoginAttempt))).all() == []

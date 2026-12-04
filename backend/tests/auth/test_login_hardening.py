@@ -23,7 +23,7 @@ RUNS = 9
 async def test_unknown_and_wrong_password_do_the_same_hashing_work(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    await add_user(api_session_factory, "work@summan.com")
+    await add_user(api_session_factory, "work@example.com")
     real_verify, real_dummy = auth_router.verify_password, auth_router.verify_dummy_password
     calls: list[str] = []
 
@@ -37,8 +37,8 @@ async def test_unknown_and_wrong_password_do_the_same_hashing_work(
 
     monkeypatch.setattr(auth_router, "verify_password", spy_verify)
     monkeypatch.setattr(auth_router, "verify_dummy_password", spy_dummy)
-    assert (await api_client.post(LOGIN, json=login_body("work@summan.com", "wrong"))).status_code == 401
-    assert (await api_client.post(LOGIN, json=login_body("missing@summan.com", "wrong"))).status_code == 401
+    assert (await api_client.post(LOGIN, json=login_body("work@example.com", "wrong"))).status_code == 401
+    assert (await api_client.post(LOGIN, json=login_body("missing@example.com", "wrong"))).status_code == 401
     assert calls == ["real", "dummy"]  # exactly one full-cost hash verification each
 
 
@@ -48,9 +48,9 @@ async def test_response_time_does_not_reveal_whether_the_account_exists(
 ) -> None:
     shared_hash = hash_password(PASSWORD)
     for index in range(RUNS):
-        await add_user(api_session_factory, f"known{index}@summan.com", password_hash=shared_hash)
+        await add_user(api_session_factory, f"known{index}@example.com", password_hash=shared_hash)
     # Warm up lazy state (dummy hash, connection setup) so it is not counted.
-    await api_client.post(LOGIN, json=login_body("warm@summan.com", "wrong"))
+    await api_client.post(LOGIN, json=login_body("warm@example.com", "wrong"))
 
     async def timed(email: str) -> float:
         start = time.perf_counter()
@@ -61,8 +61,8 @@ async def test_response_time_does_not_reveal_whether_the_account_exists(
     known: list[float] = []
     unknown: list[float] = []
     for index in range(RUNS):  # Interleaved, one fresh email each so the rate limiter never interferes.
-        known.append(await timed(f"known{index}@summan.com"))
-        unknown.append(await timed(f"unknown{index}@summan.com"))
+        known.append(await timed(f"known{index}@example.com"))
+        unknown.append(await timed(f"unknown{index}@example.com"))
     ratio = statistics.median(known) / statistics.median(unknown)
     assert 1 / 1.5 < ratio < 1.5, (statistics.median(known), statistics.median(unknown))
 
@@ -73,11 +73,11 @@ async def test_response_time_does_not_reveal_whether_the_account_exists(
     [
         {"email": "not-an-email", "password": "secret-value-1"},
         {"email": "a@b", "password": "secret-value-2"},
-        {"email": "a b@summan.com", "password": "secret-value-3"},
-        {"email": "x" * 250 + "@summan.com", "password": "secret-value-4"},
-        {"email": "ok@summan.com", "password": ""},
-        {"email": "ok@summan.com", "password": "p" * (MAX_PASSWORD_LENGTH + 1)},
-        {"email": "ok@summan.com", "password": "secret-value-5", "role": "admin"},
+        {"email": "a b@example.com", "password": "secret-value-3"},
+        {"email": "x" * 250 + "@example.com", "password": "secret-value-4"},
+        {"email": "ok@example.com", "password": ""},
+        {"email": "ok@example.com", "password": "p" * (MAX_PASSWORD_LENGTH + 1)},
+        {"email": "ok@example.com", "password": "secret-value-5", "role": "admin"},
         {"email": 12, "password": "secret-value-6"},
         {"password": "secret-value-7"},
     ],
@@ -124,14 +124,14 @@ async def test_boundary_sized_values_are_accepted(
 async def test_legacy_hash_is_upgraded_to_argon2id_on_successful_login(
     api_client: AsyncClient, api_session_factory: async_sessionmaker[AsyncSession]
 ) -> None:
-    user_id = await add_user(api_session_factory, "legacy@summan.com", password_hash=legacy_hash(PASSWORD))
-    wrong = await api_client.post(LOGIN, json=login_body("legacy@summan.com", "wrong"))
+    user_id = await add_user(api_session_factory, "legacy@example.com", password_hash=legacy_hash(PASSWORD))
+    wrong = await api_client.post(LOGIN, json=login_body("legacy@example.com", "wrong"))
     assert wrong.status_code == 401
     assert (await get_user(api_session_factory, user_id)).password_hash.startswith("pbkdf2_sha256$")
 
-    assert (await api_client.post(LOGIN, json=login_body("legacy@summan.com"))).status_code == 200
+    assert (await api_client.post(LOGIN, json=login_body("legacy@example.com"))).status_code == 200
     upgraded = (await get_user(api_session_factory, user_id)).password_hash
     assert upgraded.startswith("$argon2id$") and verify_password(PASSWORD, upgraded)
 
-    assert (await api_client.post(LOGIN, json=login_body("legacy@summan.com"))).status_code == 200
+    assert (await api_client.post(LOGIN, json=login_body("legacy@example.com"))).status_code == 200
     assert (await get_user(api_session_factory, user_id)).password_hash == upgraded  # not rehashed again

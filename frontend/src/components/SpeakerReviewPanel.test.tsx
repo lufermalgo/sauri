@@ -55,21 +55,21 @@ describe("avatar text", () => {
 
 describe("name and organization", () => {
   it("splits the Name - Organization convention without changing the label", () => {
-    expect(splitOrganization("Luis Fernando Maldonado - Summan")).toEqual({ name: "Luis Fernando Maldonado", tail: " - Summan" });
+    expect(splitOrganization("Marta Gomez Ruiz - Northwind")).toEqual({ name: "Marta Gomez Ruiz", tail: " - Northwind" });
     expect(splitOrganization("Ana \u2013 Acme Corp")).toEqual({ name: "Ana", tail: " \u2013 Acme Corp" });
     expect(splitOrganization("Ana-Maria")).toEqual({ name: "Ana-Maria", tail: "" });
     expect(splitOrganization("Ana")).toEqual({ name: "Ana", tail: "" });
-    for (const label of ["Luis - Summan", "Ana \u2013 Acme - Sur"]) {
+    for (const label of ["Luis - Northwind", "Ana \u2013 Acme - Sur"]) {
       const { name, tail } = splitOrganization(label);
       expect(name + tail).toBe(label);
     }
   });
 
   it("shows the organization as secondary text inside the same heading", () => {
-    panel({ rows: [{ ...rows[1], label: "Luis Fernando Maldonado - Summan" }] });
-    const heading = screen.getByRole("heading", { name: "Luis Fernando Maldonado - Summan" });
-    expect(heading.textContent).toBe("Luis Fernando Maldonado - Summan");
-    expect(heading.querySelector(".meeting-review-org")?.textContent).toBe(" - Summan");
+    panel({ rows: [{ ...rows[1], label: "Marta Gomez Ruiz - Northwind" }] });
+    const heading = screen.getByRole("heading", { name: "Marta Gomez Ruiz - Northwind" });
+    expect(heading.textContent).toBe("Marta Gomez Ruiz - Northwind");
+    expect(heading.querySelector(".meeting-review-org")?.textContent).toBe(" - Northwind");
   });
 
   it("does not split a generic numbered label", () => {
