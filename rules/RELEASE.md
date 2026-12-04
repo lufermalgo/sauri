@@ -11,19 +11,28 @@ A feature or fix is not done for users until it reaches every platform. For each
 
 1. **Same commit, same version.** Bump the version once (step 1 below) and build every platform from that merged
    commit of `main`. Never publish one platform from a different commit.
-2. **Every platform green.** The CI on that commit passes on macOS behaviour, `windows-latest` and `ubuntu-22.04`, and
-   each platform's clean-machine end-to-end test passes (Windows and Linux package workflows; the Mac smoke test below).
-   A platform that is not green waits for the next release; say so in the notes.
+2. **Each platform ships when it is green.** The CI on that commit passes on macOS behaviour, `windows-latest` and
+   `ubuntu-22.04`. Each platform also needs its own clean-machine end-to-end test: the Windows and Linux package
+   workflows, and the Mac smoke test below. A platform ships as soon as its own test passes. It does not wait for the
+   others. A platform that fails waits for the next version, and the notes say so.
 3. **Components first.** A downloadable component that changed (the speaker runtime, one per platform) is published as
    its own `diar-<x>` release with `--latest=false` ([section 5](#5-downloadable-components)).
 4. **Then the catalog.** A pull request adds or updates the component's entry in `scripts/engines/model-catalog.json`
    with the published asset's real `sha256`, `tree_sha256` and sizes, and `platforms` set. Never point the catalog at
    an asset that is not published.
-5. **Then the app.** Build the packages from the commit that includes the catalog, then publish one release `v<v>` with
-   every ready platform's files and their `.sha256` (step 3 below). Each installed app looks only for its own
-   platform's file.
-6. **Then the landing.** Update the release config for each platform in `landing/index.html` and `landing/en/index.html`
-   ([section 6](#6-update-the-landing)), and check every link live.
+5. **Then the app, platform by platform.** Start the Windows and Linux package workflows on the commit that includes
+   the catalog, and build the Mac package from that same commit.
+   - Publish `v<v>` with the Mac files as soon as the Mac smoke test passes (step 3 below). The Mac package takes
+     minutes; Linux takes about 40 minutes and Windows about 70.
+   - Add each other platform's files to the same release with `gh release upload` once its whole run is green.
+   - Each installed app takes the newest release that carries its own platform's file and `.sha256`
+     (`pickRelease` in `desktop/src/main/updater.ts`). A release without the Windows file just leaves Windows on the
+     previous version.
+   - Until every platform is in, the notes say which files are still on their way; edit the notes when they arrive.
+6. **Then the landing, as each platform is published.** Update that platform's keys in the release config of
+   `landing/index.html` and `landing/en/index.html` ([section 6](#6-update-the-landing)), keep the others at their
+   previous version, and check every link live. Windows and Linux can share one landing change when they arrive close
+   together.
 7. **Then the extension**, if it changed: the publisher submits it to the Chrome Web Store ([section 7](#7-the-chrome-extension)).
 
 Windows and Linux builds are not signed. A first release for a platform is published as a trial version, with a
@@ -269,7 +278,7 @@ extension version users already have; store review can take days.
 ## Checklist
 
 - [ ] One version for every platform, bumped in `desktop/package.json` and `package-lock.json`, merged to `main`.
-- [ ] CI green on that commit on macOS behaviour, Windows and Linux; each ready platform's clean-machine end-to-end test passed.
+- [ ] CI green on that commit; each platform published only after its own clean-machine end-to-end test passed.
 - [ ] Platforms not ready are named in the notes and keep their landing card as «Próximamente».
 - [ ] Cached runtime is current (rebuilt if pins or requirements changed).
 - [ ] `make package` passed, including `verify-package`; `desktop/out/` has the `.dmg`, `.zip` and both `.sha256`.
