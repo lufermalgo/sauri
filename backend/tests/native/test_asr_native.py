@@ -1,4 +1,4 @@
-"""Opt-in real whisper.cpp/Metal inference; only storage and credentials are synthetic."""
+"""Opt-in real whisper.cpp/Metal inference; only the recording and credentials are synthetic."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ def test_synthetic_transcription_v2(tmp_path: Path) -> None:
     provisioned = subprocess.run(
         [str(python), "-c", "import importlib.util; import sys; "
          "sys.exit(not all(importlib.util.find_spec(name) for name in "
-         "('fastapi', 'boto3', 'uvicorn', 'pydantic')))"],
+         "('fastapi', 'uvicorn', 'pydantic')))"],
         capture_output=True, timeout=30,
     )
     if provisioned.returncode:
@@ -39,6 +39,7 @@ def test_synthetic_transcription_v2(tmp_path: Path) -> None:
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "TMPDIR": str(work),
            "SAURI_ENGINE_TOKEN_FILE": str(work / "token"),
            "SAURI_RECORDING_CAPABILITY_KEY_FILE": str(work / "capability"),
+           "SAURI_RECORDINGS_DIR": str(work / "library"),
            "MPLCONFIGDIR": str(work / "mpl"), "XDG_CACHE_HOME": str(work / "cache")}
     script = r'''
 import sys
@@ -56,7 +57,8 @@ import socket
 import uvicorn
 import native_main as native
 
-source = work / "tone.wav"
+source = work / "library" / "recordings" / "synthetic.wav"
+source.parent.mkdir(parents=True)
 subprocess.run([
     "ffmpeg", "-nostdin", "-v", "error", "-f", "lavfi", "-i",
     "sine=frequency=440:duration=15", "-af", "apad=pad_dur=15",
@@ -66,17 +68,6 @@ native.ENGINE_TOKEN_PATH.write_text("synthetic-token")
 secret = b"synthetic-capability-key"
 native.RECORDING_CAPABILITY_KEY_PATH.write_bytes(secret)
 paths = []
-class SyntheticBody:
-    def __init__(self):
-        self.stream = source.open("rb")
-    def read(self, count):
-        return self.stream.read(count)
-    def close(self):
-        self.stream.close()
-class SyntheticStore:
-    def get_object(self, **kwargs):
-        assert kwargs["Key"] == "recordings/synthetic.wav"
-        return {"Body": SyntheticBody()}
 original_download = native._download_audio
 def download(audio_ref, deadline):
     filename = original_download(audio_ref, deadline)
@@ -111,7 +102,6 @@ async def check():
                 await task
                 raise AssertionError("Native service failed to start")
             await asyncio.sleep(0.05)
-        native.s3_client = SyntheticStore()
         before = set(work.iterdir())
         data = await asyncio.to_thread(request, listener.getsockname()[1])
         assert data["contract_version"] == 2
@@ -121,7 +111,7 @@ async def check():
         assert set(data["diagnostics"]["stage_ms"]) == {"download", "normalize", "inference"}
         for segment in data["segments"] + data["words"]:
             assert 0 <= segment["start_ms"] <= segment["end_ms"] <= 30100
-        assert paths and all(not path.exists() for path in paths)
+        assert paths == [source]  # read in place, never copied
         assert source.exists()
         assert set(work.iterdir()) == before
     finally:

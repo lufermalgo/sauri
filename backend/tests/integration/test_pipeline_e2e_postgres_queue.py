@@ -1,6 +1,6 @@
 """Recording-to-summary pipeline on a migrated disposable PG, with fake engines only.
 
-The upload/object-store transport is not part of this test: no disposable S3 was supplied.
+The upload and the object store are not part of this test.
 All five production consumers, their persistence, and the outbox use the real database/queue.
 """
 

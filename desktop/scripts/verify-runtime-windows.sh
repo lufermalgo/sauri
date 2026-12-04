@@ -26,8 +26,8 @@ PREFIX='Programs\Sauri\resources\runtime\'
 BUDGET=200
 
 log "python $("$PY" -I -B -c 'import sys; print(sys.version.split()[0])')"
-for c in core:fastapi,sqlalchemy,asyncpg,alembic,uvicorn,argon2,jwt,aio_pika host-engine:fastapi,uvicorn,httpx \
-         asr-engine:fastapi,uvicorn,pydantic,boto3,httpx llm-engine:fastapi,uvicorn,httpx \
+for c in core:fastapi,sqlalchemy,asyncpg,alembic,uvicorn,argon2,jwt host-engine:fastapi,uvicorn,httpx \
+         asr-engine:fastapi,uvicorn,pydantic,httpx llm-engine:fastapi,uvicorn,httpx \
          diar:fastapi,onnxruntime,umap,hdbscan,sklearn; do
   name="${c%%:*}"; mods="${c#*:}"
   PYTHONPATH="$(win "$R/components/$name")" PYTHONNOUSERSITE=1 PYTHONSAFEPATH=1 "$PY" -c "import $mods" \

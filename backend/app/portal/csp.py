@@ -19,9 +19,9 @@ def inline_script_hash(index: Path) -> str:
 
 
 def content_security_policy(index: Path) -> str:
-    """Keep nginx hardening, replacing direct S3 reads with same-origin media."""
+    """A strict policy: scripts, styles, media and images come from the portal's own origin."""
     # UploadView reads file metadata through a blob video before uploading; media still needs blob:.
-    # Images use same-origin thumbnails or data: only, so neither S3 nor blob: is needed there.
+    # Images use same-origin thumbnails or data: only, so blob: is not needed there.
     return (
         f"default-src 'self'; script-src 'self' '{inline_script_hash(index)}'; "
         "style-src 'self'; img-src 'self' data:; media-src 'self' blob:; font-src 'self'; "

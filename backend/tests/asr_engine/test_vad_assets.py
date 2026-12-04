@@ -40,13 +40,11 @@ def installed(monkeypatch, tmp_path):
     provenance = assets.provenance_path()
     provenance.parent.mkdir()
     provenance.write_text(json.dumps(record))
-    monkeypatch.setattr(native, "object_store_credentials", lambda: ("synthetic", "synthetic"))
-    calls = []
-    monkeypatch.setattr(native.boto3, "client", lambda *args, **kwargs: calls.append(True) or object())
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path))
     def unexpected(*args, **kwargs):
         pytest.fail("Startup verification must never execute inference")
     monkeypatch.setattr(native, "run_group", unexpected)
-    return {"model": vad_model, "binary": vad_cli, "provenance": provenance, "calls": calls,
+    return {"model": vad_model, "binary": vad_cli, "provenance": provenance,
             "record": record, "hashes": hashes}
 
 
@@ -61,7 +59,6 @@ async def test_a_missing_or_different_vad_model_refuses_whisper_requests_not_the
     else:
         installed["model"].write_bytes(b"x")
     async with native.lifespan(native.app):
-        assert installed["calls"] == [True]
         expected = "model_not_installed" if tamper == "model_missing" else "model_not_verified"
         assert native._file_problem(installed["model"]) == expected
         with pytest.raises(native.LocalModelError) as refused:
@@ -75,7 +72,7 @@ async def test_a_missing_or_different_vad_model_refuses_whisper_requests_not_the
     "binary_missing", "binary_hash", "binary_not_executable",
     "provenance_missing", "provenance_hash", "provenance_legacy", "manifest",
 ])
-async def test_vad_assets_fail_closed_before_object_store_initialization(installed, tamper):
+async def test_vad_assets_fail_closed_at_startup(installed, tamper):
     if tamper.endswith("missing"):
         installed[tamper.removesuffix("_missing")].unlink()
     elif tamper in {"model_hash", "binary_hash"}:
@@ -100,15 +97,12 @@ async def test_vad_assets_fail_closed_before_object_store_initialization(install
     with pytest.raises(RuntimeError, match="asset verification failed"):
         async with native.lifespan(native.app):
             pytest.fail("Invalid VAD assets must prevent startup")
-    assert installed["calls"] == []
 
 
 @pytest.mark.asyncio
 async def test_vad_verified_startup_does_not_run_inference(installed):
     async with native.lifespan(native.app):
-        assert installed["calls"] == [True]
-        assert native.s3_client is not None
-    assert native.s3_client is None
+        assert native._file_problem(installed["model"]) is None
 
 
 @pytest.mark.asyncio
@@ -117,7 +111,7 @@ async def test_explicit_off_works_with_enriched_provenance_and_without_vad_asset
     installed["model"].unlink()
     installed["binary"].unlink()
     async with native.lifespan(native.app):
-        assert installed["calls"] == [True]
+        pass  # startup completes
 
 
 def test_only_explicit_installer_upgrade_accepts_legacy_provenance(installed):

@@ -29,7 +29,7 @@ from app.infra.http_errors import (
 
 GIB = 1024**3
 DEFAULT_MAX_UPLOAD_BYTES = 4 * GIB
-# One S3 PUT carries at most 5 GiB and the store adapter does not use multipart upload.
+# The largest MAX_UPLOAD_BYTES accepted.
 MAX_CONFIGURABLE_UPLOAD_BYTES = 5 * GIB
 SNIFF_BYTES = 16
 

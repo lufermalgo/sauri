@@ -12,7 +12,6 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from app.infra.ensure_bucket import ensure_bucket
 from app.infra.object_store import create_object_store
 from app.infra.object_store_fs import FilesystemObjectStore
 
@@ -179,25 +178,22 @@ async def test_bounded_reads_enforce_size_and_deadline(tmp_path: Path) -> None:
     assert await store.get_bounded(KEY, 0, time.monotonic() + 10) == b""
 
 
-def test_factory_and_ensure_root_do_not_initialize_s3(monkeypatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("OBJECT_STORE_KIND", "filesystem")
-    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path / "recordings"))
-    with patch("boto3.client", side_effect=AssertionError("S3 must not be initialized")):
-        ensure_bucket()
-        ensure_bucket()
-        store = create_object_store()
-    assert isinstance(store, FilesystemObjectStore)
-    assert store.root.is_dir()
-
-
-def test_factory_defaults_to_s3(monkeypatch) -> None:
+def test_factory_builds_the_filesystem_store_by_default(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.delenv("OBJECT_STORE_KIND", raising=False)
-    monkeypatch.setenv("OBJECT_STORE_ENDPOINT", "http://storage.invalid")
-    monkeypatch.setenv("OBJECT_STORE_BUCKET", "test")
-    with patch("app.infra.secrets.object_store_credentials", return_value=("test", "test")), \
-            patch("app.infra.object_store_s3.S3ObjectStore") as constructor:
-        assert create_object_store() is constructor.return_value
-    constructor.assert_called_once()
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path / "recordings"))
+    store = create_object_store()
+    assert isinstance(store, FilesystemObjectStore)
+    assert store.root == (tmp_path / "recordings").resolve()
+    monkeypatch.setenv("OBJECT_STORE_KIND", "filesystem")
+    assert isinstance(create_object_store(), FilesystemObjectStore)
+
+
+@pytest.mark.parametrize("kind", ["s3", "minio", ""])
+def test_factory_refuses_any_other_kind(monkeypatch, tmp_path: Path, kind: str) -> None:
+    monkeypatch.setenv("OBJECT_STORE_KIND", kind)
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path / "recordings"))
+    with pytest.raises(ValueError, match="Unsupported OBJECT_STORE_KIND"):
+        create_object_store()
 
 
 async def test_cancelled_writer_is_reaped_without_publishing_or_leaving_parts(tmp_path: Path) -> None:

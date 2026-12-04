@@ -16,7 +16,6 @@ import time
 from collections.abc import Iterator
 from contextlib import nullcontext
 from dataclasses import replace
-from io import BytesIO
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
@@ -46,11 +45,6 @@ from app.engines import capability_matrix  # noqa: E402
 
 SECRET_REF = "sauri/owner-1/provider-1"
 AUDIO_REF = "synthetic/recording.wav"
-
-
-class SyntheticS3:
-    def get_object(self, **kwargs: Any) -> dict[str, Any]:
-        return {"Body": BytesIO(b"synthetic audio")}
 
 
 class Gateway:
@@ -102,8 +96,10 @@ def gateway(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Gateway:
     monkeypatch.setattr(native, "ENGINE_TOKEN_PATH", token_path)
     monkeypatch.setattr(native, "RECORDING_CAPABILITY_KEY_PATH", key_path)
     monkeypatch.setattr(native, "MINIO_AUDIO_PREFIX", "synthetic/")
-    monkeypatch.setattr(native, "MINIO_BUCKET", "synthetic-bucket")
-    monkeypatch.setattr(native, "s3_client", SyntheticS3())
+    recordings = tmp_path / "recordings-folder"
+    (recordings / "synthetic").mkdir(parents=True)
+    (recordings / "synthetic" / "recording.wav").write_bytes(b"synthetic audio")
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(recordings))
     monkeypatch.setattr(native, "secret_store", store)
     monkeypatch.setattr(native, "KeepAwake", nullcontext)
     monkeypatch.setattr(native.tempfile, "tempdir", str(tmp_path))

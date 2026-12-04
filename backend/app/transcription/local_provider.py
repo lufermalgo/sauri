@@ -50,7 +50,7 @@ def _provider_error(response: httpx.Response) -> ProviderError | None:
 
 
 class LocalProvider(ASREngine):
-    """Local ASREngine for native whisper.cpp or container faster-whisper.
+    """Local ASREngine: the native ASR engine (whisper.cpp or Parakeet).
 
     Sends the audio reference to the local service for processing without
     the data ever leaving sauri's own infrastructure.

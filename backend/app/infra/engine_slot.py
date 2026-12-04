@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 logger = logging.getLogger(__name__)
 
-# RabbitMQ must retain its default consumer_timeout (1800000 ms) or higher.
+# The PostgreSQL queue leases each delivery for this long (queue_postgres.VISIBILITY_SECONDS).
 # Per delivery: 120 s slot wait + 1200 s hard inference limit = 1320 s < 1800 s;
 # the remaining 480 s is reserved for SQL, confirmed publication and acknowledgement.
 BROKER_CONSUMER_TIMEOUT_S = 1800.0

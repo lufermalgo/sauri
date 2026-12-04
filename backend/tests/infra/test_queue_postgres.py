@@ -26,7 +26,6 @@ from alembic import command
 from app.infra.models import JobMessage
 from app.infra.queue import DeferDelivery, create_job_queue
 from app.infra.queue_postgres import PostgresJobQueue
-from app.infra.queue_rabbitmq import RabbitMQJobQueue
 from app.worker import stop_gracefully
 
 BACKEND = Path(__file__).resolve().parents[2]
@@ -342,17 +341,20 @@ async def test_migration_roundtrip_and_schema(pg_url: str) -> None:
         await queue.disconnect()
 
 
-def test_factory_defaults_to_rabbitmq_and_selects_postgres(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("QUEUE_KIND", raising=False)
-    monkeypatch.delenv("QUEUE_BROKER_PASSWORD_FILE", raising=False)
-    monkeypatch.setenv("QUEUE_BROKER_URL", "amqp://synthetic:synthetic@127.0.0.1/")
-    assert isinstance(create_job_queue(), RabbitMQJobQueue)
-    monkeypatch.setenv("QUEUE_KIND", "postgres")
+@pytest.mark.parametrize("kind", [None, "postgres"])
+def test_factory_builds_the_postgres_queue_by_default(monkeypatch: pytest.MonkeyPatch, kind: str | None) -> None:
+    if kind is None:
+        monkeypatch.delenv("QUEUE_KIND", raising=False)
+    else:
+        monkeypatch.setenv("QUEUE_KIND", kind)
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://synthetic:synthetic@127.0.0.1/sauri_qa_unused")
     monkeypatch.delenv("DATABASE_PASSWORD_FILE", raising=False)
-    monkeypatch.delenv("QUEUE_BROKER_URL")
     assert isinstance(create_job_queue(), PostgresJobQueue)
-    monkeypatch.setenv("QUEUE_KIND", "unknown")
+
+
+@pytest.mark.parametrize("kind", ["rabbitmq", "unknown", ""])
+def test_factory_refuses_any_other_kind(monkeypatch: pytest.MonkeyPatch, kind: str) -> None:
+    monkeypatch.setenv("QUEUE_KIND", kind)
     with pytest.raises(ValueError, match="Unsupported QUEUE_KIND"):
         create_job_queue()
 
@@ -471,7 +473,7 @@ async def test_lease_deadline_cancels_slow_handler_before_another_delivery(
     ("transcribe", None, 3), ("diarize", None, 3), ("diarize", "0", 0),
     ("summarize", None, 1), ("summarize", "2", 2),
 ])
-async def test_topic_retry_policy_matches_rabbitmq(
+async def test_topic_retry_policy_per_topic(
     pg_url: str, monkeypatch: pytest.MonkeyPatch, topic: str, override: str | None, expected: int,
 ) -> None:
     env = {"transcribe": "ASR_MAX_RETRIES", "diarize": "DIARIZATION_MAX_RETRIES", "summarize": "SUMMARIZE_MAX_RETRIES"}

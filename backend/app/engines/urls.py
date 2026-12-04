@@ -21,7 +21,7 @@ from app.auth.local import api_port
 MAX_URL_CHARS: Final = 2048
 RESOLVE_TIMEOUT_S: Final = 3.0
 
-# Database, broker and object store of the development stack; the API's own block is derived from its port.
+# Well-known local database, message-broker and object-store ports; the API's own block is derived from its port.
 _INFRA_PORTS: Final = frozenset({5432, 5672, 15672, 9000, 9001})
 # The block after the API port: speech, speakers and summary engines, llama-server, host service.
 _BLOCK_SIZE: Final = 6

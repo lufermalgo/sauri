@@ -43,11 +43,6 @@ jobs:
     name: Backend lint and tests
     # 24.04 carries PostgreSQL 16, the major version the app ships, for the disposable test cluster.
     runs-on: ubuntu-24.04
-    env:
-      OBJECT_STORE_ENDPOINT: http://127.0.0.1:9000
-      OBJECT_STORE_BUCKET: sauri-playback-${{ github.run_id }}
-      MINIO_ROOT_USER: sauri-ci-${{ github.run_id }}
-      PLAYBACK_TEST_FRONTEND_ORIGIN: http://localhost:5173
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -59,61 +54,6 @@ jobs:
           python-version: "3.11"
       - name: Install backend dependencies
         run: python -m pip install -e "./backend[dev]"
-      - name: Generate disposable object-store password
-        run: |
-          MINIO_ROOT_PASSWORD="$(openssl rand -hex 32)"
-          echo "::add-mask::$MINIO_ROOT_PASSWORD"
-          echo "MINIO_ROOT_PASSWORD=$MINIO_ROOT_PASSWORD" >> "$GITHUB_ENV"
-      - name: Start disposable S3-compatible object store
-        run: >-
-          docker run --detach --name sauri-ci-object-store --publish 127.0.0.1:9000:9000
-          --env MINIO_ROOT_USER
-          --env MINIO_ROOT_PASSWORD
-          rustfs/rustfs@sha256:9ca9559533b537d10482fe923288b676ad08f92a7069d9a17327fbae3cab688b
-      - name: Wait for object store and configure the disposable bucket
-        run: |
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent "$OBJECT_STORE_ENDPOINT/minio/health/ready"; then
-              break
-            fi
-            if [ "$attempt" -eq 30 ]; then
-              echo "S3-compatible object store did not become ready" >&2
-              exit 1
-            fi
-            sleep 2
-          done
-          python - <<'PY'
-          import os
-
-          import boto3
-          from botocore.config import Config
-
-          client = boto3.client(
-              "s3",
-              endpoint_url=os.environ["OBJECT_STORE_ENDPOINT"],
-              aws_access_key_id=os.environ["MINIO_ROOT_USER"],
-              aws_secret_access_key=os.environ["MINIO_ROOT_PASSWORD"],
-              config=Config(signature_version="s3v4"),
-          )
-          bucket = os.environ["OBJECT_STORE_BUCKET"]
-          client.create_bucket(Bucket=bucket)
-          client.put_bucket_cors(
-              Bucket=bucket,
-              CORSConfiguration={
-                  "CORSRules": [
-                      {
-                          "AllowedHeaders": ["range"],
-                          "AllowedMethods": ["GET"],
-                          "AllowedOrigins": [
-                              os.environ["PLAYBACK_TEST_FRONTEND_ORIGIN"]
-                          ],
-                          "ExposeHeaders": ["Content-Range", "Accept-Ranges"],
-                          "MaxAgeSeconds": 300,
-                      }
-                  ]
-              },
-          )
-          PY
       - name: "Public-safe content (no real home paths or credentials)"
         working-directory: .
         run: python scripts/dev/check_private_terms.py
@@ -128,12 +68,6 @@ jobs:
           mypy app alembic engine-common
           mypy host-engine
           mypy llm-engine
-      - name: "Live MinIO playback test (pytest) - issue #505"
-        working-directory: backend
-        run: >-
-          pytest
-          tests/meetings/test_playback_storage_integration.py::test_signed_playback_source_supports_range_and_frontend_cors
-          -q
       - name: Install ffmpeg, PostgreSQL 16 and the speaker engine's ONNX dependencies
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q ffmpeg postgresql-16

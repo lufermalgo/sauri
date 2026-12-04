@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
@@ -132,12 +133,9 @@ async def test_rename_requires_authentication(api_client: AsyncClient) -> None:
 
 @pytest.mark.asyncio
 async def test_delete_204_removes_the_meeting(
-    api_client: AsyncClient, api_db_url: str, monkeypatch: pytest.MonkeyPatch
+    api_client: AsyncClient, api_db_url: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
-    monkeypatch.setenv("OBJECT_STORE_ENDPOINT", "http://localhost:1")
-    monkeypatch.setenv("OBJECT_STORE_BUCKET", "test-bucket")
-    monkeypatch.setenv("MINIO_ROOT_USER", "test")
-    monkeypatch.setenv("MINIO_ROOT_PASSWORD", "test")
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path))
 
     meeting_id = str(uuid.uuid4())
     await _create_meeting(api_db_url, meeting_id)
@@ -172,16 +170,13 @@ async def test_delete_requires_authentication(api_client: AsyncClient) -> None:
 
 @pytest.mark.asyncio
 async def test_delete_with_full_diarization_does_not_violate_fk(
-    api_client: AsyncClient, api_db_url: str, monkeypatch: pytest.MonkeyPatch
+    api_client: AsyncClient, api_db_url: str, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
     """A Meeting with Transcript + Diarization + Speaker + SpeakerAssignment +
     SessionRecording must be deletable without violating the FKs that lack
     ondelete=CASCADE (diarizations.meeting_id, diarizations.transcript_id,
     speaker_assignments.turn_id)."""
-    monkeypatch.setenv("OBJECT_STORE_ENDPOINT", "http://localhost:1")
-    monkeypatch.setenv("OBJECT_STORE_BUCKET", "test-bucket")
-    monkeypatch.setenv("MINIO_ROOT_USER", "test")
-    monkeypatch.setenv("MINIO_ROOT_PASSWORD", "test")
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(tmp_path))
 
     meeting_id = str(uuid.uuid4())
     transcript_id = str(uuid.uuid4())

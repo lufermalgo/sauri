@@ -1,8 +1,8 @@
 """Integration tests for the speaker-identification (diarization) module.
 
 # Feature: speaker-identification
-Tasks: 15.1, 15.2, 15.4
-Validates: Requirements 1.1, 1.2, 1.7, 1.8, 4.1, 4.3, 10.2
+Tasks: 15.1, 15.4
+Validates: Requirements 1.1, 1.2, 4.1, 4.3
 
 NOTE: The mocks/simulated transports here act ONLY within tests to isolate
 I/O boundaries (queue, engine, network). Production code is 100% real.
@@ -22,7 +22,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.diarization.worker import start_worker
 from app.infra.models import Meeting, SessionRecording
-from app.infra.queue_rabbitmq import _message_signature
 
 
 def _create_recording_for_meeting(meeting_id: str) -> SessionRecording:
@@ -181,123 +180,6 @@ class TestDiarizationMessagePublication:
             c for c in mock_queue.publish.call_args_list if c[0][0] == "diarize"
         ]
         assert len(diarize_publications) == 0
-
-
-# ---------------------------------------------------------------------------
-# Task 15.2 — ack/nack and retries bounded by DIARIZATION_MAX_RETRIES
-# Validates: Requirements 1.7, 1.8, 10.2
-# ---------------------------------------------------------------------------
-
-
-class TestDiarizeAckNackRetries:
-    """Integration with RabbitMQJobQueue: ack on success, nack on failure, retries."""
-
-    @pytest.mark.asyncio
-    @patch.dict(
-        os.environ,
-        {"QUEUE_MESSAGE_SIGNING_KEY": "qa-synthetic-signing-key-32bytes-minimum"},
-        clear=False,
-    )
-    async def test_ack_after_success(self) -> None:
-        """Successful handler -> ack (Req 1.7)."""
-        import json
-
-        from app.infra.queue_rabbitmq import RabbitMQJobQueue
-
-        queue = RabbitMQJobQueue("amqp://guest:guest@localhost/")
-        queue._dlx_exchange = None
-
-        async def ok_handler(_msg: Any) -> None:
-            return None
-
-        mock_message = AsyncMock()
-        mock_message.body = json.dumps({"meeting_id": "abc"}).encode()
-        mock_message.headers = {
-            "x-sauri-signature": _message_signature("diarize", mock_message.body)
-        }
-        mock_message.ack = AsyncMock()
-        mock_message.nack = AsyncMock()
-
-        queue._channel = AsyncMock()
-        queue._channel.is_closed = False
-        mock_queue_obj = AsyncMock()
-        queue._channel.declare_queue.return_value = mock_queue_obj
-
-        captured: dict[str, Any] = {}
-
-        async def capture_consume(cb: Any) -> None:
-            captured["cb"] = cb
-
-        mock_queue_obj.consume = capture_consume
-
-        await queue.subscribe("diarize", ok_handler)
-        await captured["cb"](mock_message)
-
-        mock_message.ack.assert_awaited_once()
-        mock_message.nack.assert_not_called()
-
-    @pytest.mark.asyncio
-    async def test_nack_after_exception_with_diarization_retries(self) -> None:
-        """Handler raising an exception -> republishes with the counter +1 and acks while retries remain
-        (Req 1.8, 10.2).
-
-        Doesn't use nack(requeue=True): with no DLX configured that requeues
-        the same message with no trace of retries, causing an infinite loop
-        (a real bug that was observed). Instead a copy is republished with
-        x-sauri-retries incremented and the original message is acked.
-        """
-        import json
-
-        from app.infra.queue_rabbitmq import RabbitMQJobQueue
-
-        with patch.dict(
-            os.environ,
-            {
-                "DIARIZATION_MAX_RETRIES": "3",
-                "QUEUE_MESSAGE_SIGNING_KEY": "qa-synthetic-signing-key-32bytes-minimum",
-            },
-            clear=False,
-        ):
-            queue = RabbitMQJobQueue("amqp://guest:guest@localhost/")
-            queue._dlx_exchange = None
-
-            async def failing_handler(_msg: Any) -> None:
-                raise RuntimeError("engine failure")
-
-            mock_message = AsyncMock()
-            mock_message.body = json.dumps({"meeting_id": "abc"}).encode()
-            mock_message.headers = {
-                "x-sauri-signature": _message_signature("diarize", mock_message.body)
-            }  # 0 previous retries
-            mock_message.content_type = "application/json"
-            mock_message.ack = AsyncMock()
-            mock_message.nack = AsyncMock()
-
-            queue._channel = AsyncMock()
-            queue._channel.is_closed = False
-            mock_queue_obj = AsyncMock()
-            queue._channel.declare_queue.return_value = mock_queue_obj
-            from pamqp.commands import Basic
-
-            queue._channel.default_exchange.publish = AsyncMock(return_value=Basic.Ack())
-
-            captured: dict[str, Any] = {}
-
-            async def capture_consume(cb: Any) -> None:
-                captured["cb"] = cb
-
-            mock_queue_obj.consume = capture_consume
-
-            await queue.subscribe("diarize", failing_handler)
-            await captured["cb"](mock_message)
-
-            # 0 < 3 retries -> republishes with x-sauri-retries=1 and acks the original
-            mock_message.nack.assert_not_called()
-            mock_message.ack.assert_awaited_once()
-            queue._channel.default_exchange.publish.assert_awaited_once()
-            published_message, kwargs = queue._channel.default_exchange.publish.call_args
-            assert kwargs["routing_key"] == "diarize"
-            assert published_message[0].headers["x-sauri-retries"] == 1
 
 
 # ---------------------------------------------------------------------------

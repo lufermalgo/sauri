@@ -9,7 +9,6 @@ import sys
 import uuid
 from datetime import datetime, timezone
 
-import boto3
 from sqlalchemy import select
 
 from app.auth.passwords import hash_password
@@ -41,10 +40,6 @@ async def main():
                         name=f"Synthetic {label}", password_hash=hash_password("synthetic-only-password"),
                         is_sales=True, created_at=now(),
                     ))
-            client = boto3.client("s3", endpoint_url=os.environ["OBJECT_STORE_ENDPOINT"],
-                aws_access_key_id=os.environ["MINIO_ROOT_USER"],
-                aws_secret_access_key=os.environ["MINIO_ROOT_PASSWORD"])
-            client.create_bucket(Bucket=os.environ["OBJECT_STORE_BUCKET"])
         elif operation in ("complete", "unavailable", "assets"):
             meeting_id = sys.argv[2]
             async with factory() as session, session.begin():

@@ -1,7 +1,7 @@
-"""Orphaned processing recovers on a real PostgreSQL and a real RabbitMQ (#1166).
+"""Orphaned processing recovers on a real PostgreSQL holding both the data and the job queue (#1166).
 
-Needs disposable services: SAURI_QA_POSTGRES_URL (database name containing ``sauri_qa``) and
-SAURI_QA_RABBITMQ_URL. Skipped otherwise. The queues named transcribe/diarize are deleted before and after.
+Needs a disposable server: SAURI_QA_POSTGRES_URL (database name containing ``sauri_qa``). Skipped otherwise.
+Each test owns a migrated database of its own.
 """
 
 from __future__ import annotations
@@ -14,7 +14,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import aio_pika
 import asyncpg
 import pytest
 from alembic.config import Config
@@ -26,22 +25,20 @@ from sqlalchemy.pool import NullPool
 from alembic import command
 from app.infra.models import Meeting, MeetingProcessingClaim, SessionRecording, StateHistory, Transcript
 from app.infra.orphan_sweeper import OrphanSweeper
-from app.infra.queue_rabbitmq import RabbitMQJobQueue
+from app.infra.queue_postgres import PostgresJobQueue
 from app.transcription.asr_engine import ASRCapabilities, TranscriptionResult, TranscriptionSegment
 from app.transcription.worker import start_worker
 from app.worker import stop_gracefully
 
 BACKEND = Path(__file__).resolve().parents[2]
-TOPICS = ("transcribe", "transcribe.defer", "transcribe.failed", "diarize")
-
 pytestmark = pytest.mark.asyncio
 
 
 @pytest.fixture
 async def factory(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
     raw = os.environ.get("SAURI_QA_POSTGRES_URL")
-    if not raw or not os.environ.get("SAURI_QA_RABBITMQ_URL"):
-        pytest.skip("requires disposable PostgreSQL and RabbitMQ in SAURI_QA_POSTGRES_URL / SAURI_QA_RABBITMQ_URL")
+    if not raw:
+        pytest.skip("requires disposable PostgreSQL in SAURI_QA_POSTGRES_URL")
     url = make_url(raw)
     assert "sauri_qa" in (url.database or ""), "QA database required"
     database = f"sauri_qa_orphans_{uuid.uuid4().hex}"
@@ -51,6 +48,8 @@ async def factory(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[async_sessio
     try:
         await admin.execute(f'CREATE DATABASE "{database}"')
         monkeypatch.setenv("DATABASE_URL", target)
+        monkeypatch.delenv("DATABASE_PASSWORD_FILE", raising=False)
+        monkeypatch.setenv("APP_ENV", "test")
         await asyncio.to_thread(command.upgrade, Config(str(BACKEND / "alembic.ini")), "head")
         engine = create_async_engine(target, poolclass=NullPool)
         yield async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
@@ -62,17 +61,12 @@ async def factory(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[async_sessio
 
 
 @pytest.fixture
-async def broker(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[RabbitMQJobQueue]:
-    monkeypatch.setenv("QUEUE_MESSAGE_SIGNING_KEY", "synthetic-test-key-0123456789abcdef")
+async def broker(
+    factory: async_sessionmaker[AsyncSession], monkeypatch: pytest.MonkeyPatch,
+) -> AsyncIterator[PostgresJobQueue]:
     monkeypatch.setenv("QUEUE_DEFER_SECONDS", "1")
     monkeypatch.setenv("ASR_MAX_RETRIES", "0")
-    url = os.environ["SAURI_QA_RABBITMQ_URL"]
-    connection = await aio_pika.connect_robust(url)
-    async with connection:
-        channel = await connection.channel()
-        for topic in TOPICS:  # deleted, not purged: the app declares the parking queues with its own arguments
-            await channel.queue_delete(topic)
-    queue = RabbitMQJobQueue(url)
+    queue = PostgresJobQueue()  # the per-test database the factory fixture migrated (DATABASE_URL)
     await queue.connect()
     try:
         yield queue
@@ -80,10 +74,6 @@ async def broker(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[RabbitMQJobQu
         await queue.stop_consuming()
         await queue.cancel_in_flight()
         await queue.disconnect()
-        async with await aio_pika.connect_robust(url) as cleanup:
-            channel = await cleanup.channel()
-            for topic in TOPICS:
-                await channel.queue_delete(topic)
 
 
 async def _eventually(check: Callable[[], Awaitable[bool]], timeout_s: float = 20.0) -> None:
@@ -145,7 +135,7 @@ def _transcribed(factory: async_sessionmaker[AsyncSession], meeting_id: object) 
 
 
 async def test_the_2026_11_16_stuck_meeting_resumes_when_its_message_is_redelivered(
-    factory: async_sessionmaker[AsyncSession], broker: RabbitMQJobQueue,
+    factory: async_sessionmaker[AsyncSession], broker: PostgresJobQueue,
 ) -> None:
     # claim_id set, claim_expires_at NULL: exactly what the recreated worker left behind.
     message = await _seed(factory, claim_id=str(uuid.uuid4()), claim_kind="transcription", expires_at=None)
@@ -157,7 +147,7 @@ async def test_the_2026_11_16_stuck_meeting_resumes_when_its_message_is_redelive
 
 
 async def test_a_redelivery_that_meets_a_live_lease_waits_and_is_processed_once_the_lease_lapses(
-    factory: async_sessionmaker[AsyncSession], broker: RabbitMQJobQueue,
+    factory: async_sessionmaker[AsyncSession], broker: PostgresJobQueue,
 ) -> None:
     holder = str(uuid.uuid4())
     message = await _seed(
@@ -181,7 +171,7 @@ async def test_a_redelivery_that_meets_a_live_lease_waits_and_is_processed_once_
 
 
 async def test_a_lost_message_is_republished_by_the_sweeper_and_the_meeting_completes(
-    factory: async_sessionmaker[AsyncSession], broker: RabbitMQJobQueue,
+    factory: async_sessionmaker[AsyncSession], broker: PostgresJobQueue,
 ) -> None:
     message = await _seed(factory, claim_id=None, claim_kind=None, expires_at=None)
     sweeper = OrphanSweeper(factory, broker, orphan_after_s=60, max_attempts=3, backoff_s=0, max_age_s=86400)
@@ -192,7 +182,7 @@ async def test_a_lost_message_is_republished_by_the_sweeper_and_the_meeting_comp
 
 
 async def test_stopping_a_worker_mid_job_gives_the_claim_and_the_message_back_for_the_next_worker(
-    factory: async_sessionmaker[AsyncSession], broker: RabbitMQJobQueue,
+    factory: async_sessionmaker[AsyncSession], broker: PostgresJobQueue,
 ) -> None:
     message = await _seed(factory, claim_id=None, claim_kind=None, expires_at=None)
     slow = _asr(delay_s=30)
@@ -217,7 +207,7 @@ async def test_stopping_a_worker_mid_job_gives_the_claim_and_the_message_back_fo
         assert (await session.get(Meeting, str(message["meeting_id"]))).process_state == "transcribing"  # type: ignore[union-attr]
 
     # The next worker takes the very same message and finishes the job.
-    resumed = RabbitMQJobQueue(os.environ["SAURI_QA_RABBITMQ_URL"])
+    resumed = PostgresJobQueue()
     await resumed.connect()
     try:
         with patch("app.transcription.worker.create_asr_engine", return_value=_asr()):
@@ -228,7 +218,7 @@ async def test_stopping_a_worker_mid_job_gives_the_claim_and_the_message_back_fo
         await resumed.disconnect()
 
 
-def _requeued(queue: RabbitMQJobQueue) -> Callable[[], Awaitable[bool]]:
+def _requeued(queue: PostgresJobQueue) -> Callable[[], Awaitable[bool]]:
     async def check() -> bool:
         return await queue.pending_count("transcribe") == 1
     return check

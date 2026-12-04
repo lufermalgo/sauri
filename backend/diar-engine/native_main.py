@@ -17,9 +17,7 @@ from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any, Literal
 
-import boto3
 import diar_external
-from botocore.config import Config
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
@@ -27,7 +25,6 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 from sauri_engine_common import cancellation
 from sauri_engine_common.audio import NormalizeError, normalize_to_wav
-from sauri_engine_common.credentials import object_store_credentials
 from sauri_engine_common.external.asr_common import AdapterCancelled
 from sauri_engine_common.external.errors import ProviderError
 from sauri_engine_common.keep_awake import KeepAwake, KeepAwakeError
@@ -39,8 +36,6 @@ from sauri_engine_common.secrets import SecretStore
 logger = logging.getLogger("diar-engine-native")
 logging.basicConfig(level=logging.INFO)
 
-MINIO_ENDPOINT = os.environ.get("MINIO_ENDPOINT", "http://localhost:9000")
-MINIO_BUCKET = os.environ.get("MINIO_BUCKET", "sauri-recordings")
 MINIO_AUDIO_PREFIX = os.environ.get("MINIO_AUDIO_PREFIX", "recordings/")
 ENGINE_TOKEN_PATH = Path(
     os.environ.get("SAURI_ENGINE_TOKEN_FILE", Path.home() / ".config" / "sauri" / "engine_token")
@@ -64,7 +59,6 @@ _bearer_scheme = HTTPBearer(auto_error=False)
 _bearer_dependency = Depends(_bearer_scheme)
 
 diarization_pipeline: Any = None
-s3_client: Any = None
 # Host secret store for provider keys; None means the default store (Keychain, else private files).
 secret_store: SecretStore | None = None
 _job_lock = threading.Lock()
@@ -72,27 +66,19 @@ _job_lock = threading.Lock()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Load the speaker pipeline and initialize MinIO without exposing credentials."""
-    global diarization_pipeline, s3_client
+    """Load the speaker pipeline; recordings are read from SAURI_RECORDINGS_DIR."""
+    global diarization_pipeline
+    if not os.environ.get("SAURI_RECORDINGS_DIR"):
+        raise RuntimeError("SAURI_RECORDINGS_DIR must name the recordings folder")
     watch_stdin_for_shutdown()
     try:
         with KeepAwake():
             diarization_pipeline = _load_coreml_pipeline() if USE_COREML else _load_onnx_pipeline()
     except Exception as exc:
         raise RuntimeError("Unable to initialize native diarization pipeline") from exc
-    if not os.environ.get("SAURI_RECORDINGS_DIR"):
-        access_key, secret_key = object_store_credentials()
-        s3_client = boto3.client(
-            "s3",
-            endpoint_url=MINIO_ENDPOINT,
-            aws_access_key_id=access_key,
-            aws_secret_access_key=secret_key,
-            config=Config(signature_version="s3v4"),
-        )
     logger.info("Native diarization initialized (model=%s, device=%s)", MODEL_ID, MODEL_DEVICE)
     yield
     diarization_pipeline = None
-    s3_client = None
 
 
 def _load_coreml_pipeline() -> Any:
@@ -203,19 +189,11 @@ def _require_recording_capability(audio_ref: str, capability: str | None) -> Non
 
 
 def _download_audio(audio_ref: str) -> str:
-    if root := os.environ.get("SAURI_RECORDINGS_DIR"):
-        return str(local_media_path(Path(root), audio_ref))
-    if s3_client is None:
-        raise RuntimeError("Object store is not initialized")
-    with tempfile.NamedTemporaryFile(delete=False, suffix=Path(audio_ref).suffix) as temp:
-        audio_path = temp.name
-    try:
-        s3_client.download_file(MINIO_BUCKET, audio_ref, audio_path)
-    except Exception as exc:
-        with suppress(OSError):
-            os.unlink(audio_path)
-        raise RuntimeError("Audio download failed") from exc
-    return audio_path
+    """The recording's own file in the recordings folder: read in place, never copied or deleted."""
+    root = os.environ.get("SAURI_RECORDINGS_DIR")
+    if not root:
+        raise RuntimeError("Recordings folder is not configured")
+    return str(local_media_path(Path(root), audio_ref))
 
 
 def _run_diarization(audio_path: str) -> tuple[list[Segment], int]:
@@ -281,7 +259,7 @@ async def _diarize_external(
     request: DiarizeRequest, http_request: Request, route: Route
 ) -> DiarizeResponse | JSONResponse:
     """Run an external route; the answer has the same v2 body as a local run (``device`` is ``remote``)."""
-    if s3_client is None and not os.environ.get("SAURI_RECORDINGS_DIR"):
+    if not os.environ.get("SAURI_RECORDINGS_DIR"):
         raise HTTPException(status_code=503, detail="Engine not initialized")
     cancel = asyncio.Event()
     watcher = asyncio.create_task(diar_external.watch_disconnect(http_request.is_disconnected, cancel))
@@ -320,54 +298,48 @@ async def _run_external(request: DiarizeRequest, route: Route, cancel: asyncio.E
     def left() -> float:
         return max(deadline - time.monotonic(), 1.0)
 
-    audio_path: str | None = None
-    try:
-        with KeepAwake(), tempfile.TemporaryDirectory(prefix="sauri-diar-") as temporary:
-            started = time.monotonic()
-            audio_path = await run_in_threadpool(_download_audio, request.audio_ref)
-            download_ms = round((time.monotonic() - started) * 1000)
-            if cancel.is_set():
-                raise AdapterCancelled
-            wav_path = Path(temporary) / "audio.wav"
-            report = await run_in_threadpool(
-                lambda: normalize_to_wav(Path(audio_path or ""), wav_path, timeout_s=min(300, left()))
-            )
-            outcome = await diar_external.diarize_external(
-                http=SafeHttp(max_response_bytes=diar_external.MAX_PROVIDER_RESPONSE_BYTES),
-                route=route,
-                secret=secret,
-                wav=wav_path,
-                cancel=cancel,
-                deadline_s=left(),
-                allow_local=diar_external.allow_local_providers(),
-            )
-            # The local contract has no zero-length segment: drop and count them, as Senko's wrapper does.
-            kept = [s for s in outcome.result.segments if s.end_ms > s.start_ms]
-            segments = [Segment(speaker=s.raw_label, start_ms=s.start_ms, end_ms=s.end_ms) for s in kept]
-            diagnostics = outcome.result.diagnostics
-            return DiarizeResponse(
-                segments=segments,
-                speaker_count=len({s.speaker for s in segments}),
-                engine=EngineInfo(name=route.kind, model=route.model, device="remote"),
-                diagnostics={
-                    "audio_ms": report.audio_ms,
-                    "dropped_segments": len(outcome.result.segments) - len(kept),
-                    "external": {
-                        "parts": outcome.parts, "dropped_ms": outcome.dropped_ms,
-                        "bitrate_bps": outcome.bitrate_bps,
-                        "remote_deleted": diagnostics.get("remote_deleted"),
-                        "label_policy": diagnostics.get("label_policy"),
-                        "speaker_count_per_part": diagnostics.get("speaker_count_per_part"),
-                        "timing_repaired": diagnostics.get("timing_repaired"),
-                    },
-                    "stage_ms": {"download": download_ms, "normalize": round(report.seconds * 1000),
-                                 "prepare": outcome.prepare_ms, "provider": outcome.provider_ms},
+    with KeepAwake(), tempfile.TemporaryDirectory(prefix="sauri-diar-") as temporary:
+        started = time.monotonic()
+        audio_path = await run_in_threadpool(_download_audio, request.audio_ref)
+        download_ms = round((time.monotonic() - started) * 1000)
+        if cancel.is_set():
+            raise AdapterCancelled
+        wav_path = Path(temporary) / "audio.wav"
+        report = await run_in_threadpool(
+            lambda: normalize_to_wav(Path(audio_path), wav_path, timeout_s=min(300, left()))
+        )
+        outcome = await diar_external.diarize_external(
+            http=SafeHttp(max_response_bytes=diar_external.MAX_PROVIDER_RESPONSE_BYTES),
+            route=route,
+            secret=secret,
+            wav=wav_path,
+            cancel=cancel,
+            deadline_s=left(),
+            allow_local=diar_external.allow_local_providers(),
+        )
+        # The local contract has no zero-length segment: drop and count them, as Senko's wrapper does.
+        kept = [s for s in outcome.result.segments if s.end_ms > s.start_ms]
+        segments = [Segment(speaker=s.raw_label, start_ms=s.start_ms, end_ms=s.end_ms) for s in kept]
+        diagnostics = outcome.result.diagnostics
+        return DiarizeResponse(
+            segments=segments,
+            speaker_count=len({s.speaker for s in segments}),
+            engine=EngineInfo(name=route.kind, model=route.model, device="remote"),
+            diagnostics={
+                "audio_ms": report.audio_ms,
+                "dropped_segments": len(outcome.result.segments) - len(kept),
+                "external": {
+                    "parts": outcome.parts, "dropped_ms": outcome.dropped_ms,
+                    "bitrate_bps": outcome.bitrate_bps,
+                    "remote_deleted": diagnostics.get("remote_deleted"),
+                    "label_policy": diagnostics.get("label_policy"),
+                    "speaker_count_per_part": diagnostics.get("speaker_count_per_part"),
+                    "timing_repaired": diagnostics.get("timing_repaired"),
                 },
-            )
-    finally:
-        if audio_path is not None and not os.environ.get("SAURI_RECORDINGS_DIR"):
-            with suppress(OSError):
-                os.unlink(audio_path)
+                "stage_ms": {"download": download_ms, "normalize": round(report.seconds * 1000),
+                             "prepare": outcome.prepare_ms, "provider": outcome.provider_ms},
+            },
+        )
 
 
 def _diarize_serialized(audio_ref: str) -> DiarizeResponse:
@@ -380,7 +352,6 @@ def _diarize_serialized(audio_ref: str) -> DiarizeResponse:
 
 
 def _diarize_audio(audio_ref: str) -> DiarizeResponse:
-    audio_path: str | None = None
     wav_path: Path | None = None
     try:
         with KeepAwake():
@@ -391,11 +362,8 @@ def _diarize_audio(audio_ref: str) -> DiarizeResponse:
             except Exception as exc:
                 raise HTTPException(status_code=500, detail="Audio download failed") from exc
             download_ms = round((time.monotonic() - started) * 1000)
-            if os.environ.get("SAURI_RECORDINGS_DIR"):
-                with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as normalized:
-                    wav_path = Path(normalized.name)
-            else:
-                wav_path = Path(audio_path + ".wav")
+            with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as normalized:
+                wav_path = Path(normalized.name)
             try:
                 report = normalize_to_wav(Path(audio_path), wav_path)
             except NormalizeError as exc:
@@ -421,11 +389,9 @@ def _diarize_audio(audio_ref: str) -> DiarizeResponse:
     except KeepAwakeError as exc:
         raise HTTPException(status_code=503, detail="keep_awake_failed") from exc
     finally:
-        temporary_audio = None if os.environ.get("SAURI_RECORDINGS_DIR") else audio_path
-        for path in (temporary_audio, wav_path):
-            if path is not None:
-                with suppress(OSError):
-                    os.unlink(path)
+        if wav_path is not None:
+            with suppress(OSError):
+                os.unlink(wav_path)
 
 
 @app.get("/health")

@@ -26,14 +26,13 @@ import tempfile
 import threading
 import time
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Literal
 
 import asr_external
 import asr_parakeet
-import boto3
 from asr_assets import file_problem, vad_cli_path, vad_model_path, verify_runtime
 from asr_config import (
     chunk_ms,
@@ -49,7 +48,6 @@ from asr_config import (
 from asr_diagnostics import diagnostic_tail, whisper_load_failed
 from asr_prompt import DEFAULT_PROMPT, DEFAULT_PROMPT_LANGUAGE, vocabulary_prompt
 from asr_vad import align_chunks, cut_wav, group_chunks, parse_vad
-from botocore.config import Config
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
@@ -57,7 +55,6 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, field_validator
 from sauri_engine_common import cancellation
 from sauri_engine_common.audio import NormalizeError, normalize_to_wav
-from sauri_engine_common.credentials import object_store_credentials
 from sauri_engine_common.custom_models import is_custom_id
 from sauri_engine_common.external.asr_common import AdapterCancelled
 from sauri_engine_common.external.audio_prep import vad_cli_runner
@@ -82,8 +79,6 @@ from whisper_words import NoSpeechError, NoWordTimestampsError, WordsResult, wor
 logger = logging.getLogger("asr-engine-native")
 logging.basicConfig(level=logging.INFO)
 
-MINIO_ENDPOINT = os.environ.get("MINIO_ENDPOINT", "http://localhost:9000")
-MINIO_BUCKET = os.environ.get("MINIO_BUCKET", "sauri-recordings")
 MINIO_AUDIO_PREFIX = os.environ.get("MINIO_AUDIO_PREFIX", "recordings/")
 ENGINE_TOKEN_PATH = Path(
     os.environ.get("SAURI_ENGINE_TOKEN_FILE", Path.home() / ".config" / "sauri" / "engine_token")
@@ -106,7 +101,6 @@ _job_lock = threading.Lock()
 _bearer_scheme = HTTPBearer(auto_error=False)
 _bearer_dependency = Depends(_bearer_scheme)
 
-s3_client: Any = None
 # Built-in whisper.cpp files (model, voice detector) present at startup that are not the pinned ones.
 _unverified_files: set[Path] = set()
 # Host secret store for provider keys; None means the default store (Keychain, else private files).
@@ -115,8 +109,7 @@ secret_store: SecretStore | None = None
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Check local inference assets and initialize object storage."""
-    global s3_client
+    """Check local inference assets and the recordings folder."""
     watch_stdin_for_shutdown()
     default_language()
     server_budget()
@@ -133,21 +126,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise RuntimeError("Native ASR asset verification failed") from exc
     if not os.environ.get("SAURI_RECORDINGS_DIR"):
-        access_key, secret_key = object_store_credentials()
-        s3_client = boto3.client(
-            "s3",
-            endpoint_url=MINIO_ENDPOINT,
-            aws_access_key_id=access_key,
-            aws_secret_access_key=secret_key,
-            config=Config(signature_version="s3v4", connect_timeout=min(5, server_budget() / 100),
-                          read_timeout=min(5, server_budget() / 100),
-                          retries={"max_attempts": 0}),
-        )
+        raise RuntimeError("SAURI_RECORDINGS_DIR must name the recordings folder")
     logger.info("Native ASR initialized (model=%s, parakeet_ready=%s)", MODEL_ID, _parakeet_default() is not None)
     threading.Thread(target=_warm_parakeet, name="parakeet-warm", daemon=True).start()
     yield
     kill_helpers()  # no whisper-cli or VAD process may outlive the engine
-    s3_client = None
 
 
 def _whisper_files() -> list[tuple[str, Path]]:
@@ -307,33 +290,12 @@ def _require_recording_capability(audio_ref: str, capability: str | None) -> Non
 
 
 def _download_audio(audio_ref: str, deadline: float) -> str:
-    if root := os.environ.get("SAURI_RECORDINGS_DIR"):
-        remaining(deadline)
-        return str(local_media_path(Path(root), audio_ref))
-    if s3_client is None:
-        raise RuntimeError("Object store is not initialized")
-    suffix = Path(audio_ref).suffix
-    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as temp:
-        audio_path = temp.name
-    try:
-        remaining(deadline)
-        body = s3_client.get_object(Bucket=MINIO_BUCKET, Key=audio_ref)["Body"]
-        try:
-            with open(audio_path, "wb") as output:
-                while True:
-                    # The client's read_timeout bounds each read; this bounds the whole download.
-                    remaining(deadline)
-                    chunk = body.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    output.write(chunk)
-        finally:
-            body.close()
-    except Exception as exc:
-        with suppress(OSError):
-            os.unlink(audio_path)
-        raise RuntimeError("Audio download failed") from exc
-    return audio_path
+    """The recording's own file in the recordings folder: read in place, never copied or deleted."""
+    root = os.environ.get("SAURI_RECORDINGS_DIR")
+    if not root:
+        raise RuntimeError("Recordings folder is not configured")
+    remaining(deadline)
+    return str(local_media_path(Path(root), audio_ref))
 
 
 def _initial_prompt(language: str) -> tuple[str | None, bool]:
@@ -468,7 +430,7 @@ async def transcribe(
         raise HTTPException(status_code=422, detail=error.reason or "route_malformed") from None
     if provider_route is not None:
         return await _transcribe_external(request, http_request, provider_route)
-    if s3_client is None and not os.environ.get("SAURI_RECORDINGS_DIR"):
+    if not os.environ.get("SAURI_RECORDINGS_DIR"):
         raise HTTPException(status_code=503, detail="Engine not initialized")
     try:
         selection = await run_in_threadpool(_select_engine, route, request.language)
@@ -529,7 +491,7 @@ async def _transcribe_external(
     request: TranscribeRequest, http_request: Request, route: Route
 ) -> TranscribeResponse | JSONResponse:
     """Run an external route; the answer has the same v2 body as a local run (``device`` is ``remote``)."""
-    if s3_client is None and not os.environ.get("SAURI_RECORDINGS_DIR"):
+    if not os.environ.get("SAURI_RECORDINGS_DIR"):
         raise HTTPException(status_code=503, detail="Engine not initialized")
     deadline = time.monotonic() + server_budget()
     cancel = asyncio.Event()
@@ -572,54 +534,48 @@ async def _run_external(
     secret = await run_in_threadpool(asr_external.load_secret, route, secret_store)
     from sauri_engine_common.external.safe_http import SafeHttp  # httpx stays optional for local-only runs
 
-    audio_path: str | None = None
-    try:
-        with KeepAwake(), tempfile.TemporaryDirectory(prefix="sauri-asr-") as temporary:
-            started = time.monotonic()
-            audio_path = await run_in_threadpool(_download_audio, request.audio_ref, deadline)
-            download_ms = round((time.monotonic() - started) * 1000)
-            if cancel.is_set():
-                raise AdapterCancelled
-            wav_path = Path(temporary) / "audio.wav"
-            report = await run_in_threadpool(
-                lambda: normalize_to_wav(Path(audio_path or ""), wav_path, timeout_s=min(300, remaining(deadline)))
-            )
-            outcome = await asr_external.transcribe_external(
-                http=SafeHttp(max_response_bytes=asr_external.MAX_PROVIDER_RESPONSE_BYTES),
-                route=route,
-                secret=secret,
-                wav=wav_path,
-                language=request.language,
-                cancel=cancel,
-                deadline_s=remaining(deadline),
-                allow_local=asr_external.allow_local_providers(),
-                vad=_vad_for_split(),
-            )
-            if not outcome.result.words:
-                raise HTTPException(status_code=422, detail="no_speech")
-            return TranscribeResponse(
-                segments=[Segment(text=s.text.strip(), start_ms=s.start_ms, end_ms=s.end_ms)
-                          for s in outcome.segments],
-                words=[Word(text=w.text, start_ms=w.start_ms, end_ms=w.end_ms, probability=w.probability,
-                            timing_repaired=w.timing_repaired) for w in outcome.result.words],
-                language=outcome.result.language,
-                engine=EngineInfo(name=route.kind, model=route.model, device="remote"),
-                diagnostics={
-                    "audio_ms": report.audio_ms,
-                    "inverted_words": 0,
-                    "external": {
-                        "parts": outcome.parts, "dropped_ms": outcome.dropped_ms,
-                        "bitrate_bps": outcome.bitrate_bps,
-                        "remote_deleted": outcome.result.diagnostics.get("remote_deleted"),
-                    },
-                    "stage_ms": {"download": download_ms, "normalize": round(report.seconds * 1000),
-                                 "prepare": outcome.prepare_ms, "provider": outcome.provider_ms},
+    with KeepAwake(), tempfile.TemporaryDirectory(prefix="sauri-asr-") as temporary:
+        started = time.monotonic()
+        audio_path = await run_in_threadpool(_download_audio, request.audio_ref, deadline)
+        download_ms = round((time.monotonic() - started) * 1000)
+        if cancel.is_set():
+            raise AdapterCancelled
+        wav_path = Path(temporary) / "audio.wav"
+        report = await run_in_threadpool(
+            lambda: normalize_to_wav(Path(audio_path), wav_path, timeout_s=min(300, remaining(deadline)))
+        )
+        outcome = await asr_external.transcribe_external(
+            http=SafeHttp(max_response_bytes=asr_external.MAX_PROVIDER_RESPONSE_BYTES),
+            route=route,
+            secret=secret,
+            wav=wav_path,
+            language=request.language,
+            cancel=cancel,
+            deadline_s=remaining(deadline),
+            allow_local=asr_external.allow_local_providers(),
+            vad=_vad_for_split(),
+        )
+        if not outcome.result.words:
+            raise HTTPException(status_code=422, detail="no_speech")
+        return TranscribeResponse(
+            segments=[Segment(text=s.text.strip(), start_ms=s.start_ms, end_ms=s.end_ms)
+                      for s in outcome.segments],
+            words=[Word(text=w.text, start_ms=w.start_ms, end_ms=w.end_ms, probability=w.probability,
+                        timing_repaired=w.timing_repaired) for w in outcome.result.words],
+            language=outcome.result.language,
+            engine=EngineInfo(name=route.kind, model=route.model, device="remote"),
+            diagnostics={
+                "audio_ms": report.audio_ms,
+                "inverted_words": 0,
+                "external": {
+                    "parts": outcome.parts, "dropped_ms": outcome.dropped_ms,
+                    "bitrate_bps": outcome.bitrate_bps,
+                    "remote_deleted": outcome.result.diagnostics.get("remote_deleted"),
                 },
-            )
-    finally:
-        if audio_path is not None and not os.environ.get("SAURI_RECORDINGS_DIR"):
-            with suppress(OSError):
-                os.unlink(audio_path)
+                "stage_ms": {"download": download_ms, "normalize": round(report.seconds * 1000),
+                             "prepare": outcome.prepare_ms, "provider": outcome.provider_ms},
+            },
+        )
 
 
 def _transcribe_serialized(
@@ -664,7 +620,6 @@ def _parakeet_response(
 def _transcribe_audio(
     request: TranscribeRequest, deadline: float, selection: LocalSelection | None = None,
 ) -> TranscribeResponse:
-    audio_path: str | None = None
     try:
         with KeepAwake(), tempfile.TemporaryDirectory(prefix="sauri-asr-") as temporary:
             started = time.monotonic()
@@ -727,10 +682,6 @@ def _transcribe_audio(
     except Exception as exc:
         logger.error("Transcription failed (%s)", type(exc).__name__)
         raise HTTPException(status_code=500, detail="engine_failed") from exc
-    finally:
-        if audio_path is not None and not os.environ.get("SAURI_RECORDINGS_DIR"):
-            with suppress(OSError):
-                os.unlink(audio_path)
 
 
 @app.get("/health")

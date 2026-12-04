@@ -1,7 +1,5 @@
 """Serve only the local object named by a valid, short-lived capability."""
 
-import os
-
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
@@ -15,8 +13,6 @@ router = APIRouter(prefix="/api/v1/media", tags=["media"])
 
 @router.get("/{token}")
 async def read_media(token: str) -> FileResponse:
-    if os.environ.get("OBJECT_STORE_KIND", "s3") != "filesystem":
-        raise HTTPException(status_code=404, detail="media_unavailable")
     try:
         claims = verify_media_token(token)
     except ValueError as exc:

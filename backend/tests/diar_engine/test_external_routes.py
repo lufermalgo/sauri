@@ -46,12 +46,6 @@ SECRET_REF = "sauri/owner-1/provider-1"
 AUDIO_REF = "synthetic/recording.wav"
 
 
-class SyntheticS3:
-    def download_file(self, bucket: str, audio_ref: str, path: str) -> None:
-        assert (bucket, audio_ref) == ("synthetic-bucket", AUDIO_REF)
-        Path(path).write_bytes(b"synthetic audio")
-
-
 class Gateway:
     def __init__(self, store: FileSecretStore) -> None:
         self.store = store
@@ -97,8 +91,10 @@ def gateway(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Gateway:
     monkeypatch.setattr(native, "ENGINE_TOKEN_PATH", token_path)
     monkeypatch.setattr(native, "RECORDING_CAPABILITY_KEY_PATH", key_path)
     monkeypatch.setattr(native, "MINIO_AUDIO_PREFIX", "synthetic/")
-    monkeypatch.setattr(native, "MINIO_BUCKET", "synthetic-bucket")
-    monkeypatch.setattr(native, "s3_client", SyntheticS3())
+    recordings = tmp_path / "recordings-folder"
+    (recordings / AUDIO_REF).parent.mkdir(parents=True)
+    (recordings / AUDIO_REF).write_bytes(b"synthetic audio")
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(recordings))
     monkeypatch.setattr(native, "secret_store", store)
     monkeypatch.setattr(native, "KeepAwake", nullcontext)
     monkeypatch.setattr(native.tempfile, "tempdir", str(tmp_path))

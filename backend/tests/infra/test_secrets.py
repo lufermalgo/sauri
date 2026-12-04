@@ -6,7 +6,7 @@ import pytest
 
 from app.infra import secrets
 from app.infra.database import get_database_url
-from app.infra.secrets import SecretUnavailableError, object_store_credentials, read_secret, with_password
+from app.infra.secrets import SecretUnavailableError, read_secret, with_password
 
 
 def test_file_wins_over_value_and_is_stripped(tmp_path, monkeypatch):
@@ -41,14 +41,16 @@ def test_missing_file_is_rejected(tmp_path, monkeypatch):
 
 
 def test_with_password_encodes_and_keeps_host_port_path():
-    url = with_password("amqp://sauri@rabbitmq:5672/vhost?heartbeat=30", "p@ss/word:1")
-    assert url == "amqp://sauri:p%40ss%2Fword%3A1@rabbitmq:5672/vhost?heartbeat=30"
-    assert with_password("amqp://sauri@rabbitmq:5672/", None) == "amqp://sauri@rabbitmq:5672/"
+    url = with_password("postgresql+asyncpg://sauri@127.0.0.1:5432/sauri?ssl=disable", "p@ss/word:1")
+    assert url == "postgresql+asyncpg://sauri:p%40ss%2Fword%3A1@127.0.0.1:5432/sauri?ssl=disable"
+    assert with_password("postgresql+asyncpg://sauri@127.0.0.1:5432/sauri", None) == (
+        "postgresql+asyncpg://sauri@127.0.0.1:5432/sauri"
+    )
 
 
 def test_with_password_requires_user():
     with pytest.raises(SecretUnavailableError):
-        with_password("amqp://rabbitmq:5672/", "x")
+        with_password("postgresql+asyncpg://127.0.0.1:5432/sauri", "x")
 
 
 def test_database_url_uses_password_file(tmp_path, monkeypatch):
@@ -57,27 +59,6 @@ def test_database_url_uses_password_file(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://sauri@postgres:5432/sauri")
     monkeypatch.setenv("DATABASE_PASSWORD_FILE", str(secret_file))
     assert get_database_url() == "postgresql+asyncpg://sauri:abc123@postgres:5432/sauri"
-
-
-def test_object_store_credentials_prefer_files(tmp_path, monkeypatch):
-    (tmp_path / "ak").write_text("sauri-ak\n", encoding="utf-8")
-    (tmp_path / "sk").write_text("sk-value\n", encoding="utf-8")
-    monkeypatch.setenv("OBJECT_STORE_ACCESS_KEY_FILE", str(tmp_path / "ak"))
-    monkeypatch.setenv("OBJECT_STORE_SECRET_KEY_FILE", str(tmp_path / "sk"))
-    monkeypatch.setenv("MINIO_ROOT_USER", "ignored")
-    assert object_store_credentials() == ("sauri-ak", "sk-value")
-
-
-def test_object_store_credentials_required(monkeypatch):
-    for name in (
-        "OBJECT_STORE_ACCESS_KEY_FILE",
-        "OBJECT_STORE_SECRET_KEY_FILE",
-        "MINIO_ROOT_USER",
-        "MINIO_ROOT_PASSWORD",
-    ):
-        monkeypatch.delenv(name, raising=False)
-    with pytest.raises(SecretUnavailableError):
-        secrets.object_store_credentials()
 
 
 def test_database_url_has_no_builtin_default(monkeypatch):
@@ -102,23 +83,6 @@ def test_database_url_keeps_sqlite_and_explicit_passwords(monkeypatch):
     assert get_database_url() == "sqlite+aiosqlite:///:memory:"
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://sauri:explicit@postgres:5432/sauri")
     assert get_database_url().endswith("sauri:explicit@postgres:5432/sauri")
-
-
-def test_queue_url_has_no_builtin_default_and_needs_a_password(tmp_path, monkeypatch):
-    from app.infra import queue
-
-    monkeypatch.delenv("APP_ENV", raising=False)
-    monkeypatch.delenv("QUEUE_BROKER_URL", raising=False)
-    monkeypatch.delenv("QUEUE_BROKER_PASSWORD_FILE", raising=False)
-    with pytest.raises(SecretUnavailableError, match="QUEUE_BROKER_URL"):
-        queue.create_job_queue()
-    monkeypatch.setenv("QUEUE_BROKER_URL", "amqp://sauri@rabbitmq:5672/")
-    with pytest.raises(SecretUnavailableError, match="QUEUE_BROKER_PASSWORD_FILE"):
-        queue.create_job_queue()
-    password_file = tmp_path / "queue_password"
-    password_file.write_text("queue-secret\n", encoding="utf-8")
-    monkeypatch.setenv("QUEUE_BROKER_PASSWORD_FILE", str(password_file))
-    assert queue.create_job_queue() is not None
 
 
 def test_secret_source_reports_kind_without_reading_the_value(tmp_path, monkeypatch):
@@ -148,3 +112,5 @@ def test_startup_log_names_sources_and_never_values(tmp_path, monkeypatch, caplo
     assert "database_password=file" in caplog.text
     assert "jwt_secret=env" in caplog.text
     assert "super-private" not in caplog.text
+    # Only the credentials the app still reads are reported.
+    assert "queue" not in caplog.text and "object_store" not in caplog.text

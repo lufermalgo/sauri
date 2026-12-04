@@ -23,7 +23,7 @@ inner() {
   local work=$1
   export TARGET_URL="${SAURI_MIGRATION_TEST_ADMIN_URL%/postgres}/sauri"
   local base="${SAURI_MIGRATION_TEST_ADMIN_URL%/postgres}"
-  local migrate=(uv run python "$REPO/scripts/migrate-from-docker/migrate.py")
+  local migrate=(uv run --extra migrate python "$REPO/scripts/migrate-from-docker/migrate.py")
   common() {  # sets ARGS for a given recordings folder (bash 3.2 has no mapfile)
     ARGS=(--source-container "$SRC" --rabbitmq-container none --writer-containers none
       --s3-endpoint "http://127.0.0.1:$S3_PORT" --s3-access-key-file "$work/keys/s3_access"
@@ -41,7 +41,7 @@ inner() {
   }
   fingerprint() {
     docker exec "$SRC" pg_dump -U sauri -d sauri --no-sync | grep -Ev '^\\(un)?restrict ' | shasum -a 256 | cut -c1-16
-    uv run python - "$S3_PORT" "$work/keys" <<'PY'
+    uv run --extra migrate python - "$S3_PORT" "$work/keys" <<'PY'
 import hashlib, sys
 import boto3
 port, keys = sys.argv[1:3]
@@ -66,7 +66,7 @@ PY
   expect 0 "Result: ready" "${migrate[@]}" --dry-run "${main_args[@]}" --target-url "$TARGET_URL" --report "$work/reports/dry.json"
   expect 0 "Result: ok" "${migrate[@]}" --run "${main_args[@]}" --target-url "$TARGET_URL" --config "$config" --report "$work/reports/run.json"
   grep -E "^Objects|^Local user" "$log"
-  expect 0 "-> OK" uv run python "$HERE/independent_check.py" "$SRC" "http://127.0.0.1:$S3_PORT" "$BUCKET" \
+  expect 0 "-> OK" uv run --extra migrate python "$HERE/independent_check.py" "$SRC" "http://127.0.0.1:$S3_PORT" "$BUCKET" \
     "$work/keys/s3_access" "$work/keys/s3_secret" "$rec"
   cat "$log"
   fingerprint >"$work/after"
@@ -82,7 +82,7 @@ print("config.json localUserId = admin id; schema", report["target"]["alembic_re
       report["target"]["alembic_final"])
 PY
   # The app's own code reads the migrated rows and files.
-  expect 0 "app check ok" uv run python - "$TARGET_URL" "$rec" <<'PY'
+  expect 0 "app check ok" uv run --extra migrate python - "$TARGET_URL" "$rec" <<'PY'
 import asyncio, sys
 from pathlib import Path
 from sqlalchemy import func, select
@@ -123,7 +123,7 @@ PY
   expect 0 "Result: ok" "${migrate[@]}" --run "${args2[@]}" --target-url "$base/sauri_t2" --replace-unfinished --report "$work/reports/conflict3.json"
 
   echo "--- failure: work in flight in the source"
-  uv run python "$HERE/seed_synthetic.py" --inflight --database-url "$SOURCE_URL" --s3-endpoint "http://127.0.0.1:$S3_PORT" \
+  uv run --extra migrate python "$HERE/seed_synthetic.py" --inflight --database-url "$SOURCE_URL" --s3-endpoint "http://127.0.0.1:$S3_PORT" \
     --access-key-file "$work/keys/s3_access" --secret-key-file "$work/keys/s3_secret"
   common "$work/rec3"; local args3=("${ARGS[@]}")
   expect 1 "work is in flight" "${migrate[@]}" --dry-run "${args3[@]}" --target-url "$base/sauri_t3" --report "$work/reports/inflight-dry.json"
@@ -144,7 +144,7 @@ PY
   PGPASSWORD=$(python3 -c 'import sys; from urllib.parse import urlsplit; print(urlsplit(sys.argv[1]).password)' "$TARGET_URL") \
     "$PG_BIN/createdb" -h 127.0.0.1 -p "$(python3 -c 'import sys; from urllib.parse import urlsplit; print(urlsplit(sys.argv[1]).port)' "$TARGET_URL")" -U postgres sauri_fresh
   DATABASE_URL="$fresh" uv run alembic upgrade head >/dev/null 2>&1
-  DATABASE_URL="$fresh" uv run python -m app.local.bootstrap --name "Fresh Owner" >/dev/null
+  DATABASE_URL="$fresh" uv run --extra migrate python -m app.local.bootstrap --name "Fresh Owner" >/dev/null
   common "$work/rec5"; local args5=("${ARGS[@]}")
   expect 1 "freshly set-up app" "${migrate[@]}" --dry-run "${args5[@]}" --target-url "$fresh" --report "$work/reports/fresh1.json"
   expect 0 "Result: ok" "${migrate[@]}" --run "${args5[@]}" --target-url "$fresh" --replace-fresh-app-db --report "$work/reports/fresh2.json"
@@ -207,7 +207,7 @@ export SOURCE_URL="postgresql+asyncpg://sauri:$(cat "$work/keys/pg_password")@12
 cd "$BACKEND"
 # Same schema as the owner's Docker database today (head 029), then synthetic rows and objects.
 DATABASE_URL="$SOURCE_URL" uv run alembic upgrade 029_meeting_recorded_at >/dev/null 2>&1
-uv run python "$HERE/seed_synthetic.py" --database-url "$SOURCE_URL" --s3-endpoint "http://127.0.0.1:$S3_PORT" \
+uv run --extra migrate python "$HERE/seed_synthetic.py" --database-url "$SOURCE_URL" --s3-endpoint "http://127.0.0.1:$S3_PORT" \
   --access-key-file "$work/keys/s3_access" --secret-key-file "$work/keys/s3_secret"
 export SRC S3_PORT
 "$REPO/scripts/tests/pg-disposable.sh" -- "$HERE/rehearse.sh" --inner "$work"

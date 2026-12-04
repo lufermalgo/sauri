@@ -20,7 +20,6 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from io import BytesIO
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
@@ -162,7 +161,10 @@ async def world(
     monkeypatch.setattr(native, "ENGINE_TOKEN_PATH", token)
     monkeypatch.setattr(native, "RECORDING_CAPABILITY_KEY_PATH", capability_key)
     monkeypatch.setattr(native, "MINIO_AUDIO_PREFIX", "synthetic/")
-    monkeypatch.setattr(native, "MINIO_BUCKET", "synthetic-bucket")
+    recordings = tmp_path / "recordings-folder"
+    (recordings / AUDIO_REF).parent.mkdir(parents=True)
+    (recordings / AUDIO_REF).write_bytes(b"synthetic audio")
+    monkeypatch.setenv("SAURI_RECORDINGS_DIR", str(recordings))
     monkeypatch.setattr(native, "WHISPER_CLI", str(whisper))
     # The built-in Whisper model must be on disk for a Whisper request (the fake whisper-cli never reads it).
     model = tmp_path / "ggml-synthetic.bin"
@@ -171,9 +173,6 @@ async def world(
     monkeypatch.setattr(native, "secret_store", store)
     monkeypatch.setattr(native, "KeepAwake", nullcontext)
     monkeypatch.setattr(native.tempfile, "tempdir", str(tmp_path))
-    monkeypatch.setattr(
-        native, "s3_client", SimpleNamespace(get_object=lambda **kw: {"Body": BytesIO(b"synthetic audio")})
-    )
     monkeypatch.setattr(
         native, "normalize_to_wav",
         lambda source, dest, **kw: SimpleNamespace(audio_ms=write_tone_wav(dest, 3.0), seconds=0.01),

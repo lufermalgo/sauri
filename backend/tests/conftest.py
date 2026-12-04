@@ -98,7 +98,7 @@ def meeting_recording() -> Meeting:
 
 @pytest.fixture
 def mock_queue() -> AsyncMock:
-    """A mock JobQueue for testing without RabbitMQ."""
+    """A mock JobQueue for tests that need no database-backed queue."""
     queue = AsyncMock()
     queue.publish = AsyncMock()
     queue.subscribe = AsyncMock()

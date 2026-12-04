@@ -390,11 +390,11 @@ def test_local_engine_factory_requires_valid_url_and_model(monkeypatch: pytest.M
             monkeypatch.setenv("SUMMARIZATION_MODEL", model)
         with pytest.raises(ValueError):
             create_summarization_engine()
-    monkeypatch.setenv("SUMMARIZATION_BASE_URL", "http://host.docker.internal:11434")
+    monkeypatch.setenv("SUMMARIZATION_BASE_URL", "http://127.0.0.1:11434")
     monkeypatch.setenv("SUMMARIZATION_MODEL", "local-model")
     monkeypatch.setenv("SUMMARIZATION_PROVIDER", "cloud")  # No provider selector is consulted.
     engine = create_summarization_engine()
-    assert engine.base_url == "http://host.docker.internal:11434"
+    assert engine.base_url == "http://127.0.0.1:11434"
     assert engine.model == "local-model"
 
 
