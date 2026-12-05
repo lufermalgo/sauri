@@ -4,7 +4,18 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, dialog, type IpcMainInvokeEvent, ipcMain, Menu, nativeTheme, shell } from "electron";
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  type IpcMainInvokeEvent,
+  ipcMain,
+  Menu,
+  Notification,
+  nativeTheme,
+  powerMonitor,
+  shell,
+} from "electron";
 import { formatGigabytes, type Locale, type MessageKey, plural, setTextOs, t } from "../i18n.ts";
 import { osFamily } from "../shared/os.ts";
 import { PORTAL_CHANNELS, type RelocateResult, type ServicesStatus, type WindowState } from "../shared/portal-api.ts";
@@ -342,6 +353,15 @@ function createUpdater(): UpdateController {
     openPath: (file) => platform.update.openInstaller?.(file) ?? shell.openPath(file),
     // Services are already stopped; this closes the tray and the log and exits without asking.
     quit: () => void quitFlow(false),
+    notifyReady: (version) => {
+      if (!Notification.isSupported()) return;
+      const notice = new Notification({
+        title: t(locale(), "update.notify.title", { version }),
+        body: t(locale(), "update.notify.body"),
+      });
+      notice.on("click", () => void updater?.applyFromMenu());
+      notice.show();
+    },
   });
 }
 
@@ -854,6 +874,7 @@ app.whenReady().then(async () => {
     updateItems: () => updater?.menuItems() ?? [],
   });
   updater.start();
+  powerMonitor.on("resume", () => updater?.onResume());
   registerPortalApi();
   registerAboutApi();
   controller = new SetupController({

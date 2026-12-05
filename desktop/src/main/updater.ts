@@ -18,9 +18,13 @@ import { allowedUrl, type ReleaseSource } from "./releases.ts";
 
 export { run } from "./platform/run.ts";
 
-export const CHECK_EVERY_MS = 6 * 3600_000;
+export const CHECK_EVERY_MS = 2 * 3600_000;
 /** The first automatic check waits for the services to settle. */
 export const FIRST_CHECK_DELAY_MS = 90_000;
+/** After a failed automatic check: 15 minutes, doubling up to CHECK_EVERY_MS. */
+export const RETRY_FIRST_MS = 15 * 60_000;
+/** A rate-limit wait GitHub asks for is honoured, but never shorter than this. */
+export const RETRY_MIN_MS = 5 * 60_000;
 const MAX_REDIRECTS = 5;
 const FEED_MAX_BYTES = 2 << 20;
 const USER_AGENT = "Sauri-Desktop";
@@ -32,9 +36,25 @@ export class UpdateError extends Error {
   constructor(
     readonly code: string,
     readonly detail = "",
+    /** How long the server asked us to wait before asking again (a rate limit), when it said so. */
+    readonly retryAfterMs?: number,
   ) {
     super(detail ? `${code}: ${detail}` : code);
   }
+}
+
+/**
+ * The wait a 403/429 answer asks for: `retry-after` in seconds, or GitHub's `x-ratelimit-reset` (epoch seconds) when
+ * no requests are left. Undefined when the answer names none.
+ */
+export function rateLimitWaitMs(headers: Headers, now = Date.now()): number | undefined {
+  const retryAfter = Number(headers.get("retry-after"));
+  if (Number.isFinite(retryAfter) && retryAfter > 0) return retryAfter * 1000;
+  const reset = Number(headers.get("x-ratelimit-reset"));
+  if (headers.get("x-ratelimit-remaining") === "0" && Number.isFinite(reset) && reset * 1000 > now) {
+    return reset * 1000 - now;
+  }
+  return undefined;
 }
 
 const SEMVER = /^v?(\d{1,4})\.(\d{1,4})\.(\d{1,6})$/;
@@ -139,7 +159,10 @@ export async function fetchAllowed(
 /** The feed, read with a size cap. */
 export async function fetchFeed(source: ReleaseSource, fetchImpl: Fetch = fetch): Promise<unknown> {
   const response = await fetchAllowed(source, source.feedUrl, { Accept: "application/vnd.github+json" }, fetchImpl);
-  if (response.status !== 200) throw new UpdateError("feed_http_error", String(response.status));
+  if (response.status !== 200) {
+    const wait = response.status === 403 || response.status === 429 ? rateLimitWaitMs(response.headers) : undefined;
+    throw new UpdateError("feed_http_error", String(response.status), wait);
+  }
   const text = await response.text();
   if (text.length > FEED_MAX_BYTES) throw new UpdateError("feed_too_large");
   try {
