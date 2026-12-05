@@ -196,6 +196,8 @@
   "update.menu.auto": "Buscar actualizaciones automáticamente",
   "update.upToDate": "Tienes la versión más reciente de Sauri ({version}).",
   "update.checkFailed": "No pudimos buscar actualizaciones ahora ({code}). Lo intentaremos más tarde.",
+  "update.notify.title": "Sauri {version} está lista",
+  "update.notify.body": "Haz clic para actualizar cuando no haya reuniones procesándose.",
   "update.ok": "Aceptar",
   "update.ready.title": "Sauri {version} está lista para instalarse",
   "update.ready.detail": "Sauri se cerrará, guardará una copia de tu base de datos, la preparará para la versión nueva y se abrirá otra vez. Si algo falla, todo queda como estaba.",

@@ -199,7 +199,7 @@
     "loadError": "I couldn't check the updates.",
     "current": "Installed version: {{version}}",
     "disabled": "Automatic updates aren't available for this installation yet.",
-    "auto": "Check for updates automatically (every 6 hours)",
+    "auto": "Check for updates automatically (every 2 hours)",
     "check": "Check now",
     "checking": "Looking for a new version…",
     "downloading": "Downloading Sauri {{version}}… {{percent}} %",

@@ -178,7 +178,8 @@ gh release upload "v$v" --repo lufermalgo/sauri "$(find out-linux -name "Sauri-$
 
 `desktop/src/main/releases.ts` and `updater.ts`:
 
-- Every 6 hours (and from the menu) the app reads
+- Every 2 hours, after the computer wakes, again 15 minutes after a failed check (doubling, or when GitHub says
+  to after a rate limit), and from the menu, the app reads
   `https://api.github.com/repos/lufermalgo/sauri/releases?per_page=20`. It takes the newest published `x.y.z` tag
   above its own version that carries the `.zip` and its `.sha256`. Tags such as `diar-0.1.0` are ignored.
 - It downloads the `.zip` and checks it against the `.sha256`. **Every request and every redirect hop** must stay on the

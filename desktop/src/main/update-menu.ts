@@ -1,4 +1,5 @@
-// The updater in the app: automatic checks every 6 hours (the settings switch turns them off), «Buscar
+// The updater in the app: automatic checks every 2 hours, sooner again after a failed one and after the computer
+// wakes (the settings switch turns them off), a notice when a new version is ready, «Buscar
 // actualizaciones…» and «Reiniciar y actualizar» in the menus and the portal, and the dialogs around them. The work
 // itself lives in updater.ts.
 import { dialog, type MenuItemConstructorOptions } from "electron";
@@ -14,6 +15,8 @@ import {
   fetchFeed,
   FIRST_CHECK_DELAY_MS,
   pickRelease,
+  RETRY_FIRST_MS,
+  RETRY_MIN_MS,
   readStaged,
   type Staged,
   stageRelease,
@@ -40,14 +43,26 @@ export interface UpdateControllerOptions {
   openPath: (file: string) => Promise<string>;
   /** Ends Sauri at once, its services already stopped (the installer takes over). */
   quit: () => void;
+  /** Tells the person, once per version, that an automatic check got a new version ready (a system notification). */
+  notifyReady?: (version: string) => void;
+  now?: () => number;
 }
+
+/** After the computer wakes, an automatic check runs when the last one is at least this old. */
+export const RESUME_CHECK_AFTER_MS = 30 * 60_000;
+/** The wait after waking, so the network is back before asking. */
+export const RESUME_CHECK_DELAY_MS = 15_000;
 
 export class UpdateController {
   private value: UpdateStatus;
   private staged: Staged | null = null;
   private timer: NodeJS.Timeout | undefined;
-  private interval: NodeJS.Timeout | undefined;
   private busy: Promise<UpdateStatus> | null = null;
+  /** Automatic checks failed in a row; the next one waits longer each time. */
+  private failures = 0;
+  private retryAfterMs: number | undefined;
+  private lastAttemptAt = 0;
+  private notifiedVersion: string | undefined;
 
   constructor(private readonly opts: UpdateControllerOptions) {
     this.value = { state: opts.source ? "idle" : "disabled", current: opts.currentVersion, autoCheck: opts.autoCheck() };
@@ -82,17 +97,62 @@ export class UpdateController {
     return this.status();
   }
 
+  private now(): number {
+    return this.opts.now?.() ?? Date.now();
+  }
+
+  private get automatic(): boolean {
+    return this.enabled && this.opts.autoCheck();
+  }
+
   /** Schedules the automatic checks (when the switch is on); safe to call again after the switch changes. */
   start(): void {
     this.stop();
-    if (!this.enabled || !this.opts.autoCheck()) return;
-    this.timer = setTimeout(() => void this.check(), this.opts.firstCheckDelayMs ?? FIRST_CHECK_DELAY_MS);
-    this.interval = setInterval(() => void this.check(), CHECK_EVERY_MS);
+    this.failures = 0;
+    if (this.automatic) this.schedule(this.opts.firstCheckDelayMs ?? FIRST_CHECK_DELAY_MS);
   }
 
   stop(): void {
     clearTimeout(this.timer);
-    clearInterval(this.interval);
+    this.timer = undefined;
+  }
+
+  /** The computer woke up: check soon when the last check is old, since timers do not run while it sleeps. */
+  onResume(): void {
+    if (!this.automatic || this.now() - this.lastAttemptAt < RESUME_CHECK_AFTER_MS) return;
+    this.schedule(RESUME_CHECK_DELAY_MS);
+  }
+
+  private schedule(ms: number): void {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => void this.automaticCheck(), ms);
+  }
+
+  /** One automatic check, then the next one: sooner after a failure, as GitHub asks after a rate limit. */
+  private async automaticCheck(): Promise<void> {
+    const status = await this.check();
+    if (status.state === "ready" && status.version && status.version !== this.notifiedVersion) {
+      this.notifiedVersion = status.version;
+      try {
+        this.opts.notifyReady?.(status.version);
+      } catch (error) {
+        this.opts.log(`update notice failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    if (!this.automatic) return;
+    this.schedule(this.nextDelay(status));
+  }
+
+  private nextDelay(status: UpdateStatus): number {
+    if (status.state !== "error") {
+      this.failures = 0;
+      return CHECK_EVERY_MS;
+    }
+    this.failures += 1;
+    const wait = this.retryAfterMs ?? RETRY_FIRST_MS * 2 ** (this.failures - 1);
+    const delay = Math.min(Math.max(wait, RETRY_MIN_MS), CHECK_EVERY_MS);
+    this.opts.log(`next update check in ${Math.round(delay / 60_000)} min`);
+    return delay;
   }
 
   setAutoCheck(on: boolean): UpdateStatus {
@@ -108,6 +168,8 @@ export class UpdateController {
     if (!source) return Promise.resolve(this.status());
     if (this.busy) return this.busy;
     if (this.value.state === "ready" || this.value.state === "applying") return Promise.resolve(this.status());
+    this.lastAttemptAt = this.now();
+    this.retryAfterMs = undefined;
     this.busy = (async () => {
       this.set({ state: "checking", error: undefined, count: undefined });
       try {
@@ -128,6 +190,7 @@ export class UpdateController {
         return this.set({ state: "ready", version: release.version, percent: undefined });
       } catch (error) {
         const code = error instanceof UpdateError ? error.code : "check_failed";
+        if (error instanceof UpdateError) this.retryAfterMs = error.retryAfterMs;
         this.opts.log(`update check failed: ${error instanceof Error ? error.message : String(error)}`);
         return this.set({ state: "error", error: code, percent: undefined });
       } finally {

@@ -126,7 +126,7 @@ No account, email or password is involved. A new extension build with a new id m
 
 `desktop/src/main/updater.ts`, `releases.ts`, `update-menu.ts`. Off in development.
 
-- **Check**: every 6 hours (first one 90 s after start; a settings switch turns it off) and from the menu. Reads
+- **Check**: every 2 hours (first one 90 s after start; a settings switch turns it off), after the computer wakes when the last check is 30 min old, sooner after a failure (15 min doubling, or the wait GitHub names after a rate limit), and from the menu. A system notification says when an automatic check got a version ready. Reads
   `https://api.github.com/repos/lufermalgo/sauri/releases?per_page=20` and picks the newest published `x.y.z` (leading
   `v` allowed) above the current one that carries `Sauri-<v>-mac-arm64.zip` and its `.sha256`. Drafts, pre-releases
   and other tags (`diar-…`) are skipped.

@@ -199,7 +199,7 @@
     "loadError": "No pude consultar las actualizaciones.",
     "current": "Versión instalada: {{version}}",
     "disabled": "Las actualizaciones automáticas todavía no están disponibles para esta instalación.",
-    "auto": "Buscar actualizaciones automáticamente (cada 6 horas)",
+    "auto": "Buscar actualizaciones automáticamente (cada 2 horas)",
     "check": "Buscar ahora",
     "checking": "Buscando una versión nueva…",
     "downloading": "Descargando Sauri {{version}}… {{percent}} %",
