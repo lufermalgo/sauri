@@ -1,0 +1,10 @@
+{
+  "extensionDescription": {
+    "message": "Graba cualquier pestaña del navegador y envíala a Sauri en tu Mac para transcribirla y resumirla, sin iniciar sesión.",
+    "description": "Extension description shown in the Chrome Web Store and chrome://extensions."
+  },
+  "actionTitle": {
+    "message": "Sauri — Abrir panel",
+    "description": "Tooltip of the toolbar button."
+  }
+}

@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and help / Preguntas y ayuda
+    url: https://github.com/lufermalgo/sauri/discussions/categories/q-a
+    about: Ask how something works or tell us what happened, in English or Spanish. / Pregunta cómo funciona algo o cuéntanos qué pasó, en español o inglés.
+  - name: Ideas / Ideas
+    url: https://github.com/lufermalgo/sauri/discussions/categories/ideas
+    about: Suggest something new and talk it over first. / Propón algo nuevo y conversémoslo primero.
+  - name: Report a security vulnerability / Reportar una vulnerabilidad
+    url: https://github.com/lufermalgo/sauri/security/policy
+    about: Report security problems privately, never in a public issue. / Reporta los problemas de seguridad en privado, nunca en un issue público.
+  - name: Install help (Spanish) / Ayuda para instalar
+    url: https://lufermalgo.github.io/sauri/#instalar
+    about: How to install Sauri and open it the first time. / Cómo instalar Sauri y abrirla la primera vez.

@@ -1,0 +1,190 @@
+# Secret-free CI for Sauri.
+#
+# Policy: a check that passes on `main` is blocking. A check that is known to be red stays non-blocking
+# (`continue-on-error: true`) with the reason in its name, so the failure is visible in the log without blocking
+# every pull request. Remove `continue-on-error` in the same change that makes the check green.
+# A non-blocking step that fails still reports "success" in the API; read its log to measure it.
+#
+# Measured from the logs of the last five completed `main` runs (2026-12-03/04, up to run 47252597460):
+#   - backend ruff: 1 error, always the same (import order in a shipped migration; now ignored per file) -> blocking.
+#   - backend mypy: stopped on two `native_main.py` modules; the shipped code (app, alembic, engine-common,
+#     host-engine, llm-engine) is clean once each engine is checked on its own -> blocking on that scope.
+#     tests/ has about 550 type errors and is not checked yet.
+#   - backend pytest (Linux): 53 failed and 43 errors on every run. Causes: no ffmpeg on the runner, no numpy or
+#     onnxruntime for the speaker engine's tests, no disposable PostgreSQL for the SAURI_QA_* tests, and two
+#     tests that imported a helper from the wrong `conftest`. This job now installs ffmpeg, the ONNX dependencies
+#     and PostgreSQL 16 and runs the suite inside scripts/tests/pg-disposable.sh. After the S3 and RabbitMQ
+#     removal, main gave 3739 passed and 12 failed: tests that expected macOS's Core ML speaker engine
+#     (`senko-coreml`) on the Linux runner. They now pin macOS (AGENTS.md rule 19) -> blocking.
+#   - portable backend pytest: Windows about 157 failed (mostly the engines' ffmpeg and audio paths); stays
+#     non-blocking (issue #1272).
+#   - frontend tsc: clean on every run whose log was read -> blocking.
+#   - frontend vitest: green on most runs, but timing-sensitive tests (LibrarySources, App.last-meeting) fail now
+#     and then under load; stays non-blocking until they wait for state instead of time (AGENTS.md rule 13).
+#   - script tests: 8 errors in test_appimage_apprun.py (it imports desktop/scripts/package-appimage.mjs, which
+#     needs the npm workspace this job does not install); stays non-blocking.
+#
+# `npm audit --omit=dev` reports 0 vulnerabilities; the advisories `npm ci` prints are all in development dependencies.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend lint and tests
+    # 24.04 carries PostgreSQL 16, the major version the app ships, for the disposable test cluster.
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.11"
+      # The exact versions of backend/uv.lock, so a new upstream release cannot break CI between two commits.
+      - name: Install backend dependencies (versions from backend/uv.lock)
+        shell: bash
+        run: |
+          python -m pip install -q uv==0.9.12
+          uv export --directory backend --frozen --extra dev --no-hashes --no-emit-project --no-header -q \
+            --output-file "$RUNNER_TEMP/backend-constraints.txt"
+          python -m pip install -c "$RUNNER_TEMP/backend-constraints.txt" -e "./backend[dev]"
+      - name: "Public-safe content (no real home paths or credentials)"
+        working-directory: .
+        run: python scripts/dev/check_private_terms.py
+      - name: "Backend lint (ruff)"
+        working-directory: backend
+        run: ruff check .
+      # The shipped code; each engine runs on its own because they all have a native_main.py. The tests are not
+      # type-checked yet (about 550 errors in tests/).
+      - name: "Backend type check (mypy)"
+        working-directory: backend
+        run: |
+          mypy app alembic engine-common
+          mypy host-engine
+          mypy llm-engine
+      - name: Install ffmpeg, PostgreSQL 16 and the speaker engine's ONNX dependencies
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg postgresql-16
+          python -m pip install -q -r backend/diar-engine/requirements-native-onnx.txt
+      # PostgreSQL 16 serves the tests that need a real database (SAURI_QA_* URLs), in a throwaway cluster.
+      - name: "Backend tests (pytest)"
+        env:
+          PG_BIN: /usr/lib/postgresql/16/bin
+        run: scripts/tests/pg-disposable.sh -- sh -c 'cd backend && pytest -q --continue-on-collection-errors'
+      - name: "Script tests (scripts/tests) - non-blocking: test_appimage_apprun needs the npm workspace"
+        working-directory: backend
+        continue-on-error: true
+        run: pytest ../scripts/tests -q
+
+  web-and-extension:
+    name: Web and extension checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: "Frontend tests (vitest) - non-blocking: timing-sensitive tests (see the header)"
+        continue-on-error: true
+        run: npm run test --workspace=sauri-frontend
+      - name: "Frontend type check (tsc)"
+        run: npm run typecheck --workspace=sauri-frontend
+      - name: "Frontend build (vite)"
+        run: npm run build --workspace=sauri-frontend
+      - name: "Extension tests (vitest)"
+        run: npm run test --workspace=sauri-extension
+      - name: "Extension type check (tsc)"
+        run: npm run typecheck --workspace=sauri-extension
+      - name: "Extension build (vite)"
+        run: npm run build --workspace=sauri-extension
+
+  # Windows and Linux (Windows/Linux spec #1272, design D13). The portable primitives, the service imports and the
+  # desktop and extension suites must pass on both; the full backend suite is measured here before it can block.
+  portable:
+    name: Portable checks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.11"
+      # The exact versions of backend/uv.lock, so a new upstream release cannot break CI between two commits.
+      - name: Install backend dependencies (versions from backend/uv.lock)
+        shell: bash
+        run: |
+          python -m pip install -q uv==0.9.12
+          uv export --directory backend --frozen --extra dev --no-hashes --no-emit-project --no-header -q \
+            --output-file "$RUNNER_TEMP/backend-constraints.txt"
+          python -m pip install -c "$RUNNER_TEMP/backend-constraints.txt" -e "./backend[dev]"
+      - name: "Portable primitives, secrets, sign-in lock and recording store (pytest)"
+        working-directory: backend
+        run: >-
+          pytest -q
+          tests/engine_common/test_portable.py
+          tests/engine_common/test_secrets.py
+          tests/engine_common/test_chatgpt_login.py
+          tests/test_services_import.py
+          tests/infra/test_object_store_fs.py
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: "Desktop type check (tsc)"
+        run: npm run typecheck --workspace=@sauri/desktop
+      # Blocking on both. Tests that need a POSIX host (file modes, signals, /bin/sh, macOS or Linux paths on disk)
+      # are pinned off Windows in the test itself, with the reason (rules/TESTING.md).
+      # The PostgreSQL watcher runs as Sauri.exe (Electron's Node, built with libc++): its file deletes behave unlike
+      # Node's own on Windows, so its tests run that step under Electron. The package fetches its binary on first use.
+      - name: "Fetch the Electron binary (Windows)"
+        if: runner.os == 'Windows'
+        working-directory: desktop
+        run: node -e "require('electron')"
+      - name: "Desktop tests (vitest)"
+        run: npm run test --workspace=@sauri/desktop
+      - name: "Extension tests (vitest)"
+        run: npm run test --workspace=sauri-extension
+      - name: "Extension type check (tsc)"
+        run: npm run typecheck --workspace=sauri-extension
+      - name: "Frontend tests (vitest) - non-blocking until measured on this system, issue #1272"
+        continue-on-error: true
+        run: npm run test --workspace=sauri-frontend
+      - name: "Backend tests (pytest) - non-blocking until measured on this system, issue #1272"
+        working-directory: backend
+        continue-on-error: true
+        timeout-minutes: 25
+        # A test that hangs prints every thread's stack after 5 minutes instead of eating the job's time.
+        run: >-
+          pytest -q --continue-on-collection-errors -o faulthandler_timeout=300

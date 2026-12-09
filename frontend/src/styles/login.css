@@ -1,0 +1,225 @@
+.login-page {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--ds-space-6) var(--ds-space-4);
+}
+
+.login-card {
+  --login-field-h: 64px;
+  --login-button-h: 48px;
+  --login-logo-h: 56px;
+  position: relative;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 440px;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+/* Heading lockup: a lead line over the official logo (isotype + word). The logo's word has a cap height
+   close to the lead line's, so the pair reads as one phrase: "Welcome to" + brand. */
+.login-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-space-3);
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.login-title-logo {
+  display: block;
+  width: auto;
+  height: var(--login-logo-h);
+}
+
+.login-subtitle {
+  margin: var(--ds-space-3) 0 var(--ds-space-8);
+  font-size: var(--ds-text-2xl);
+  line-height: 1.35;
+  color: var(--ds-fg);
+}
+
+.login-form {
+  display: grid;
+  gap: var(--ds-space-4);
+}
+
+.login-form .ui-input {
+  min-height: var(--login-field-h);
+}
+
+.login-form .ui-input,
+.login-submit,
+.login-provider {
+  border-radius: var(--ds-radius-lg);
+  font-size: 1.125rem;
+}
+
+/* The reference has 64px fields and 48px buttons. */
+.login-submit,
+.login-provider {
+  min-height: var(--login-button-h);
+}
+
+.login-form .ui-input {
+  padding: 0 var(--ds-space-6);
+  border-color: var(--ds-border-strong);
+}
+
+.login-form .ui-input::placeholder {
+  color: var(--ds-fg-subtle);
+}
+
+.login-form .ui-input--has-trailing {
+  padding-inline-end: calc(var(--ds-icon-button-md) + var(--ds-space-6));
+}
+
+/* The visible name of each field is its placeholder; the label stays for assistive technology. */
+.login-form .ui-text-field > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.login-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ds-space-2);
+  margin: 0;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  background: var(--ds-danger-soft);
+  color: var(--ds-danger-soft-fg);
+  border-radius: var(--ds-radius-sm);
+  font-size: var(--ds-text-md);
+}
+
+.login-error svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.login-submit,
+.login-provider {
+  width: 100%;
+  font-weight: var(--ds-weight-semibold);
+}
+
+.login-providers {
+  display: grid;
+  gap: var(--ds-space-4);
+  margin-top: var(--ds-space-3);
+}
+
+/* Plain centered word, as in the reference (no rules beside it). */
+.login-separator {
+  margin: 0;
+  text-align: center;
+  color: var(--ds-fg);
+  font-size: var(--ds-text-md);
+}
+
+.login-provider {
+  gap: var(--ds-space-3);
+  color: var(--ds-fg);
+  background: transparent;
+  border-color: var(--ds-border-strong);
+}
+
+.login-provider:not(:disabled):not([aria-disabled="true"]):hover {
+  background: var(--ds-fill-hover);
+}
+
+/* "Coming soon" options: visible and focusable but inert, in grey. */
+.login-provider[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.login-link {
+  color: var(--ds-fg-subtle);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: not-allowed;
+}
+
+/* Wraps an inert control with its "Coming soon" tooltip, placed under it, at its start. */
+.login-soon-wrap {
+  position: relative;
+  display: inline-block;
+}
+
+.login-providers .login-soon-wrap {
+  display: block;
+}
+
+.login-soon-wrap .login-soon-tip {
+  right: auto;
+  left: 0;
+}
+
+.login-forgot,
+.login-join,
+.login-legal {
+  margin: 0;
+}
+
+.login-forgot {
+  margin: calc(-1 * var(--ds-space-2)) 0 var(--ds-space-1);
+  font-size: 1rem;
+}
+
+.login-join {
+  margin-top: var(--ds-space-8);
+  font-size: 1.125rem;
+  color: var(--ds-fg);
+}
+
+.login-join .login-link {
+  font-weight: var(--ds-weight-semibold);
+}
+
+.login-legal {
+  margin-top: var(--ds-space-6);
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--ds-fg-subtle);
+}
+
+@media (max-width: 480px) {
+  .login-card {
+    --login-logo-h: 44px;
+  }
+
+  .login-title {
+    font-size: 1.5rem;
+  }
+
+  .login-subtitle {
+    font-size: var(--ds-text-xl);
+  }
+}
+
+/* Language choice under the form: usable before signing in. */
+.login-language {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--ds-space-6);
+}

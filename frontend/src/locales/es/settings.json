@@ -1,0 +1,229 @@
+{
+  "title": "Configuración",
+  "navLabel": "Categorías de configuración",
+  "back": "Configuración",
+  "backLabel": "Volver a Configuración",
+  "search": {
+    "label": "Buscar en la configuración",
+    "placeholder": "Buscar",
+    "clear": "Borrar búsqueda",
+    "noResultsFor": "Sin resultados para «{{query}}»",
+    "resultCount_one": "{{count}} resultado",
+    "resultCount_other": "{{count}} resultados"
+  },
+  "groups": {
+    "general": "General",
+    "models": "Modelos"
+  },
+  "categories": {
+    "account": {
+      "label": "Cuenta",
+      "description": "Tu sesión en Sauri",
+      "keywords": "sesión correo nombre usuario perfil cerrar sesión"
+    },
+    "appearance": {
+      "label": "Apariencia",
+      "description": "Idioma y tema",
+      "keywords": "idioma español inglés language tema claro oscuro sistema colores"
+    },
+    "storage": {
+      "label": "Almacenamiento",
+      "description": "Dónde se guardan tus datos",
+      "keywords": "carpetas disco espacio grabaciones base de datos mover externo ruta"
+    },
+    "engines": {
+      "label": "Motores y modelos",
+      "description": "Proveedores, claves y modelos",
+      "keywords": "proveedores claves api conexión openai groq ollama lm studio externos locales privacidad"
+    },
+    "transcription": {
+      "label": "Transcripción",
+      "description": "Qué motor convierte el audio en texto",
+      "keywords": "whisper voz audio texto motor modelo idioma privacidad"
+    },
+    "speakers": {
+      "label": "Hablantes",
+      "description": "Qué motor distingue quién habla",
+      "keywords": "diarización voces participantes quién habla motor modelo privacidad"
+    },
+    "summaries": {
+      "label": "Resúmenes",
+      "description": "Plantillas con las que se redactan",
+      "keywords": "plantillas instrucciones categorías redactar modelo"
+    }
+  },
+  "account": {
+    "fallbackName": "Cuenta",
+    "note": "Tu nombre y tu correo vienen de tu inicio de sesión y no se pueden cambiar aquí.",
+    "session": "Sesión",
+    "sessionHelp": "Cierra la sesión en este navegador.",
+    "localNote": "Esta cuenta pertenece a tu instalación local. No necesitas iniciar ni cerrar sesión."
+  },
+  "appearance": {
+    "themeTitle": "Tema",
+    "themeHelp": "«Sistema» sigue la configuración de tu dispositivo. La elección se recuerda solo en este navegador.",
+    "themeLabel": "Tema de la interfaz",
+    "themes": {
+      "system": "Sistema",
+      "light": "Claro",
+      "dark": "Oscuro"
+    }
+  },
+  "storage": {
+    "intro": "Estas son las carpetas donde Sauri guarda tus datos. Puedes moverlas a otro disco: Sauri copia todo, comprueba la copia y solo entonces empieza a usar la nueva carpeta.",
+    "browserOnly": "Abre la app Sauri para cambiar carpetas.",
+    "browserOnlyHelp": "Este navegador no tiene acceso a las carpetas de tu Mac. Desde la app Sauri puedes ver cuánto ocupa cada una y moverla.",
+    "browserOnlyHelp_windows": "Este navegador no tiene acceso a las carpetas de tu equipo. Desde la app Sauri puedes ver cuánto ocupa cada una y moverla.",
+    "browserOnlyHelp_linux": "Este navegador no tiene acceso a las carpetas de tu equipo. Desde la app Sauri puedes ver cuánto ocupa cada una y moverla.",
+    "loading": "Midiendo las carpetas…",
+    "loadError": "No pude leer las carpetas.",
+    "retry": "Reintentar",
+    "kinds": {
+      "recordings": {
+        "label": "Grabaciones",
+        "hint": "Audio, video y miniaturas de tus reuniones."
+      },
+      "database": {
+        "label": "Base de datos",
+        "hint": "Transcripciones, resúmenes y ajustes."
+      },
+      "models": {
+        "label": "Modelos",
+        "hint": "Modelos de IA instalados en este Mac.",
+        "hint_windows": "Modelos de IA instalados en este equipo.",
+        "hint_linux": "Modelos de IA instalados en este equipo."
+      }
+    },
+    "used": "Ocupa {{size}}",
+    "free": "{{size}} libres en este disco",
+    "missing": "No encuentro esta carpeta. Si está en un disco externo, conéctalo.",
+    "change": "Cambiar",
+    "changeLabel": "Cambiar la carpeta de {{kind}}",
+    "moving": "Copiando y comprobando tus datos. Sauri se pausa un momento y vuelve solo cuando termina…",
+    "progress": {
+      "choosing": "Elige la carpeta nueva en la ventana que se abrió.",
+      "preparing": "Preparando…",
+      "copying": "Copiando archivos…",
+      "verifying": "Comprobando que la copia está completa…",
+      "switching": "Cambiando a la nueva carpeta…",
+      "restarting": "Volviendo a poner en marcha Sauri…",
+      "restartingDatabase": "Reiniciando la base de datos…",
+      "confirm_trash": "Responde en la ventana que se abrió: ¿quieres mover la carpeta anterior a la Papelera?",
+      "confirm_trash_windows": "Responde en la ventana que se abrió: ¿quieres mover la carpeta anterior a la Papelera de reciclaje?",
+      "trashing": "Moviendo la carpeta anterior a la Papelera…",
+      "trashing_windows": "Moviendo la carpeta anterior a la Papelera de reciclaje…",
+      "bytes": "{{done}} de {{total}}",
+      "label": "Avance del cambio de la carpeta de {{kind}}",
+      "lessThanMinute": "Falta menos de un minuto para terminar la copia.",
+      "minutesLeft_one": "Falta cerca de {{count}} minuto para terminar la copia.",
+      "minutesLeft_other": "Faltan cerca de {{count}} minutos para terminar la copia.",
+      "keepOpen": "No cierres Sauri hasta que termine. Si algo lo interrumpe, tus datos siguen intactos en la carpeta anterior."
+    },
+    "moved": "Listo: {{kind}} ahora está en {{path}}. La carpeta anterior sigue intacta.",
+    "movedTrashed": "Listo: {{kind}} ahora está en {{path}}. La carpeta anterior se movió a la Papelera.",
+    "movedTrashed_windows": "Listo: {{kind}} ahora está en {{path}}. La carpeta anterior se movió a la Papelera de reciclaje.",
+    "errors": {
+      "processing_one": "Hay {{count}} reunión procesándose. Espera a que termine para cambiar carpetas.",
+      "processing_other": "Hay {{count}} reuniones procesándose. Espera a que terminen para cambiar carpetas.",
+      "status_unavailable": "No pude saber si hay reuniones procesándose. Vuelve a intentarlo en un momento.",
+      "busy": "Ya se está moviendo una carpeta. Espera a que termine.",
+      "same": "Esa ya es la carpeta que Sauri usa.",
+      "nested": "Elige una carpeta que no esté dentro de la actual ni la contenga.",
+      "not_empty": "Esa carpeta ya tiene otros archivos. Elige una vacía o crea una nueva.",
+      "no_space": "No hay espacio suficiente en ese disco: hacen falta {{needed}} y hay {{free}} libres.",
+      "not_writable": "Sauri no puede escribir en esa carpeta. Elige otra o revisa sus permisos.",
+      "not_a_directory": "Esa ruta es un archivo, no una carpeta.",
+      "foreign": "Esa carpeta pertenece a otra instalación de Sauri.",
+      "duplicate": "Esa carpeta ya la usa otro tipo de dato. Usa una distinta para cada uno.",
+      "unavailable": "No encuentro esa ubicación.",
+      "unsupported_file": "La carpeta actual tiene un acceso directo o un archivo especial que Sauri no puede copiar con seguridad: {{detail}}",
+      "copy_failed": "No se pudo terminar la copia. Sauri sigue usando la carpeta anterior, que está intacta. Si lo intentas de nuevo con la misma carpeta, continúa donde quedó.",
+      "verify_failed": "La copia de {{detail}} no coincide con el original. Sauri sigue usando la carpeta anterior, que está intacta.",
+      "generic": "No pude cambiar la carpeta. Sauri sigue usando la anterior."
+    }
+  },
+  "summaries": {
+    "help": "Las plantillas indican a Sauri cómo redactar el resumen de una reunión. La plantilla por defecto se usa en los resúmenes automáticos. Los cambios solo afectan a los resúmenes futuros: los que ya existen conservan la versión con la que se generaron.",
+    "newTemplate": "Nueva plantilla",
+    "newCategory": "Nueva categoría",
+    "uncategorized": "Sin categoría",
+    "emptyCategory": "Aún no hay plantillas en esta categoría.",
+    "empty": "Aún no tienes plantillas.",
+    "loading": "Cargando plantillas…",
+    "loadError": "No pudimos cargar las plantillas.",
+    "retry": "Reintentar",
+    "defaultBadge": "Por defecto",
+    "useAsDefault": "Usar por defecto",
+    "useAsDefaultLabel": "Usar «{{name}}» por defecto",
+    "edit": "Editar",
+    "editLabel": "Editar «{{name}}»",
+    "defaultSaved": "«{{name}}» es ahora la plantilla por defecto.",
+    "defaultError": "No pudimos cambiar la plantilla por defecto. Se mantiene la anterior.",
+    "templateSaved": "Guardamos «{{name}}».",
+    "categorySaved": "Creamos la categoría «{{name}}».",
+    "tabsLabel": "Secciones de resúmenes",
+    "tabModels": "Modelos",
+    "tabTemplates": "Plantillas"
+  },
+  "templateDialog": {
+    "createTitle": "Nueva plantilla",
+    "editTitle": "Editar plantilla",
+    "close": "Cerrar",
+    "name": "Nombre",
+    "category": "Categoría",
+    "instructions": "Instrucciones",
+    "instructionsHelp": "Cómo debe redactar Sauri el resumen: estructura, tono y qué destacar.",
+    "cancel": "Cancelar",
+    "create": "Crear plantilla",
+    "save": "Guardar cambios",
+    "saving": "Guardando…",
+    "nameRequired": "Escribe un nombre.",
+    "nameTooLong": "El nombre admite hasta 128 caracteres.",
+    "instructionsRequired": "Escribe las instrucciones.",
+    "error": "No pudimos guardar la plantilla. Revisa los datos e inténtalo de nuevo."
+  },
+  "categoryDialog": {
+    "title": "Nueva categoría",
+    "close": "Cerrar",
+    "name": "Nombre",
+    "cancel": "Cancelar",
+    "create": "Crear categoría",
+    "saving": "Creando…",
+    "nameRequired": "Escribe un nombre.",
+    "nameTooLong": "El nombre admite hasta 128 caracteres.",
+    "error": "No pudimos crear la categoría. Inténtalo de nuevo."
+  },
+  "updates": {
+    "title": "Actualizaciones",
+    "loading": "Consultando…",
+    "loadError": "No pude consultar las actualizaciones.",
+    "current": "Versión instalada: {{version}}",
+    "disabled": "Las actualizaciones automáticas todavía no están disponibles para esta instalación.",
+    "auto": "Buscar actualizaciones automáticamente (cada 2 horas)",
+    "check": "Buscar ahora",
+    "checking": "Buscando una versión nueva…",
+    "downloading": "Descargando Sauri {{version}}… {{percent}} %",
+    "progressLabel": "Descarga de la actualización",
+    "upToDate": "Tienes la versión más reciente.",
+    "ready": "Sauri {{version}} está descargada y comprobada. Al reiniciar, Sauri guarda una copia de tu base de datos, la prepara para la versión nueva y se abre otra vez. Si algo falla, todo queda como estaba.",
+    "ready_linux": "Sauri {{version}} está descargada y comprobada. Al instalarla, Sauri se cerrará y se abrirá el instalador de tu sistema, que te pedirá tu contraseña. Cuando termine, abre Sauri otra vez. Tus reuniones se conservan.",
+    "ready_windows": "Sauri {{version}} está descargada y comprobada. Al instalarla, Sauri se cerrará y se abrirá su instalador. Cuando termine, Sauri se abre con la versión nueva. Tus reuniones se conservan.",
+    "apply": "Reiniciar y actualizar a {{version}}",
+    "apply_linux": "Instalar Sauri {{version}}",
+    "apply_windows": "Instalar Sauri {{version}}",
+    "applying": "Instalando Sauri {{version}}. Sauri se cerrará y se abrirá sola en unos segundos…",
+    "applying_linux": "Abriendo el instalador de Sauri {{version}}. Sauri se cerrará; cuando el instalador termine, ábrela otra vez.",
+    "applying_windows": "Abriendo el instalador de Sauri {{version}}. Sauri se cerrará y se abrirá otra vez cuando el instalador termine.",
+    "checkFailed": "No pudimos buscar actualizaciones ahora. Lo intentaremos más tarde.",
+    "errors": {
+      "processing_one": "Hay {{count}} reunión procesándose. Cuando termine, vuelve a intentarlo.",
+      "processing_other": "Hay {{count}} reuniones procesándose. Cuando terminen, vuelve a intentarlo.",
+      "status_unavailable": "No pudimos comprobar si hay reuniones procesándose, así que no actualizamos.",
+      "not_writable": "Sauri no puede reemplazarse en la carpeta donde está. Abre el archivo {{path}}, arrastra la Sauri que aparece a Aplicaciones y ábrela otra vez.",
+      "not_writable_linux": "Sauri no puede reemplazarse en la carpeta donde está. La versión nueva está en {{path}}: cópiala donde guardas tus aplicaciones, permite ejecutarla como programa y ábrela.",
+      "migration_failed": "La base de datos no se pudo preparar para la versión nueva. Restauramos la copia: sigues con la versión actual y tus datos no cambiaron.",
+      "installer_failed": "No pudimos abrir el instalador de tu sistema, así que Sauri sigue con la versión actual. Puedes instalar el archivo {{path}} tú mismo y abrir Sauri otra vez.",
+      "generic": "No pudimos instalar la actualización. Sigues con la versión actual y tus datos no cambiaron."
+    }
+  }
+}

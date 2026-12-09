@@ -1,0 +1,358 @@
+/*
+ * Meeting detail: a header strip, an optional processing strip and a body of panes. The body is
+ * [ player over transcript | notes and chat ] while the detail pane has room for it (a container
+ * query on .workspace-detail), and a stacked page that scrolls as one below that (DESIGN.md 6).
+ */
+.meeting-view { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; background: var(--ds-surface); }
+
+/*
+ * Window toolbar (.ui-toolbar: 52px, regular glass, no divider): title and meta on the left, the three actions as
+ * one capsule at the right end. Notices float under it so nothing moves.
+ */
+.meeting-header { position: relative; z-index: 2; gap: var(--ds-space-2); }
+.meeting-heading { display: flex; flex: 1 1 auto; flex-direction: column; justify-content: center; min-width: 0; }
+.meeting-heading h1 { margin: 0; padding-inline-end: 2px; overflow: hidden; font-size: var(--ds-text-lg); font-weight: var(--ds-weight-semibold); letter-spacing: -0.01em; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.meeting-back { flex: none; }
+.meeting-title-row { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.meeting-title-row h1 { flex: 0 1 auto; min-width: 0; }
+/* The title renames on double-click, so inside the Mac app it must not move (or zoom) the window. */
+.meeting-title-row h1 { -webkit-app-region: no-drag; }
+.meeting-title-edit { position: relative; flex: none; }
+/*
+ * Inline rename: the field sits inside the h1 and inherits its type, so the title does not move. A hidden
+ * mirror of the draft (::after) sizes the box, so it grows with the text up to the available width; the input has zero intrinsic
+ * width so its default 20-character width never widens it.
+ */
+.meeting-title-field { display: grid; grid-template-columns: minmax(0, 1fr); width: max-content; max-width: 100%; overflow: hidden; }
+.meeting-title-field::after { content: attr(data-value); grid-area: 1 / 1; visibility: hidden; white-space: pre; }
+.meeting-title-field input { grid-area: 1 / 1; box-sizing: border-box; width: 0; min-width: 100%; margin: 0; padding: 0; border: 0; border-radius: var(--ds-radius-xs); color: inherit; font: inherit; letter-spacing: inherit; background: var(--ds-fill); outline: none; box-shadow: inset 0 -2px 0 var(--ds-focus); text-overflow: clip; }
+.meeting-title-field input::placeholder { color: inherit; opacity: 0.6; }
+.meeting-title-field input[readonly] { opacity: 0.6; cursor: progress; }
+.meeting-title-row--editing .meeting-title-edit { visibility: hidden; }
+/* The pencil is always there, quiet at rest and as strong as the text on hover or keyboard focus. */
+.meeting-title-edit .ui-icon-button { width: 24px; height: 24px; color: var(--ds-fg-subtle); background: transparent; border-color: transparent; }
+.meeting-title-edit .ui-icon-button:is(:hover, :focus-visible) { color: var(--ds-fg); }
+/* Meta: date · duration · speakers, system font with tabular numerals; status only when not ready. */
+.meeting-details { display: flex; align-items: center; min-width: 0; overflow: hidden; color: var(--ds-fg-subtle); font-size: var(--ds-text-xs); font-variant-numeric: tabular-nums; line-height: 1.35; white-space: nowrap; }
+.meeting-details > * { flex: none; }
+.meeting-details > * + *::before { content: "·" / ""; padding-inline: 6px; color: var(--ds-fg-subtle); }
+.meeting-date { color: inherit; }
+.meeting-status { display: inline-flex; align-items: center; gap: 4px; font-weight: var(--ds-weight-medium); }
+.meeting-status--progress { color: var(--ds-accent-text); }
+.meeting-status--error { color: var(--ds-danger-text); }
+.meeting-status--live { color: var(--ds-fg-muted); }
+.meeting-status-dot { width: 6px; height: 6px; border-radius: var(--ds-radius-pill); background: var(--ds-recording); }
+/* The three actions as one capsule of icon buttons; they never wrap and the title gives way first. */
+.meeting-actions { flex: none; }
+.meeting-actions :is(.ui-icon-button, .ui-menu-trigger) { background: transparent; border-color: transparent; }
+.meeting-actions :is(.ui-icon-button, .ui-menu-trigger):hover:not(:disabled) { background: var(--ds-fill-hover); }
+.meeting-downloads { flex: none; }
+.meeting-speakers, .meeting-delete { position: relative; flex: none; }
+/* Download progress and errors, rename hints and header errors float under the toolbar so they never push it around. */
+.meeting-downloads > p, .meeting-header > p:not(.meeting-sr-only) { position: absolute; z-index: var(--ds-z-menu); top: calc(100% + var(--ds-space-1)); right: var(--ds-space-3); max-width: calc(100% - 2 * var(--ds-space-3)); box-sizing: border-box; margin: 0; padding: var(--ds-space-1) var(--ds-space-2); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); background: var(--ds-surface-raised); box-shadow: var(--ds-shadow-md); font-size: var(--ds-text-xs); overflow-wrap: anywhere; }
+.meeting-header > .meeting-title-hint { right: auto; left: var(--ds-space-3); color: var(--ds-fg); }
+.meeting-header > .meeting-title-hint--error { border-color: var(--ds-danger); color: var(--ds-danger-text); }
+@media (pointer: coarse) {
+  .meeting-title-edit .ui-icon-button { width: var(--ds-target); height: var(--ds-target); }
+}
+
+/* Processing strip (only while something is running or has just finished) */
+.meeting-notices { display: grid; flex: none; gap: var(--ds-space-2); min-width: 0; padding: var(--ds-space-2) var(--ds-space-3); background: var(--ds-bg); border-bottom: 1px solid var(--ds-border); font-size: var(--ds-text-sm); }
+.meeting-notices > p { margin: 0; }
+.meeting-processing { display: grid; gap: var(--ds-space-1); color: var(--ds-fg-muted); }
+.meeting-processing > p { margin: 0; }
+.meeting-processing .processing-stage { grid-template-columns: minmax(0, 1fr) minmax(200px, 320px); align-items: center; column-gap: var(--ds-space-4); }
+.meeting-processing .processing-hint { grid-column: 1 / -1; }
+
+/* Body: stacked by default (one scroll), side by side when the detail pane is wide enough */
+.meeting-body { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.meeting-main { display: contents; }
+.meeting-playback-card { order: 1; flex: none; min-width: 0; padding: var(--ds-space-2) var(--ds-space-3) var(--ds-space-3); border-bottom: 1px solid var(--ds-border); }
+.meeting-side-column { order: 2; display: flex; flex: none; flex-direction: column; min-width: 0; max-height: 60vh; border-bottom: 1px solid var(--ds-border); background: var(--ds-bg); }
+.meeting-transcript { order: 3; display: flex; flex: none; flex-direction: column; min-width: 0; }
+.meeting-sidebar { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; padding: 0 var(--ds-space-3); overflow-wrap: anywhere; }
+.meeting-sidebar .ui-tabs { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.meeting-sidebar .ui-tab-list { flex: none; flex-wrap: wrap; }
+.meeting-sidebar .ui-tab-panel { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--ds-space-3) 0; }
+.meeting-side-column > p { margin: 0; padding: var(--ds-space-2) var(--ds-space-3); font-size: var(--ds-text-sm); }
+/* Drag handle on the notes column's left edge, only while the column sits beside the player and transcript. */
+.meeting-side-resizer { display: none; position: absolute; z-index: 1; top: 0; bottom: 0; left: -5px; width: 9px; cursor: col-resize; touch-action: none; }
+.meeting-side-resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: transparent; transition: background-color var(--ds-duration) var(--ds-ease), box-shadow var(--ds-duration) var(--ds-ease); }
+.meeting-side-resizer:is(:hover, :focus-visible)::after, .meeting-resizing .meeting-side-resizer::after { background: var(--ds-accent-line); box-shadow: 0 0 0 1px var(--ds-accent-line); }
+.meeting-side-resizer:focus-visible { outline: none; }
+/* While dragging, the whole page shows the resize cursor and no text gets selected. */
+.meeting-resizing { cursor: col-resize; user-select: none; }
+
+@container meeting (min-width: 760px) {
+  .meeting-body { flex-direction: row; overflow: hidden; }
+  .meeting-main { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; min-height: 0; }
+  .meeting-playback-card { order: 0; }
+  .meeting-transcript { order: 0; flex: 1 1 0; min-height: 0; }
+  /* The user's width (--meeting-side-w) wins over the default; the limits hold even when the window shrinks later. */
+  .meeting-side-column { position: relative; box-sizing: border-box; order: 0; flex: 0 0 var(--meeting-side-w, var(--ds-side-w)); width: var(--meeting-side-w, var(--ds-side-w)); min-width: 280px; max-width: min(720px, calc(100% - 380px)); max-height: none; border-bottom: 0; border-left: 1px solid var(--ds-border); }
+  .meeting-side-resizer { display: block; }
+}
+@container meeting (max-width: 560px) {
+  .meeting-processing .processing-stage { grid-template-columns: minmax(0, 1fr); }
+}
+@container meeting (min-width: 1100px) {
+  .meeting-body { --ds-side-w: 400px; }
+}
+
+/*
+ * Player: the video (radius 12) with its controls floating over its bottom edge as a clear-glass capsule, then the
+ * speaker timeline, which is the only scrubber. Audio-only meetings put the same capsule on a plain surface card.
+ */
+.meeting-player { --meeting-video-ratio: 1.7778; --meeting-video-max-h: 42vh; min-width: 0; }
+.meeting-player video { display: block; width: 100%; max-height: var(--meeting-video-max-h); border-radius: var(--ds-radius-md); background: var(--ds-fill-strong); object-fit: contain; }
+.meeting-player audio { max-width: 100%; }
+.meeting-player-stage { min-width: 0; }
+.meeting-player-stage video { cursor: pointer; }
+.meeting-player-frame { position: relative; min-width: 0; }
+.meeting-player-frame--video { border-radius: var(--ds-radius-md); }
+/* A 35% dark dim at the bottom of the video keeps the capsule readable over a bright picture while it shows. */
+.meeting-player-frame--video::after { content: ""; position: absolute; inset: 45% 0 0; border-radius: 0 0 var(--ds-radius-md) var(--ds-radius-md); background: linear-gradient(to top, color-mix(in srgb, var(--ds-nav-bg) 35%, transparent), transparent); pointer-events: none; transition: opacity var(--ds-duration-spring) var(--ds-ease-spring); }
+.meeting-player-frame--audio { display: flex; justify-content: center; padding: var(--ds-space-2); background: var(--ds-surface); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); }
+/* Idle over a playing video: the capsule and the dim fade out, and so does the pointer. */
+.meeting-player-frame--idle::after { opacity: 0; }
+.meeting-player-frame--idle video { cursor: none; }
+.meeting-player-frame--idle .meeting-player-controls { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .meeting-player-frame--idle .meeting-player-controls { translate: 0 4px; }
+}
+
+.meeting-player-controls { position: relative; display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; box-sizing: border-box; min-width: 0; max-width: 100%; margin: 0; padding: 3px; border: 0; border-radius: var(--ds-radius-pill); font-size: var(--ds-text-xs); transition: opacity var(--ds-duration-spring) var(--ds-ease-spring), translate var(--ds-duration-spring) var(--ds-ease-spring); }
+.meeting-player-frame--video .meeting-player-controls { position: absolute; z-index: 1; bottom: var(--ds-space-3); left: 50%; max-width: calc(100% - 2 * var(--ds-space-3)); transform: translateX(-50%); }
+.meeting-player-controls:disabled { cursor: default; }
+.meeting-player-controls .meeting-control-button { flex: none; width: 28px; min-width: 28px; height: 28px; color: inherit; background: transparent; border-color: transparent; border-radius: var(--ds-radius-pill); }
+.meeting-control-button--text { width: auto; padding: 0 var(--ds-space-2); font: inherit; font-weight: var(--ds-weight-semibold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.meeting-player-controls .meeting-control-button:hover:not(:disabled) { background: var(--ds-fill-hover); }
+.meeting-player-frame--video .meeting-control-button:hover:not(:disabled) { background: color-mix(in srgb, var(--ds-on-scrim) 18%, transparent); }
+.meeting-player-controls .meeting-control-button:disabled { opacity: 0.5; cursor: default; }
+.meeting-player-frame--video .meeting-control-button:focus-visible { outline-color: var(--ds-on-scrim); }
+.meeting-control-time { flex: none; padding-inline: var(--ds-space-1); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.meeting-player-frame--audio .meeting-control-time { color: var(--ds-fg-muted); }
+.meeting-player-controls .ui-menu, .meeting-player-controls .ui-popover { position: relative; flex: none; }
+/* Menus and the volume popover open above the capsule and keep the app's own type, not the capsule's. */
+.meeting-player-controls :is(.ui-menu-panel, .ui-popover-panel) { top: auto; bottom: calc(100% + var(--ds-space-2)); color: var(--ds-fg); font-size: var(--ds-text-md); transform-origin: bottom right; }
+.meeting-player-controls .ui-menu-panel { min-width: 7rem; }
+/* Radio items of the speed and quality menus: a check marks the current one, unchecked ones keep its room. */
+.meeting-player-controls .ui-menu-item[role="menuitemradio"] { font-variant-numeric: tabular-nums; }
+.meeting-volume { display: flex; align-items: center; gap: var(--ds-space-2); }
+.meeting-volume input { width: 128px; margin: 0; accent-color: var(--ds-accent-line); }
+.meeting-player-controls .ui-popover-panel { min-width: 0; padding: var(--ds-space-2) var(--ds-space-2) var(--ds-space-2) var(--ds-space-3); }
+@media (pointer: coarse) {
+  .meeting-player-controls .meeting-control-button { width: var(--ds-target); min-width: var(--ds-target); height: var(--ds-target); }
+}
+.meeting-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.meeting-player > p { margin: 0 0 var(--ds-space-2); font-size: var(--ds-text-sm); }
+/* A meeting still being recorded has nothing to play yet: a calm note where the video will be. */
+.meeting-player-notice { margin: 0; padding: var(--ds-space-4); color: var(--ds-fg-muted); font-size: var(--ds-text-sm); text-align: center; background: var(--ds-bg); border: 1px solid var(--ds-border); border-radius: var(--ds-radius-md); }
+.meeting-duration, .meeting-control-time, .meeting-timestamp { font-variant-numeric: tabular-nums; }
+.meeting-playback-card > p { margin: 0; font-size: var(--ds-text-sm); }
+
+/* Full screen: the picture fills the screen and the capsule floats over it; the timeline stays under it. */
+.meeting-player-stage:fullscreen { display: flex; flex-direction: column; box-sizing: border-box; padding: var(--ds-space-3); background: var(--ds-surface); }
+.meeting-player-stage:fullscreen .meeting-player-frame { display: flex; flex: 1 1 auto; min-height: 0; }
+.meeting-player-stage:fullscreen video { flex: 1 1 auto; min-height: 0; max-height: none; height: 100%; aspect-ratio: auto; border-radius: 0; background: var(--ds-fill-strong); }
+.meeting-player-stage:fullscreen .meeting-player-frame::after { border-radius: 0; }
+
+/*
+ * Speaker timeline = the seek bar: an 8px track (12px on hover) of speaker turns, a 2px playhead, key points as
+ * small diamonds, and the time under the pointer in a small tooltip. The legend sits on one line under it.
+ */
+.meeting-timeline { min-width: 0; margin-top: var(--ds-space-2); }
+.meeting-timeline-track { position: relative; }
+.meeting-timeline-slider { position: relative; height: 24px; border-radius: var(--ds-radius-pill); cursor: pointer; touch-action: none; }
+.meeting-timeline-slider[aria-disabled="true"] { cursor: default; }
+.meeting-timeline-slider:focus-visible { outline: var(--ds-focus-width, 2px) solid var(--ds-focus); outline-offset: 0; }
+.meeting-timeline-segments { position: absolute; display: block; top: 50%; right: 0; left: 0; height: 8px; overflow: hidden; background: var(--ds-fill-strong); border-radius: var(--ds-radius-pill); translate: 0 -50%; transition: height var(--ds-duration) var(--ds-ease); }
+.meeting-timeline-slider:not([aria-disabled="true"]):is(:hover, :focus-visible) .meeting-timeline-segments { height: 12px; }
+.meeting-timeline-segment { position: absolute; height: 100%; opacity: 0.9; }
+.meeting-timeline-position { position: absolute; top: 3px; bottom: 3px; width: 2px; background: var(--ds-fg); border-radius: var(--ds-radius-pill); pointer-events: none; }
+.meeting-timeline-hover { position: absolute; bottom: calc(100% + 2px); left: clamp(20px, var(--hover-position), calc(100% - 20px)); translate: -50% 0; padding: 1px 6px; color: var(--ds-fg); background: var(--ds-surface-raised); border: 1px solid var(--ds-border-strong); border-radius: var(--ds-radius-sm); box-shadow: var(--ds-shadow-sm); font-size: var(--ds-text-2xs); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+.meeting-key-point-anchor { position: absolute; top: 0; left: clamp(12px, var(--marker-position), calc(100% - 12px)); translate: -50% 0; width: 24px; height: 24px; }
+.meeting-key-point { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.meeting-key-point::after { content: ""; box-sizing: border-box; width: 8px; height: 8px; background: var(--ds-warning); border: 1.5px solid var(--ds-surface); rotate: 45deg; border-radius: 1px; transition: scale var(--ds-duration) var(--ds-ease); }
+.meeting-key-point:is(:hover, :focus-visible):not(:disabled)::after { scale: 1.3; }
+.meeting-key-point:disabled { cursor: default; }
+.meeting-key-point-anchor .ui-tooltip { top: auto; right: auto; bottom: calc(100% + 2px); left: 50%; translate: -50% 0; width: max-content; font-size: var(--ds-text-xs); }
+.meeting-timeline-legend { display: flex; flex-wrap: nowrap; gap: var(--ds-space-3); min-width: 0; overflow: hidden; padding-top: 2px; color: var(--ds-fg-muted); font-size: var(--ds-text-xs); }
+.meeting-timeline-legend > span { display: inline-flex; flex: 0 1 auto; align-items: center; gap: 6px; min-width: 0; }
+.meeting-legend-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meeting-legend-dot { width: 8px; height: 8px; border-radius: var(--ds-radius-pill); flex-shrink: 0; }
+@media (pointer: coarse) {
+  .meeting-timeline-slider { height: var(--ds-target); }
+  .meeting-key-point-anchor, .meeting-key-point { width: var(--ds-target); height: var(--ds-target); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meeting-player-controls, .meeting-player-frame--video::after { transition: opacity 150ms ease-out; }
+  .meeting-timeline-segments, .meeting-key-point::after { transition: none; }
+}
+@media (forced-colors: active) {
+  .meeting-player-frame--video::after { display: none; }
+  .meeting-timeline-position { background: CanvasText; }
+  .meeting-key-point::after { background: Highlight; }
+}
+
+/* Transcript pane */
+.meeting-transcript-heading { display: flex; flex: none; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--ds-space-2); box-sizing: border-box; min-height: 40px; padding: 0 var(--ds-space-3); border-bottom: 1px solid var(--ds-border); }
+.meeting-transcript-heading h2 { margin: 0; font-size: var(--ds-text-md); font-weight: var(--ds-weight-semibold); }
+/* Follow playback: the label and its switch; clicking the label toggles it too. */
+.meeting-follow { display: inline-flex; align-items: center; gap: var(--ds-space-2); color: var(--ds-fg-muted); font-size: var(--ds-text-xs); cursor: pointer; }
+.meeting-transcript-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--ds-space-1) 0; }
+.meeting-transcript-body > p { margin: 0; padding: var(--ds-space-2) var(--ds-space-3) 0; font-size: var(--ds-text-sm); color: var(--ds-fg-muted); }
+@container meeting (max-width: 759px) {
+  .meeting-transcript-body { overflow-y: visible; }
+}
+.meeting-turns { list-style: none; padding: 0; margin: 0; }
+.meeting-turn { border-left: 3px solid transparent; overflow-wrap: anywhere; }
+.meeting-turn.meeting-turn--active { border-left-color: var(--meeting-speaker); }
+.meeting-turn-action { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--ds-space-2); width: 100%; min-width: 0; border: 0; padding: 6px var(--ds-space-3) 6px 10px; text-align: left; font: inherit; font-weight: 400; color: inherit; background: transparent; cursor: pointer; }
+.meeting-turn-action:hover:not(:disabled) { background: var(--ds-fill-hover); }
+.meeting-turn-action:disabled { cursor: not-allowed; }
+.meeting-turn-action > .ui-avatar { grid-row: 1 / 3; margin-top: 1px; }
+.meeting-turn-meta { grid-column: 2; min-width: 0; padding-right: var(--ds-space-6); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--ds-space-2); font-size: var(--ds-text-xs); line-height: 1.4; }
+.meeting-turn-meta .meeting-timestamp, .meeting-turn-meta .meeting-speaker { margin: 0; }
+.meeting-turn-meta .meeting-speaker { color: var(--meeting-speaker); font-size: var(--ds-text-sm); }
+.meeting-turn-meta .meeting-timestamp { color: var(--ds-fg-subtle); font-size: var(--ds-text-xs); }
+.meeting-turn-play { position: absolute; right: var(--ds-space-2); top: 6px; padding: 4px; border-radius: var(--ds-radius-pill); color: var(--ds-accent-text); background: var(--ds-surface); border: 1px solid var(--ds-border); opacity: 0; transition: opacity var(--ds-duration) var(--ds-ease); }
+.meeting-turn-action:is(:hover, :focus-visible):not(:disabled) .meeting-turn-play { opacity: 1; }
+.meeting-turn-text { grid-column: 2; box-sizing: border-box; display: block; width: 100%; font-size: var(--ds-text-md); line-height: var(--ds-leading-relaxed); overflow-wrap: anywhere; }
+.meeting-turn--active { background: var(--ds-highlight); }
+/* Who said this paragraph: a small button beside the play icon, shown with the paragraph's hover or focus. */
+.meeting-turn { position: relative; }
+.meeting-turn-speaker { position: absolute; top: 4px; right: calc(var(--ds-space-2) + 30px); }
+.meeting-turn-speaker-trigger { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border-radius: var(--ds-radius-pill); color: var(--ds-fg-muted); background: var(--ds-surface); border: 1px solid var(--ds-border); cursor: pointer; opacity: 0; transition: opacity var(--ds-duration) var(--ds-ease); }
+.meeting-turn:is(:hover, :focus-within) .meeting-turn-speaker-trigger, .meeting-turn-speaker-trigger[aria-expanded="true"] { opacity: 1; }
+.meeting-turn-speaker-trigger:hover { color: var(--ds-fg); background: var(--ds-fill-hover); }
+.meeting-turn-speaker-panel { display: grid; gap: var(--ds-space-2); min-width: 15rem; }
+.meeting-turn-speaker-title { margin: 0; font-size: var(--ds-text-sm); font-weight: var(--ds-weight-semibold); }
+.meeting-turn-speaker-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 14rem; overflow-y: auto; }
+.meeting-turn-speaker-option { display: flex; align-items: center; gap: var(--ds-space-2); width: 100%; padding: 6px var(--ds-space-2); border: 0; border-radius: var(--ds-radius-sm); font: inherit; font-size: var(--ds-text-sm); text-align: left; color: inherit; background: transparent; cursor: pointer; }
+.meeting-turn-speaker-option:hover:not(:disabled) { background: var(--ds-fill-hover); }
+.meeting-turn-speaker-option[aria-pressed="true"] { font-weight: var(--ds-weight-semibold); }
+.meeting-turn-speaker-option > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.meeting-turn-speaker-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--meeting-speaker); }
+.meeting-turn-speaker-new { display: grid; gap: var(--ds-space-2); padding-top: var(--ds-space-2); border-top: 1px solid var(--ds-border); }
+.meeting-turn-speaker-new > .ui-button { justify-self: end; }
+.meeting-turn-speaker-error { margin: 0; color: var(--ds-danger-text); font-size: var(--ds-text-sm); }
+.meeting-corrected { color: var(--ds-fg-subtle); font-size: var(--ds-text-xs); }
+.meeting-speaker { font-weight: var(--ds-weight-semibold); }
+.meeting-ambiguous { color: var(--ds-speaker-unresolved); }
+.meeting-error { color: var(--ds-danger-text); overflow-wrap: anywhere; }
+.meeting-chat-notice { color: var(--ds-fg-muted); font-size: var(--ds-text-sm); }
+
+@media (max-width: 480px) {
+  .meeting-turn-action { grid-template-columns: minmax(0, 1fr); padding-left: var(--ds-space-2); }
+  .meeting-turn-action > .ui-avatar { grid-column: 1; grid-row: 1; width: 20px; height: 20px; }
+  .meeting-turn-meta { grid-column: 1; grid-row: 1; margin-left: 28px; }
+  .meeting-turn-text { grid-column: 1; }
+}
+
+/* Loading skeleton */
+.meeting-loading-heading { display: grid; gap: var(--ds-space-2); padding: var(--ds-space-3); border-bottom: 1px solid var(--ds-border); }
+.meeting-video-skeleton { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 42vh; margin-bottom: var(--ds-space-2); }
+.meeting-transcript-skeleton { display: grid; gap: var(--ds-space-3); padding: var(--ds-space-3); }
+.meeting-skeleton-turn { display: flex; align-items: start; gap: var(--ds-space-2); }
+.meeting-skeleton-turn > .ui-skeleton { flex-shrink: 0; }
+.meeting-skeleton-turn > div { display: grid; gap: var(--ds-space-1); flex: 1; min-width: 0; }
+
+/*
+ * Speakers panel. Never a dialog: it sits in the player card, after the timeline (so it cannot cover the video
+ * or its controls), and the video keeps playing while it is open. With room (below) it moves beside the
+ * video and takes the space the picture does not use; the player is then exactly as wide as the picture.
+ */
+.meeting-dock { min-width: 0; margin-top: var(--ds-space-3); border: 1px solid var(--ds-border); background: var(--ds-surface); }
+.meeting-dock-inner { display: flex; flex-direction: column; max-height: min(45vh, 26rem); min-height: 0; }
+.meeting-dock-header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--ds-space-2); box-sizing: border-box; min-height: 40px; padding: 0 var(--ds-space-1) 0 var(--ds-space-3); border-bottom: 1px solid var(--ds-border); }
+.meeting-dock-title { margin: 0; font-size: var(--ds-text-lg); font-weight: var(--ds-weight-semibold); }
+.meeting-dock-close { position: relative; flex: none; }
+.meeting-dock-close .ui-tooltip { right: 0; left: auto; }
+.meeting-dock-body { flex: 1 1 auto; min-height: 0; padding: 0 0 var(--ds-space-2); overflow-y: auto; overscroll-behavior: contain; }
+/* Opens and closes along one critically damped spring (same path both ways); reduced motion cross-fades. */
+.meeting-dock { animation: meeting-dock-in var(--ds-duration-spring) var(--ds-ease-spring) both; transform-origin: top right; }
+.meeting-dock--leaving { animation-name: meeting-dock-out; pointer-events: none; }
+@keyframes meeting-dock-in { from { opacity: 0; scale: 0.98; translate: 0 -8px; } }
+@keyframes meeting-dock-out { to { opacity: 0; scale: 0.98; translate: 0 -8px; } }
+@media (prefers-reduced-motion: reduce) {
+  .meeting-dock { animation-duration: 150ms; animation-timing-function: ease-out; }
+  @keyframes meeting-dock-in { from { opacity: 0; } }
+  @keyframes meeting-dock-out { to { opacity: 0; } }
+}
+/* With the panel open under the video, the picture gets less height so both stay in view. */
+.meeting-body--dock .meeting-player { --meeting-video-max-h: 34vh; }
+/* Next to the player the main column scrolls, so the video, the panel and the transcript all stay reachable. */
+@container meeting (min-width: 760px) and (max-width: 1199px) {
+  .meeting-body--dock .meeting-main { overflow-y: auto; overscroll-behavior: contain; }
+  .meeting-body--dock .meeting-transcript { flex: 1 0 18rem; }
+}
+@container meeting (min-width: 1200px) {
+  .meeting-body--dock .meeting-player--docked { --meeting-video-max-h: 42vh; }
+  .meeting-player--docked { display: grid; grid-template-columns: minmax(0, min(calc(var(--meeting-video-max-h) * var(--meeting-video-ratio)), calc(100% - 17rem - var(--ds-space-3)))) minmax(0, 1fr); column-gap: var(--ds-space-3); align-items: start; }
+  .meeting-player--docked > :not(.meeting-dock) { grid-column: 1; }
+  .meeting-player--docked video { aspect-ratio: var(--meeting-video-ratio); }
+  .meeting-player--docked > .meeting-dock { position: relative; grid-column: 2; grid-row: 1 / span 6; align-self: stretch; margin-top: 0; }
+  /* The panel takes the height of the video, controls and timeline; a long list scrolls inside it. */
+  .meeting-player--docked > .meeting-dock > .meeting-dock-inner { position: absolute; inset: 0; max-height: none; }
+}
+
+/*
+ * Speaker identification rows, shown in the panel beside the video. Each row is a three-column grid
+ * [ avatar | name | actions ] so avatars, names and buttons line up from row to row. Assigned rows show only
+ * the name; a speaker that still needs a name carries a small state badge right after it.
+ */
+.meeting-review-item { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; column-gap: var(--ds-space-2); padding: var(--ds-space-1) var(--ds-space-3); border-top: 1px solid var(--ds-fill-strong); overflow-wrap: anywhere; box-shadow: inset 3px 0 0 transparent; transition: background-color var(--ds-duration) var(--ds-ease); }
+@media (hover: hover) {
+  .meeting-review-item:hover { background: var(--ds-fill-hover); }
+}
+/* The speaker talking at the current playback position: the transcript's highlight, softened, plus the speaker's color bar. */
+.meeting-review-item--speaking, .meeting-review-item--speaking:hover { background: color-mix(in srgb, var(--ds-highlight) 55%, var(--ds-surface)); box-shadow: inset 3px 0 0 var(--meeting-speaker); }
+.meeting-review-item--speaking .meeting-review-name { font-weight: var(--ds-weight-semibold); }
+.meeting-review-item > p { grid-column: 2 / -1; margin: 0; padding-block: var(--ds-space-1); font-size: var(--ds-text-xs); color: var(--ds-fg-muted); }
+.meeting-review-identity { position: relative; min-width: 0; padding-block: var(--ds-space-1); }
+.meeting-review-name { margin: 0; overflow: hidden; font-size: var(--ds-text-md); font-weight: var(--ds-weight-medium); line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+/* "Name - Organization": the organization is secondary and is the first part to be cut by the ellipsis. */
+.meeting-review-org { font-weight: var(--ds-weight-regular); color: var(--ds-fg-muted); }
+.meeting-review-identity .ui-tooltip { right: auto; left: 0; width: max-content; max-width: min(18rem, 70vw); white-space: normal; }
+/* Name and pending badge share one line: the name gives way first (ellipsis), the badge never shrinks. When the column is too narrow for both, the badge drops under the name. */
+.meeting-review-identity { container-type: inline-size; }
+.meeting-review-line { display: flex; align-items: center; gap: var(--ds-space-2); min-width: 0; }
+.meeting-review-line > .meeting-review-name { flex: 0 1 auto; min-width: 4rem; }
+.meeting-review-status { flex: none; }
+@container (max-width: 13.5rem) {
+  .meeting-review-line { flex-wrap: wrap; row-gap: 2px; }
+  .meeting-review-line > .meeting-review-name { flex-basis: 100%; }
+}
+.meeting-review-actions { display: flex; align-items: center; gap: 2px; }
+.meeting-review-play, .meeting-review-edit-trigger { position: relative; flex: none; }
+.meeting-review-play .ui-tooltip, .meeting-review-edit-trigger .ui-tooltip { right: 0; left: auto; width: max-content; max-width: min(16rem, 60vw); white-space: normal; }
+.meeting-review-play .ui-icon-button--ghost { color: var(--ds-accent-text); }
+.meeting-review-edit { position: relative; display: flex; align-items: center; }
+.meeting-review-input { min-height: var(--ds-control-h-sm); padding-inline-end: calc(var(--ds-space-3) + var(--ds-space-6)); font: inherit; font-size: var(--ds-text-md); font-weight: var(--ds-weight-medium); }
+.meeting-review-edit .meeting-review-spinner { position: absolute; right: var(--ds-space-3); display: inline-flex; color: var(--ds-fg-muted); }
+.meeting-speaker-review > p[role="status"]:not(.meeting-sr-only) { margin: 0; padding: var(--ds-space-2) var(--ds-space-3); color: var(--ds-fg-muted); font-size: var(--ds-text-xs); }
+.meeting-review-field-error { margin: var(--ds-space-1) 0 0; font-size: var(--ds-text-xs); color: var(--ds-danger-text); }
+.meeting-review-suggest { grid-column: 2 / -1; padding-block: 0 var(--ds-space-1); }
+.meeting-review-chip { position: relative; min-height: 24px; padding: 0 var(--ds-space-2); font: inherit; font-size: var(--ds-text-xs); font-weight: var(--ds-weight-semibold); color: var(--ds-accent-soft-fg); background: var(--ds-accent-soft); border: 0; border-radius: var(--ds-radius-pill); cursor: pointer; }
+.meeting-review-chip:disabled, .meeting-review-leave:disabled { opacity: 0.5; cursor: default; }
+.meeting-review-footer { padding: var(--ds-space-2) var(--ds-space-3) 0; border-top: 1px solid var(--ds-fill-strong); }
+.meeting-review-leave { min-height: var(--ds-control-h-sm); padding: 0; font: inherit; font-size: var(--ds-text-sm); color: var(--ds-accent-text); background: transparent; border: 0; text-decoration: underline; cursor: pointer; }
+.meeting-review-leave:hover:not(:disabled) { color: var(--ds-accent-hover); }
+@media (prefers-reduced-motion: no-preference) {
+  .meeting-review-spinner svg { animation: meeting-review-spin 1s linear infinite; }
+}
+@keyframes meeting-review-spin { to { transform: rotate(360deg); } }
+@media (pointer: coarse) {
+  /* Touch: the chip keeps its look and gains a 44px hit area. */
+  .meeting-review-chip::after { content: ""; position: absolute; inset: -10px -4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meeting-turn-play, .meeting-turn-speaker-trigger { transition: none; }
+}
+
+@media (pointer: coarse) {
+  .meeting-turn-play { opacity: 1; min-width: var(--ds-target); min-height: var(--ds-target); box-sizing: border-box; }
+  .meeting-turn-speaker { right: calc(var(--ds-space-2) + var(--ds-target) + 4px); }
+  .meeting-turn-speaker-trigger { opacity: 1; width: var(--ds-target); height: var(--ds-target); }
+}

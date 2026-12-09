@@ -1,0 +1,15 @@
+{
+  "unknownSpeaker": "Hablante ?",
+  "legacyUnknownSpeaker": "Hablante N",
+  "ambiguous": "Atribución de hablante incierta",
+  "numberedSpeaker": "Hablante {{number}}",
+  "playAt": "Reproducir desde este turno ({{time}})",
+  "play": "Reproducir turno",
+  "changeSpeaker": "Cambiar hablante del párrafo",
+  "whoSaidThis": "¿Quién dijo este párrafo?",
+  "otherPerson": "Otra persona",
+  "otherPersonPlaceholder": "Escribe su nombre",
+  "assignSpeaker": "Asignar",
+  "speakerNameRequired": "Escribe un nombre para asignar el párrafo.",
+  "corrected": "Corregido"
+}

@@ -1,0 +1,1144 @@
+.ui-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  padding: 0 var(--ds-space-3);
+  border: 1px solid transparent;
+  min-height: var(--ds-control-h-md);
+  border-radius: var(--ds-radius-sm);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-md);
+  font-weight: var(--ds-weight-medium);
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--ds-duration) var(--ds-ease), border-color var(--ds-duration) var(--ds-ease),
+    opacity var(--ds-duration) var(--ds-ease), scale 100ms ease-out;
+}
+
+/* Capsule: toolbar buttons, segmented controls and primary buttons in floating chrome (DESIGN.md 5, forma). */
+.ui-button--capsule {
+  border-radius: var(--ds-radius-pill);
+}
+
+.ui-button--sm {
+  min-height: var(--ds-control-h-sm);
+  padding: 0 var(--ds-space-3);
+  font-size: var(--ds-text-sm);
+}
+
+.ui-button--lg {
+  min-height: var(--ds-control-h-lg);
+  padding: 0 var(--ds-space-4);
+}
+
+.ui-button--primary {
+  background: var(--ds-accent);
+  color: var(--ds-accent-fg);
+}
+
+.ui-button--secondary {
+  background: var(--ds-fill-hover);
+  color: var(--ds-accent-text);
+  border-color: var(--ds-border);
+}
+
+.ui-button--primary:not(:disabled):hover {
+  background: var(--ds-accent-hover);
+}
+
+.ui-button--secondary:not(:disabled):hover {
+  background: var(--ds-fill-strong);
+}
+
+.ui-button--ghost {
+  background: transparent;
+  color: var(--ds-accent-text);
+}
+
+.ui-button--danger {
+  background: var(--ds-danger);
+  color: var(--ds-danger-fg);
+}
+
+.ui-button--danger:not(:disabled):hover {
+  background: var(--ds-danger-hover);
+}
+
+.ui-button--ghost:not(:disabled):hover {
+  background: var(--ds-fill-hover);
+}
+
+.ui-button:disabled, .ui-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ui-card {
+  background: var(--ds-surface);
+  color: var(--ds-fg);
+  padding: var(--ds-space-4);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-card);
+}
+
+.ui-card--dashed {
+  border-style: dashed;
+  border-color: var(--ds-border-strong);
+}
+
+.ui-card--dimmed {
+  background: var(--ds-bg);
+  color: var(--ds-fg-muted);
+}
+
+.ui-card:is([tabindex="0"], [role="button"], [role="link"]) {
+  cursor: pointer;
+  transition: border-color var(--ds-duration) var(--ds-ease), background-color var(--ds-duration) var(--ds-ease);
+}
+
+.ui-card:is([tabindex="0"], [role="button"], [role="link"]):is(:hover, :focus-visible) {
+  border-color: var(--ds-accent-line);
+  background: var(--ds-bg);
+}
+
+.ui-text-field {
+  display: grid;
+  gap: 6px;
+}
+
+.ui-text-field > label {
+  color: var(--ds-fg-muted);
+  font-size: var(--ds-text-sm);
+  font-weight: var(--ds-weight-medium);
+}
+
+.ui-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ds-control-h-md);
+  padding: 0 10px;
+  color: var(--ds-fg);
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-sm);
+  font-size: var(--ds-text-md);
+}
+
+.ui-input-wrap {
+  position: relative;
+}
+
+.ui-input--has-trailing {
+  padding-inline-end: calc(var(--ds-icon-button-md) + var(--ds-space-3));
+}
+
+.ui-input-trailing {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--ds-space-1);
+  display: flex;
+  align-items: center;
+}
+
+textarea.ui-input {
+  padding-block: 6px;
+}
+
+.ui-input[aria-invalid="true"] {
+  border-color: var(--ds-danger-text);
+}
+
+.ui-field-error {
+  color: var(--ds-danger-text);
+  font-size: var(--ds-text-xs);
+}
+
+.ui-tab-list {
+  display: flex;
+  gap: var(--ds-space-4);
+  border-bottom: 1px solid var(--ds-border);
+}
+
+.ui-tab {
+  min-height: var(--ds-control-h-md);
+  padding: 0 2px;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--ds-fg-muted);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font-size: var(--ds-text-md);
+  font-weight: var(--ds-weight-medium);
+  cursor: pointer;
+  transition: background-color var(--ds-duration) var(--ds-ease), color var(--ds-duration) var(--ds-ease),
+    border-color var(--ds-duration) var(--ds-ease);
+}
+
+.ui-tab:not([aria-selected="true"]):hover {
+  color: var(--ds-fg);
+}
+
+.ui-tab[aria-selected="true"] {
+  color: var(--ds-accent-text);
+  font-weight: var(--ds-weight-semibold);
+  border-bottom-color: var(--ds-accent-line);
+}
+
+.ui-tab-panel {
+  padding: var(--ds-space-3) 0;
+}
+
+.ui-status-badge {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 20px;
+  padding: 0 var(--ds-space-2);
+  border-radius: var(--ds-radius-pill);
+  font-size: var(--ds-text-2xs);
+  font-weight: var(--ds-weight-semibold);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.ui-status-badge--neutral {
+  background: var(--ds-fill);
+  color: var(--ds-fg-muted);
+}
+
+.ui-status-badge--progress {
+  background: var(--ds-warning-soft);
+  color: var(--ds-warning-soft-fg);
+}
+
+.ui-status-badge--success {
+  background: var(--ds-success-soft);
+  color: var(--ds-success-soft-fg);
+}
+
+.ui-status-badge--error {
+  background: var(--ds-danger-soft);
+  color: var(--ds-danger-soft-fg);
+}
+
+.ui-status-badge--dot {
+  gap: 6px;
+}
+
+.ui-status-badge-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  border-radius: var(--ds-radius-pill);
+}
+
+.ui-dialog {
+  box-sizing: border-box;
+  max-width: min(32rem, calc(100% - var(--ds-space-8)));
+  padding: var(--ds-space-4);
+  background: var(--ds-glass-thick);
+  backdrop-filter: blur(var(--ds-glass-blur)) saturate(170%);
+  color: var(--ds-fg);
+  border: 0;
+  border-radius: var(--ds-radius-lg);
+  box-shadow: inset 0 1px 0 var(--ds-glass-edge-light), 0 0 0 0.5px var(--ds-glass-edge-dark), var(--ds-shadow-float);
+}
+
+.ui-dialog::backdrop {
+  background: var(--ds-scrim);
+}
+
+.ui-dialog h2 {
+  margin-top: 0;
+  font-size: var(--ds-text-xl);
+  letter-spacing: -0.01em;
+}
+
+.ui-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ds-space-2);
+  margin-top: var(--ds-space-4);
+}
+
+.ui-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--ds-z-menu) + 10);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: var(--ds-space-4);
+  background: var(--ds-scrim);
+  overscroll-behavior: contain;
+}
+
+.ui-modal {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 100%;
+  color: var(--ds-fg);
+  background: var(--ds-glass-thick);
+  backdrop-filter: blur(var(--ds-glass-blur)) saturate(170%);
+  border: 0;
+  border-radius: var(--ds-radius-lg);
+  box-shadow: inset 0 1px 0 var(--ds-glass-edge-light), 0 0 0 0.5px var(--ds-glass-edge-dark), var(--ds-shadow-float);
+}
+
+.ui-modal--sm { max-width: 28rem; }
+.ui-modal--md { max-width: 34rem; }
+
+.ui-modal-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-3) var(--ds-space-3) var(--ds-space-2) var(--ds-space-4);
+}
+
+.ui-modal-title {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--ds-text-xl);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.ui-modal-close {
+  position: relative;
+  flex: none;
+}
+
+.ui-modal-body {
+  min-height: 0;
+  padding: var(--ds-space-3) var(--ds-space-4) var(--ds-space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 480px) {
+  .ui-modal-backdrop { padding: var(--ds-space-2); }
+  .ui-modal-body { padding: var(--ds-space-3); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ui-modal-backdrop { animation: ui-modal-in var(--ds-duration-spring) var(--ds-ease-spring); }
+}
+
+@keyframes ui-modal-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.ui-progress {
+  display: block;
+  width: 100%;
+  height: var(--ds-space-2);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--ds-radius-pill);
+  accent-color: var(--ds-accent-line);
+}
+
+.ui-progress::-webkit-progress-bar {
+  background: var(--ds-fill-strong);
+  border-radius: var(--ds-radius-pill);
+}
+
+.ui-progress::-webkit-progress-value {
+  background: var(--ds-accent-line);
+  border-radius: var(--ds-radius-pill);
+}
+
+.ui-progress::-moz-progress-bar {
+  background: var(--ds-accent-line);
+  border-radius: var(--ds-radius-pill);
+}
+
+.ui-progress--determinate::-webkit-progress-value {
+  transition: width 0.9s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-progress--determinate::-webkit-progress-value { transition: none; }
+}
+
+.ui-skeleton {
+  display: block;
+  max-width: 100%;
+  background: var(--ds-fill-strong);
+  animation: ui-skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+.ui-skeleton--sm { border-radius: var(--ds-radius-sm); }
+.ui-skeleton--md { border-radius: var(--ds-radius-md); }
+.ui-skeleton--full { border-radius: var(--ds-radius-pill); }
+
+.ui-skeleton-lines {
+  display: grid;
+  gap: var(--ds-space-2);
+}
+
+@keyframes ui-skeleton-pulse {
+  50% { opacity: 0.55; }
+}
+
+.ui-menu {
+  position: relative;
+  display: inline-block;
+}
+
+.ui-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--ds-icon-button-sm);
+  height: var(--ds-icon-button-sm);
+  padding: 0;
+  color: var(--ds-fg-muted);
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-sm);
+  cursor: pointer;
+  transition: background-color var(--ds-duration) var(--ds-ease);
+}
+
+.ui-menu-trigger:hover {
+  background: var(--ds-fill-hover);
+}
+
+.ui-menu-trigger--primary, .ui-menu-trigger--secondary {
+  gap: 6px;
+  width: auto;
+  min-height: var(--ds-control-h-md);
+  padding: 0 var(--ds-space-3);
+  border-radius: var(--ds-radius-sm);
+  font-size: var(--ds-text-md);
+  font-weight: var(--ds-weight-medium);
+}
+
+.ui-menu-trigger--primary {
+  color: var(--ds-accent-fg);
+  background: var(--ds-accent);
+  border-color: transparent;
+}
+
+.ui-menu-trigger--primary:hover {
+  background: var(--ds-accent-hover);
+}
+
+.ui-menu-trigger--secondary {
+  color: var(--ds-accent-text);
+  background: var(--ds-fill-hover);
+  border-color: var(--ds-border);
+}
+
+.ui-menu-panel {
+  position: absolute;
+  top: calc(100% + var(--ds-space-1));
+  right: 0;
+  z-index: var(--ds-z-menu);
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 11rem;
+  max-width: calc(100vw - 2 * var(--ds-space-4));
+  padding: var(--ds-space-1);
+  background: var(--ds-glass-thick);
+  backdrop-filter: blur(var(--ds-glass-blur)) saturate(170%);
+  border: 0;
+  border-radius: var(--ds-radius-md);
+  box-shadow: inset 0 1px 0 var(--ds-glass-edge-light), 0 0 0 0.5px var(--ds-glass-edge-dark), var(--ds-shadow-float);
+  transform-origin: top right;
+}
+
+.ui-menu-panel--up {
+  top: auto;
+  bottom: calc(100% + var(--ds-space-1));
+  transform-origin: bottom right;
+}
+
+.ui-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--ds-control-h-sm);
+  padding: 0 10px;
+  color: var(--ds-fg);
+  background: transparent;
+  border: 0;
+  border-radius: var(--ds-radius-sm);
+  font-size: var(--ds-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ui-menu-item:is(:hover, :focus-visible) {
+  background: var(--ds-fill-hover);
+}
+
+.ui-menu-item[aria-disabled="true"] {
+  color: var(--ds-fg-subtle);
+  cursor: not-allowed;
+}
+
+.ui-menu-item[aria-disabled="true"]:hover {
+  background: transparent;
+}
+
+.ui-menu-separator {
+  height: 1px;
+  margin: var(--ds-space-1) 0;
+  background: var(--ds-border);
+}
+
+.ui-menu-item--danger {
+  color: var(--ds-danger-text);
+}
+
+/* A radio choice keeps a check column, so the labels of a menu line up (macOS menus); items carry no icons. */
+.ui-menu-check {
+  display: inline-flex;
+  flex: none;
+  width: 14px;
+  color: var(--ds-accent-text);
+}
+
+.ui-avatar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  color: var(--ds-on-speaker);
+  background: var(--avatar-color);
+  border-radius: var(--ds-radius-pill);
+  font-weight:var(--ds-weight-semibold);
+  line-height: 1;
+  user-select: none;
+}
+
+.ui-avatar--sm { width: 24px; height: 24px; font-size: var(--ds-text-2xs); }
+.ui-avatar--md { width: 28px; height: 28px; font-size: var(--ds-text-xs); }
+
+/* A time that seeks the player: a quiet text link (12px, accent text, tabular numerals), never a bordered chip. */
+.ui-time-chip {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 20px;
+  padding: 0 2px;
+  color: var(--ds-accent-text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--ds-radius-sm);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-xs);
+  font-weight: var(--ds-weight-medium);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: color var(--ds-duration) var(--ds-ease);
+}
+
+.ui-time-chip:hover {
+  color: var(--ds-fg);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-button, .ui-tab, .ui-card, .ui-menu-trigger, .ui-icon-button, .ui-time-chip {
+    transition: none;
+  }
+
+  .ui-skeleton {
+    animation: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .ui-time-chip {
+    min-height: var(--ds-target);
+  }
+}
+
+/* Icon-only action button: 30px (32px with --md), 16px Lucide icon, tonal hover, global focus ring. */
+.ui-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--ds-icon-button-sm);
+  height: var(--ds-icon-button-sm);
+  padding: 0;
+  color: var(--ds-accent-text);
+  background: var(--ds-fill-hover);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-sm);
+  cursor: pointer;
+  transition: background-color var(--ds-duration) var(--ds-ease), border-color var(--ds-duration) var(--ds-ease);
+}
+
+.ui-icon-button--md {
+  width: var(--ds-icon-button-md);
+  height: var(--ds-icon-button-md);
+}
+
+.ui-icon-button:hover {
+  background: var(--ds-fill-strong);
+}
+
+.ui-icon-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ui-icon-button--primary {
+  color: var(--ds-accent-fg);
+  background: var(--ds-accent);
+  border-color: transparent;
+}
+
+.ui-icon-button--primary:hover {
+  background: var(--ds-accent-hover);
+}
+
+.ui-icon-button--quiet {
+  color: var(--ds-fg-muted);
+  background: var(--ds-surface);
+}
+
+.ui-icon-button--quiet:hover {
+  background: var(--ds-fill-hover);
+}
+
+.ui-icon-button--ghost {
+  color: var(--ds-fg-muted);
+  background: transparent;
+  border-color: transparent;
+}
+
+.ui-icon-button--ghost:hover {
+  background: var(--ds-fill-hover);
+}
+
+/* Destructive action: quiet at rest, danger color on hover and keyboard focus only. */
+.ui-icon-button--danger:is(:hover, :focus-visible):not(:disabled) {
+  color: var(--ds-danger-text);
+  background: var(--ds-danger-soft);
+}
+
+/* A control whose value is not the default: soft accent fill plus a dot (shape, not only color). */
+.ui-icon-button--active {
+  position: relative;
+  color: var(--ds-accent-soft-fg);
+  background: var(--ds-accent-soft);
+}
+
+.ui-icon-button--active:hover {
+  background: var(--ds-accent-soft);
+}
+
+.ui-icon-button--active::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  box-sizing: content-box;
+  background: var(--ds-accent-line);
+  border: 2px solid var(--ds-accent-soft);
+  border-radius: var(--ds-radius-pill);
+}
+
+/* Something needs attention: a danger dot at the top-right, ringed in the surface color so it reads in
+   both modes. Shape plus the state in the accessible name, not only color; the dot is decorative. */
+.ui-icon-button--alert {
+  position: relative;
+}
+
+.ui-icon-button--alert::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  box-sizing: content-box;
+  background: var(--ds-danger);
+  border: 2px solid var(--ds-surface);
+  border-radius: var(--ds-radius-pill);
+  pointer-events: none;
+}
+
+.ui-icon-button--alert:hover::after {
+  border-color: var(--ds-fill-hover);
+}
+
+.ui-popover {
+  position: relative;
+  display: inline-block;
+}
+
+.ui-popover-panel {
+  position: absolute;
+  top: calc(100% + var(--ds-space-1));
+  right: 0;
+  z-index: var(--ds-z-menu);
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--ds-space-2);
+  width: max-content;
+  min-width: 15rem;
+  max-width: calc(100vw - 2 * var(--ds-space-3));
+  padding: var(--ds-space-3);
+  background: var(--ds-glass-thick);
+  backdrop-filter: blur(var(--ds-glass-blur)) saturate(170%);
+  border: 0;
+  border-radius: var(--ds-radius-md);
+  box-shadow: inset 0 1px 0 var(--ds-glass-edge-light), 0 0 0 0.5px var(--ds-glass-edge-dark), var(--ds-shadow-float);
+  transform-origin: top right;
+}
+
+.ui-tooltip {
+  position: absolute;
+  top: calc(100% + var(--ds-space-1));
+  right: 0;
+  z-index: var(--ds-z-menu);
+  box-sizing: border-box;
+  max-width: 16rem;
+  padding: var(--ds-space-1) var(--ds-space-2);
+  color: var(--ds-fg);
+  background: var(--ds-surface-raised);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-sm);
+  box-shadow: var(--ds-shadow-sm);
+  font-size: var(--ds-text-xs);
+  font-weight: var(--ds-weight-medium);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ui-tooltip[hidden] {
+  display: none;
+}
+
+/* Longer text (a summary): wraps, at most six lines, wider than the label tooltips. */
+.ui-tooltip--wrap {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 2 * var(--ds-space-3)));
+  overflow: hidden;
+  font-weight: var(--ds-weight-regular);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/*
+ * Application panes: a flat region with a 48px header strip and its own scroll. Panes are separated
+ * by 1px borders, never by gaps or floating cards (DESIGN.md 6).
+ */
+.ui-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--ds-surface);
+}
+
+.ui-pane-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ds-space-2);
+  box-sizing: border-box;
+  min-height: var(--ds-header-h);
+  padding: 0 var(--ds-space-3);
+  border-bottom: 1px solid var(--ds-border);
+}
+
+.ui-pane-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--ds-text-lg);
+  font-weight: var(--ds-weight-semibold);
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-pane-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Section label: 11px uppercase, muted. */
+.ui-section-label {
+  margin: 0;
+  color: var(--ds-fg-muted);
+  font-size: var(--ds-text-2xs);
+  font-weight: var(--ds-weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/*
+ * Switch (role="switch"): 36x22, the accent line when on. Shared by every on/off control outside a form
+ * (the transcript's follow-playback switch, settings rows).
+ */
+.ui-switch {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 36px;
+  height: 22px;
+  padding: 0;
+  background: var(--ds-fill-strong);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-pill);
+  cursor: pointer;
+  transition: background-color var(--ds-duration) var(--ds-ease), border-color var(--ds-duration) var(--ds-ease);
+}
+
+.ui-switch[aria-checked="true"] {
+  background: var(--ds-accent-line);
+  border-color: var(--ds-accent-line);
+}
+
+.ui-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border-strong);
+  border-radius: var(--ds-radius-pill);
+  transition: translate var(--ds-duration-spring) var(--ds-ease-spring);
+}
+
+.ui-switch[aria-checked="true"]::after {
+  translate: 14px 0;
+  border-color: var(--ds-accent-line);
+}
+
+.ui-switch:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (pointer: coarse) {
+  .ui-switch::before {
+    content: "";
+    position: absolute;
+    inset: calc((var(--ds-target) - 22px) / -2) 0;
+  }
+}
+
+/*
+ * Segmented group: a capsule holding related icon buttons (the meeting's actions, the player's controls).
+ */
+.ui-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: var(--ds-fill);
+  border-radius: var(--ds-radius-pill);
+}
+
+.ui-segmented :is(.ui-icon-button, .ui-menu-trigger) {
+  border-radius: var(--ds-radius-pill);
+}
+
+/*
+ * Grouped inset list (macOS System Settings): a surface card of radius 12 whose rows (36-44px) put the label on
+ * the left and the control on the right, separated by hairlines inset from the leading edge.
+ */
+.ui-group {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+}
+
+.ui-group-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-3);
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 6px var(--ds-space-3);
+}
+
+.ui-group-row + .ui-group-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: var(--ds-space-3);
+  height: 1px;
+  background: var(--ds-border);
+}
+
+.ui-group-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--ds-text-md);
+}
+
+.ui-group-title {
+  margin: 0 0 6px var(--ds-space-3);
+  color: var(--ds-fg-muted);
+  font-size: var(--ds-text-sm);
+  font-weight: var(--ds-weight-semibold);
+}
+
+/*
+ * Materials (DESIGN.md «Materiales (vidrio)»): glass is the functional layer only. `.ui-glass` (regular) for
+ * toolbars and floating bars, `--thick` for menus, popovers, dialogs and sheets (also built into those
+ * components), `--nav` for the sidebar, `--clear` over video. Each keeps the macOS edge: a bright inner top
+ * highlight and a darker 0.5px outer hairline.
+ */
+/*
+ * The material is painted by a ::before layer, not by the element: an element with backdrop-filter would become the
+ * backdrop root of its descendants, so a menu or popover opened from inside it (the player's speed menu) could not
+ * blur what lies outside. The element must be positioned (absolute, fixed or relative) and must not animate its own
+ * opacity with a forwards fill.
+ */
+.ui-glass {
+  --glass-tint: var(--ds-glass-regular);
+  /* The stacking context comes from z-index: isolation (like backdrop-filter) would cut the blur off. */
+  z-index: 0;
+  box-shadow: inset 0 1px 0 var(--ds-glass-edge-light), 0 0 0 0.5px var(--ds-glass-edge-dark);
+}
+
+.ui-glass::before,
+.ui-toolbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass-tint);
+  backdrop-filter: blur(var(--ds-glass-blur)) saturate(170%);
+  pointer-events: none;
+}
+
+.ui-glass--thick { --glass-tint: var(--ds-glass-thick); }
+.ui-glass--nav { --glass-tint: var(--ds-glass-nav); }
+
+.ui-glass--clear {
+  --glass-tint: var(--ds-glass-clear);
+  color: var(--ds-on-scrim);
+}
+
+.ui-glass--clear::before {
+  backdrop-filter: blur(calc(var(--ds-glass-blur) * 2 / 3)) saturate(140%);
+}
+
+.ui-glass--float {
+  box-shadow: inset 0 1px 0 var(--ds-glass-edge-light), 0 0 0 0.5px var(--ds-glass-edge-dark), var(--ds-shadow-float);
+}
+
+/*
+ * Scroll edge effect: once the pane scrolls, its content fades out over 16px under the toolbar instead of meeting a
+ * hard 1px divider. At rest (scrollTop 0) nothing is masked.
+ */
+.ui-scroll-edge {
+  animation: ui-scroll-edge linear both;
+  animation-timeline: scroll(self block);
+  animation-range: 0 16px;
+}
+
+@keyframes ui-scroll-edge {
+  from { mask-image: none; }
+  to { mask-image: linear-gradient(to bottom, transparent 0, black 16px); }
+}
+
+/*
+ * Press feedback: instant on press, a 100ms ease-out back on release. Never on text fields; never with
+ * reduced motion.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.ui-button, .ui-icon-button, .ui-menu-trigger, .ui-menu-item, .ui-time-chip, .ui-tab, .ui-switch) {
+    transition-property: background-color, border-color, color, opacity, scale;
+  }
+
+  :is(.ui-button, .ui-icon-button, .ui-menu-trigger, .ui-time-chip, .ui-switch):not(:disabled):active,
+  .ui-menu-item:not([aria-disabled="true"]):active {
+    scale: 0.97;
+    transition-duration: 0ms;
+  }
+
+  /* Menus, popovers and sheets materialize from their trigger along one critically damped spring. */
+  .ui-menu-panel,
+  .ui-popover-panel,
+  .ui-modal {
+    animation: ui-materialize var(--ds-duration-spring) var(--ds-ease-spring);
+  }
+}
+
+@keyframes ui-materialize {
+  from {
+    opacity: 0;
+    scale: 0.96;
+    backdrop-filter: blur(0) saturate(100%);
+  }
+}
+
+/* Reduced motion: a short cross-fade instead of the spring. */
+@media (prefers-reduced-motion: reduce) {
+  .ui-menu-panel,
+  .ui-popover-panel,
+  .ui-modal {
+    animation: ui-modal-in var(--ds-duration-spring) ease-out;
+  }
+
+  .ui-switch,
+  .ui-switch::after {
+    transition: none;
+  }
+}
+
+/*
+ * Glass fallbacks (required): without backdrop-filter, with reduced transparency, with more contrast and with
+ * forced colors every glass surface turns solid. The list names every glass surface of the portal; a new one is
+ * added here.
+ */
+@supports not (backdrop-filter: blur(1px)) {
+  :is(.ui-menu-panel, .ui-popover-panel, .ui-modal, .ui-dialog) {
+    background: var(--ds-surface-raised);
+  }
+
+  .ui-glass { --glass-tint: var(--ds-surface-raised); }
+  .ui-glass--nav { --glass-tint: var(--ds-nav-bg); }
+  .ui-glass--clear { --glass-tint: var(--ds-scrim-strong); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .ui-glass { --glass-tint: var(--ds-surface-raised); }
+  .ui-glass--clear { --glass-tint: var(--ds-scrim-strong); }
+  :is(.ui-glass, .ui-toolbar)::before { backdrop-filter: none; }
+
+  :is(.ui-glass, .ui-menu-panel, .ui-popover-panel, .ui-modal, .ui-dialog) {
+    background: var(--ds-surface-raised);
+    backdrop-filter: none;
+  }
+
+  .ui-glass--nav { --glass-tint: var(--ds-nav-bg); }
+  .ui-scroll-edge { mask-image: none; }
+}
+
+@media (prefers-contrast: more) {
+  .ui-glass { --glass-tint: var(--ds-surface-raised); }
+  .ui-glass--clear { --glass-tint: var(--ds-scrim-strong); }
+  :is(.ui-glass, .ui-toolbar)::before { backdrop-filter: none; }
+
+  :is(.ui-glass, .ui-menu-panel, .ui-popover-panel, .ui-modal, .ui-dialog) {
+    background: var(--ds-surface-raised);
+    backdrop-filter: none;
+    outline: 1px solid var(--ds-border-strong);
+    outline-offset: -1px;
+  }
+
+  .ui-glass--nav { --glass-tint: var(--ds-nav-bg); }
+  .ui-scroll-edge { mask-image: none; }
+}
+
+@media (forced-colors: active) {
+  :is(.ui-glass, .ui-toolbar)::before { display: none; }
+
+  :is(.ui-glass, .ui-menu-panel, .ui-popover-panel, .ui-modal, .ui-dialog) {
+    background: Canvas;
+    color: CanvasText;
+    backdrop-filter: none;
+    box-shadow: none;
+    border: 1px solid CanvasText;
+  }
+
+  .ui-scroll-edge { mask-image: none; }
+
+  .ui-switch[aria-checked="true"] { background: Highlight; }
+}
+
+/*
+ * Window toolbar: the top strip of a pane, on the traffic-light row of the desktop window (52px, regular glass,
+ * no divider: the pane body below carries `ui-scroll-edge`). Inside the Mac app the shell makes it move the window
+ * (`styles/shell.css`); its controls opt out. Title 15/600 with -0.01em tracking.
+ */
+.ui-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ds-space-2);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--ds-toolbar-h);
+  padding: 0 var(--ds-space-3);
+  --glass-tint: var(--ds-glass-regular);
+  position: relative;
+  z-index: var(--ds-z-sticky);
+  border-bottom: 0;
+  user-select: none;
+}
+
+.ui-toolbar-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--ds-text-lg);
+  font-weight: var(--ds-weight-semibold);
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .ui-toolbar {
+    --glass-tint: var(--ds-surface);
+    border-bottom: 1px solid var(--ds-border);
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .ui-toolbar { --glass-tint: var(--ds-surface); }
+}
+
+@media (forced-colors: active) {
+  .ui-toolbar {
+    background: Canvas;
+    border-bottom: 1px solid CanvasText;
+  }
+}

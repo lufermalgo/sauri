@@ -1,0 +1,241 @@
+.summary-panel {
+  display: grid;
+  gap: var(--ds-space-3);
+  min-width: 0;
+  font-size: var(--ds-text-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.summary-panel p {
+  margin: 0;
+}
+
+.summary-label {
+  margin: var(--ds-space-1) 0 calc(-1 * var(--ds-space-1));
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-2xs);
+  font-weight:var(--ds-weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ds-fg-muted);
+}
+
+.summary-topic {
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-md);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.summary-points {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summary-point {
+  position: relative;
+  padding-left: var(--ds-space-3);
+  line-height: 1.5;
+}
+
+.summary-point::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.6em;
+  width: 5px;
+  height: 5px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-accent-muted);
+}
+
+.summary-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0;
+  margin: var(--ds-space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summary-sources > li {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* The look comes from .ui-time-chip (12px accent text, tabular numerals, no border). */
+.summary-source {
+  text-decoration: none;
+}
+
+.summary-source-separator {
+  padding-inline: var(--ds-space-1);
+  color: var(--ds-fg-subtle);
+  font-size: var(--ds-text-xs);
+}
+
+.summary-source:focus-visible,
+.summary-notice .ui-button:focus-visible,
+.summary-empty .ui-button:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 2px;
+}
+
+.summary-state {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-3);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-fill);
+  color: var(--ds-fg-muted);
+}
+
+.summary-generating {
+  display: grid;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-3);
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-card);
+}
+
+.summary-generating-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+}
+
+.summary-generating-status {
+  font-size: var(--ds-text-xs);
+  color: var(--ds-fg-muted);
+}
+
+.summary-skeleton-block {
+  display: grid;
+  gap: var(--ds-space-2);
+}
+
+.summary-skeleton-points {
+  display: grid;
+  gap: var(--ds-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summary-skeleton-point {
+  display: flex;
+  gap: var(--ds-space-3);
+}
+
+.summary-skeleton-bullet {
+  flex: none;
+}
+
+.summary-skeleton-body {
+  display: grid;
+  flex: 1 1 auto;
+  gap: var(--ds-space-2);
+  min-width: 0;
+}
+
+.summary-help {
+  font-size: var(--ds-text-sm);
+  color: var(--ds-fg-muted);
+}
+
+.summary-waiting {
+  display: grid;
+  gap: var(--ds-space-3);
+}
+
+.summary-waiting-note {
+  padding: var(--ds-space-3);
+  border: 1px dashed var(--ds-border);
+  border-radius: var(--ds-radius-card);
+  background: var(--ds-surface);
+  color: var(--ds-fg-muted);
+}
+
+.summary-waiting-note strong {
+  color: var(--ds-fg);
+}
+
+.summary-notice {
+  display: grid;
+  gap: var(--ds-space-2);
+  justify-items: start;
+  padding: var(--ds-space-3);
+  border-radius: var(--ds-radius-sm);
+}
+
+.summary-notice--error {
+  background: var(--ds-danger-soft);
+  color: var(--ds-danger-soft-fg);
+}
+
+.summary-empty {
+  display: grid;
+  gap: var(--ds-space-3);
+  justify-items: start;
+  padding: var(--ds-space-3);
+  border: 1px dashed var(--ds-border);
+  border-radius: var(--ds-radius-sm);
+  color: var(--ds-fg-muted);
+}
+
+.summary-paragraph {
+  line-height: 1.55;
+}
+
+.summary-blocks {
+  display: grid;
+  gap: var(--ds-space-3);
+  margin: 0;
+  padding-left: var(--ds-space-4);
+}
+
+.summary-block {
+  padding-left: var(--ds-space-1);
+  line-height: 1.5;
+}
+
+.summary-block::marker {
+  font-weight: var(--ds-weight-semibold);
+  color: var(--ds-accent-text);
+}
+
+.summary-block-title {
+  margin: 0 0 var(--ds-space-1);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-md);
+  font-weight: var(--ds-weight-semibold);
+  line-height: 1.4;
+}
+
+.summary-items,
+.summary-subitems {
+  display: grid;
+  gap: var(--ds-space-1);
+  margin: 0;
+  padding-left: var(--ds-space-4);
+}
+
+.summary-subitems {
+  margin-top: var(--ds-space-1);
+  color: var(--ds-fg-muted);
+}
+
+/* The side column is narrow: the estimate sits on its own line, aligned with the other figures. */
+.summary-generating .processing-remaining {
+  margin-left: 0;
+  flex-basis: 100%;
+}

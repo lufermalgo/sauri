@@ -1,0 +1,27 @@
+{
+  "name": "sauri",
+  "private": true,
+  "license": "Apache-2.0",
+  "workspaces": [
+    "extension",
+    "frontend",
+    "desktop",
+    "packages/*"
+  ],
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run test --workspaces",
+    "test:e2e": "npm run test:e2e --workspaces --if-present",
+    "desktop:dev": "npm run dev -w desktop"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "overrides": {
+    "tar": "^8.0.5",
+    "cross-spawn": "^7.1.0",
+    "minimatch@^9.0.0": "^11.0.8",
+    "minimatch@^10.0.0": "^11.0.8"
+  }
+}

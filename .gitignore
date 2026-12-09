@@ -1,0 +1,62 @@
+# Dependencies
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Isolated git worktrees kept inside the repository root
+.worktrees/
+
+# Build outputs
+extension/dist/
+frontend/dist/
+
+# Environment
+.env
+.env.local
+
+# Editor and agent-tool local state (not part of the repository)
+.vscode/
+.idea/
+.kiro/
+.apc/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Tool caches
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Python packaging
+*.egg-info/
+
+# Generated files
+tree.txt
+
+# Playwright e2e artifacts
+extension/test-results/
+extension/tests/e2e/.backend-pid
+extension/tests/e2e/.backend.log
+frontend/test-results/
+
+# Landing review screenshots (headless captures, never committed)
+landing/.review/
+
+# Maintainer's private working files: agent rules and settings, specs and internal notes.
+# They live only on the maintainer's Mac; scripts/dev/new-worktree.sh links them into new worktrees.
+/.claude/
+/.agents/
+/.spectra/
+/MAINTAINERS.local.md
+/.private-terms.txt
+/CLAUDE.md
+/docs/product/
+/docs/history/
+/docs/operations/
+/docs/design/
+/docs/architecture/overview.md
+/docs/architecture/project-structure.md

@@ -1,0 +1,27 @@
+@import "./design/tokens.css";
+
+body {
+  background: var(--ds-bg);
+  color: var(--ds-fg);
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-base);
+  line-height: var(--ds-leading);
+  margin: 0;
+}
+
+h1, h2, h3, h4 {
+  font-weight: var(--ds-weight-semibold);
+}
+
+:focus-visible {
+  outline: var(--ds-focus-width) solid var(--ds-focus);
+  outline-offset: var(--ds-focus-offset);
+}
+
+button, input, select {
+  font: inherit;
+}
+
+time, .ds-numeric {
+  font-variant-numeric: tabular-nums;
+}

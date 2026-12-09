@@ -1,0 +1,69 @@
+{
+  "senko": {
+    "commit": "1bcb09041bfa170b4a5a4b0af92f66eff76204d5",
+    "files": {
+      "senko/models/camplusplus_traced_cuda_optimized.pt": "21dd6f3055f94c2af2a9b6fa59091c763b5274e9fd81009e59f8b5c7bf9229c3",
+      "senko/models/README.md": "0bc7a845e233a0f294e58ee959dffb65b19c2eba431778dbe30bf82d5ad40696",
+      "senko/models/speech_campplus_sv_zh_en_16k-common_advanced/campplus_cn_en_common.pt": "92f29b94e6948786a26778c9e302525d185bb08c8b9f5252ed98776902840199",
+      "senko/models/camplusplus_batch16.mlpackage/Manifest.json": "8b410c47f8dc52d53ec85adea5a6776ad7cbce6da8f781cea1aee837b558fd12",
+      "senko/models/pyannote_segmentation_3.0/config.yaml": "fa65a47a751602f04cc570135007d76859b69e8f9f1bfdf5878a5145980d4263",
+      "senko/models/pyannote_segmentation_3.0/pytorch_model.bin": "da85c29829d4002daedd676e012936488234d9255e65e86dfab9bec6b1729298",
+      "senko/models/pyannote_segmentation.mlmodelc/metadata.json": "44e1fa36d6abafacf688beccad99f7569394248d8bb41545829997c67668c08c",
+      "senko/models/pyannote_segmentation.mlmodelc/model.mil": "97f2dec6f83e80bf4247b98e13c2dde19f92c05820ef08068bbf554488d70bdd",
+      "senko/models/pyannote_segmentation.mlmodelc/Manifest.json": "eb232005d8b11ae4116e2592ad0f2ed811da1d92efb62545b3335d6630499168",
+      "senko/models/pyannote_segmentation.mlmodelc/coremldata.bin": "4a450ea1b053b9eb7eef0cab6971018076600840c7e246d064e7c5387f456c98",
+      "senko/models/pyannote_segmentation.mlmodelc/weights/weight.bin": "0266f4ad4d843ecf31ef9220ad6b80616b3ec64a4404b64f3ea0371554e236ec",
+      "senko/models/pyannote_segmentation.mlmodelc/analytics/coremldata.bin": "b379db0541b35344a34bb7540783ae704c11599bbed5aa8bbbda11c20ad215ee",
+      "senko/models/camplusplus_batch16.mlpackage/Data/com.apple.CoreML/model.mlmodel": "356b7b355c5da04fbe8d0d61ad6de07469b615f488422079a9a753dd28031460",
+      "senko/models/camplusplus_batch16.mlpackage/Data/com.apple.CoreML/weights/weight.bin": "bad93198b2d9431ec2a17a30a983830434cb008aaa56c814ddd371449f724d46"
+    }
+  },
+  "llm": {
+    "llama_cpp_commit": "af76639f728c69c74c873cc45f038aaa17afd09e",
+    "model_repo": "unsloth/Qwen3.5-9B-GGUF",
+    "model_revision": "3885219b6810b007914f3a7950a8d1b469d598a5",
+    "model_file": "Qwen3.5-9B-Q4_K_M.gguf",
+    "model_sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"
+  },
+  "asr": {
+    "model_repo": "ggerganov/whisper.cpp",
+    "model_revision": "5359861c739e955e79d9a303bcbc70fb988958b1",
+    "model_file": "ggml-large-v3-turbo-q5_0.bin",
+    "model_size": 574041195,
+    "model_sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+    "vad": {
+      "model_file": "ggml-silero-v6.2.0.bin",
+      "model_size": 885098,
+      "model_sha256": "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987",
+      "model_url": "https://huggingface.co/ggml-org/whisper-vad/resolve/9ffd54a1e1ee413ddf265af9913beaf518d1639b/ggml-silero-v6.2.0.bin",
+      "binary_file": "whisper-vad-speech-segments",
+      "binary_size": 452336,
+      "binary_sha256": "f6b922e2a4c2c8428c5a8c25a07d9953d35457d2b7567dfbc82e05c2ab94613f",
+      "binary_source": "Homebrew whisper.cpp 1.9.2, macOS arm64; /opt/homebrew/Cellar/whisper.cpp/1.9.2/bin/whisper-vad-speech-segments",
+      "runtime_binary": {
+        "size": 7914296,
+        "sha256": "5e49e031922714935ca992dab48df062e4737b3c3b28844f3443865417aa70a3",
+        "source": "desktop/scripts/build-runtime.sh, whisper.cpp v1.9.5 (d1be6fde11ac6e0407606b4e42fe72d34add8037), macOS arm64; desktop/runtime-manifest.json"
+      }
+    },
+    "runtime_binary": {
+      "size": 8033832,
+      "sha256": "b3575ee62166b4184bf2d142cff2c1bbd6a7d54fff1231fed00665fa0052da39",
+      "source": "desktop/scripts/build-runtime.sh, whisper.cpp v1.9.5 (d1be6fde11ac6e0407606b4e42fe72d34add8037), macOS arm64; desktop/runtime-manifest.json"
+    }
+  },
+  "parakeet": {
+    "source_repo": "https://github.com/FluidInference/FluidAudio.git",
+    "source_commit": "16780f04d2ece24f67d0fc00efccd0296491c1a8",
+    "license": "Apache-2.0",
+    "minimum_macos": 14,
+    "known_binary_sha256": [
+      "8d880a629970f52352bc227dd0e8b8f923f20d563719a567451f7aea88eefcab"
+    ],
+    "known_binary_note": "Release build of the pinned commit made on 2026-11-16 (Swift 6.4.2, macOS 27.2). A build made on another machine differs byte for byte; install-parakeet-engine.sh records the SHA-256 of the binary it builds in provenance.json, and the gateway compares the file with that record.",
+    "model_repo": "FluidInference/parakeet-ultra-coreml",
+    "model_revision": "95eaa59a39d4394f047a4dc5cce480388a60d1b6",
+    "model_dir": "parakeet-tdt-0.6b-v3-ultra-coreml",
+    "model_encoder_sha256": "315ba01f33cadbf601d43ac7f5c86208b7aa75fdaa34705c9869d5abe3521c9b"
+  }
+}

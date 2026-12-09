@@ -1,0 +1,10 @@
+{
+  "extensionDescription": {
+    "message": "Record any browser tab and send it to Sauri on your Mac for transcripts and summaries. No sign-in required.",
+    "description": "Extension description shown in the Chrome Web Store and chrome://extensions."
+  },
+  "actionTitle": {
+    "message": "Sauri — Open panel",
+    "description": "Tooltip of the toolbar button."
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "brand": "Sauri",
+  "navLabel": "Main navigation",
+  "library": "Library",
+  "libraryPane": {
+    "hide": "Hide library",
+    "show": "Show library"
+  },
+  "settingsPane": {
+    "hide": "Hide categories",
+    "show": "Show categories"
+  },
+  "upload": "Upload recording",
+  "logout": "Log out",
+  "sidebar": {
+    "region": "Side panel",
+    "toggle": "Side panel",
+    "open": "Open side panel",
+    "close": "Close side panel"
+  },
+  "profile": {
+    "fallbackName": "Account",
+    "menu": "{{account}}'s account",
+    "settings": "Settings"
+  },
+  "notFound": {
+    "title": "We couldn't find that page",
+    "description": "The address doesn't exist or is no longer available.",
+    "backToLibrary": "Back to the library"
+  },
+  "localSession": {
+    "loading": "Opening Sauri…",
+    "error": "Could not connect to Sauri. Check that the app is open.",
+    "retry": "Try again"
+  },
+  "desktop": {
+    "update": "Sauri {{version}} · Restart",
+    "update_linux": "Sauri {{version}} · Install",
+    "update_windows": "Sauri {{version}} · Install",
+    "updateLabel": "Install Sauri {{version}} and restart",
+    "updateLabel_linux": "Install Sauri {{version}} with the system installer",
+    "updateLabel_windows": "Install Sauri {{version}} with its installer",
+    "updating": "Updating to Sauri {{version}}…",
+    "starting": "Getting the engines ready…",
+    "startingHint": "New meetings start processing as soon as they finish starting.",
+    "problem": "Part of Sauri didn't start",
+    "problemHint": "Meetings wait until it recovers; Sauri keeps trying. The details are in “Open logs”, in the Sauri icon on the menu bar.",
+    "problemHint_windows": "Meetings wait until it recovers; Sauri keeps trying. The details are in “Open logs”, in the Sauri icon in the system tray.",
+    "problemHint_linux": "Meetings wait until it recovers; Sauri keeps trying. The details are in “Open logs”, in the Sauri icon in the system tray."
+  },
+  "sources": {
+    "label": "Library sources",
+    "processing": "In progress",
+    "failed": "Failed",
+    "audio": "Audio only",
+    "withCount": "{{label}}: {{count}}"
+  }
+}

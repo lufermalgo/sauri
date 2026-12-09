@@ -1,0 +1,203 @@
+/* Upload sheet: a dialog over the library (thick glass, radius 16) with the drop zone and the chosen file. */
+.upload-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  align-items: stretch;
+}
+
+.upload-body > * {
+  width: 100%;
+  max-width: 720px;
+  box-sizing: border-box;
+}
+
+.upload-sheet-actions {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.upload-intro {
+  margin: 0;
+  font-size: var(--ds-text-sm);
+  color: var(--ds-fg-muted);
+}
+
+.upload-dropzone {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--ds-space-1);
+  padding: var(--ds-space-6) var(--ds-space-4);
+  text-align: center;
+  background: color-mix(in srgb, var(--ds-surface) 60%, transparent);
+  border: 1.5px dashed var(--ds-border-strong);
+  border-radius: var(--ds-radius-md);
+  transition: border-color var(--ds-duration), background-color var(--ds-duration);
+}
+
+.upload-dropzone--active,
+.upload-dropzone:focus-within {
+  border-color: var(--ds-accent-line);
+  background: var(--ds-accent-soft);
+}
+
+.upload-dropzone-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: var(--ds-space-1);
+  color: var(--ds-accent-text);
+  background: var(--ds-accent-soft);
+  border-radius: var(--ds-radius-pill);
+}
+
+.upload-dropzone-title {
+  margin: 0;
+  font-family: var(--ds-font-sans);
+  font-size: var(--ds-text-lg);
+  font-weight: var(--ds-weight-semibold);
+  letter-spacing: -0.01em;
+  color: var(--ds-fg);
+}
+
+.upload-dropzone-hint {
+  margin: 0 0 var(--ds-space-2);
+  color: var(--ds-fg-muted);
+  font-size: var(--ds-text-sm);
+}
+
+.upload-pick {
+  position: relative;
+  cursor: pointer;
+}
+
+.upload-pick:has(:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.upload-pick:has(:focus-visible) {
+  outline: var(--ds-focus-width) solid var(--ds-focus);
+  outline-offset: var(--ds-focus-offset);
+}
+
+/* Visually hidden but still focusable and labelled by the wrapping label. */
+.upload-file-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.upload-selected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2) var(--ds-space-3);
+}
+
+.upload-file-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  color: var(--ds-fg-muted);
+  background: var(--ds-fill);
+  border-radius: var(--ds-radius-sm);
+}
+
+.upload-file {
+  display: grid;
+  flex: 1 1 240px;
+  gap: 2px;
+  min-width: 0;
+}
+
+.upload-file-name {
+  margin: 0;
+  font-size: var(--ds-text-md);
+  font-weight: var(--ds-weight-semibold);
+  overflow-wrap: anywhere;
+  color: var(--ds-fg);
+}
+
+.upload-file-size {
+  margin: 0;
+  font-size: var(--ds-text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--ds-fg-muted);
+}
+
+.upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ds-space-2);
+}
+
+.upload-progress {
+  display: grid;
+  gap: var(--ds-space-2);
+}
+
+.upload-progress-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--ds-space-1) var(--ds-space-3);
+  font-size: var(--ds-text-sm);
+}
+
+.upload-progress-title {
+  font-weight: var(--ds-weight-semibold);
+}
+
+.upload-progress-figures {
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-xs);
+  color: var(--ds-fg-muted);
+}
+
+.upload-note {
+  margin: 0;
+  font-size: var(--ds-text-sm);
+  color: var(--ds-fg-muted);
+}
+
+.upload-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+  background: var(--ds-danger-soft);
+  border-color: var(--ds-danger-text);
+  color: var(--ds-danger-soft-fg);
+  font-size: var(--ds-text-sm);
+}
+
+.upload-error-text {
+  margin: 0;
+  flex: 1 1 240px;
+}
+
+.upload-error .upload-retry {
+  background: var(--ds-surface);
+  color: var(--ds-danger-text);
+  border-color: var(--ds-danger-text);
+}
+
+@media (max-width: 480px) {
+  .upload-actions {
+    flex: 1 1 100%;
+  }
+
+  .upload-actions > * {
+    flex: 1 1 100%;
+  }
+}

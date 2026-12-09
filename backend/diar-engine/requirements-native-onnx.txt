@@ -1,0 +1,12 @@
+# Speaker engine outside macOS: Senko's pipeline on ONNX Runtime (CPU), no torch (see onnx_diarizer/).
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+pydantic>=2.0.0
+httpx>=0.27
+numpy>=2.0
+onnxruntime>=1.20
+scikit-learn>=1.5
+umap-learn>=0.5.7
+hdbscan>=0.8.40
+numba>=0.60
+pyyaml>=6.0

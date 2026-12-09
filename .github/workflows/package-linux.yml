@@ -1,0 +1,339 @@
+# Builds the Linux .deb and AppImage on Ubuntu 22.04. The .deb is installed on clean 22.04 and 24.04 runners and the
+# AppImage runs from its FUSE mount on 22.04; each processes the synthetic two-voice recording end to end on the CPU
+# (Requirement 17.4): setup, transcription, speakers, a summary with the small local model and a clean quit. On 24.04,
+# where AppArmor restricts user namespaces, the AppImage must stop with its message instead of starting unsandboxed.
+# The packages are workflow artifacts only, never a release.
+
+name: Linux package
+
+on:
+  pull_request:
+    paths:
+      - desktop/linux/**
+      - desktop/scripts/package-linux.sh
+      - desktop/scripts/package-appimage.mjs
+      - desktop/scripts/e2e-linux.mjs
+      - desktop/scripts/e2e-linux-container.sh
+      - desktop/scripts/e2e-next-appimage.mjs
+      - desktop/scripts/stage.mjs
+      - desktop/electron-builder.json
+      - desktop/src/main/platform/linux.ts
+      - .github/workflows/package-linux.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the .deb and the AppImage
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    env:
+      SAURI_RUNTIME_DIR: ${{ github.workspace }}/desktop/runtime
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          echo "SAURI_RUNTIME_WORK=$RUNNER_TEMP/runtime-work" >> "$GITHUB_ENV"
+          sudo apt-get update -q
+          sudo apt-get install -y -q build-essential cmake pkg-config nasm bison flex zlib1g-dev xz-utils patchelf \
+            libvulkan-dev libsecret-tools
+          python3 -m pip install --user -q uv
+      - name: Set up Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build the runtime
+        run: desktop/scripts/build-runtime-linux.sh
+      - name: Build the package
+        run: desktop/scripts/package-linux.sh
+      - name: Pack the speaker component (the future release asset; the test installs it as if downloaded)
+        run: |
+          mkdir -p "$RUNNER_TEMP/diar-pkg"
+          desktop/scripts/package-diar-component.sh --version 0.1.0 --out "$RUNNER_TEMP/diar-pkg" \
+            | tail -1 > "$RUNNER_TEMP/diar-pkg/catalog-entry.json"
+          { echo "### Catalog entry for the Linux speaker component (not added until the asset is published)"
+            echo '```json'; python3 -m json.tool "$RUNNER_TEMP/diar-pkg/catalog-entry.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload the package
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: sauri-linux-deb
+          path: |
+            desktop/out/Sauri-*-linux-amd64.deb
+            desktop/out/Sauri-*-linux-amd64.deb.sha256
+            ${{ runner.temp }}/diar-pkg/
+          retention-days: 7
+      - name: Upload the AppImage
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: sauri-linux-appimage
+          path: |
+            desktop/out/Sauri-*-linux-x86_64.AppImage
+            desktop/out/Sauri-*-linux-x86_64.AppImage.sha256
+          retention-days: 7
+
+  clean-machine:
+    name: End to end on ${{ matrix.os }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    steps:
+      - name: Check out repository (test script and fixture only)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Download the package
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: sauri-linux-deb
+          path: ${{ runner.temp }}/pkg
+      - name: Check the package hash
+        working-directory: ${{ runner.temp }}/pkg
+        run: |
+          deb="$(find . -name 'Sauri-*-linux-amd64.deb' | head -1)"
+          (cd "$(dirname "$deb")" && sha256sum -c "$(basename "$deb").sha256")
+          echo "DEB=$RUNNER_TEMP/pkg/$deb" >> "$GITHUB_ENV"
+      - name: Install with apt, as a person would
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q "$DEB" xvfb
+          test -x /opt/Sauri/sauri
+          sysctl -n net.ipv4.ip_local_reserved_ports
+          sysctl -n net.ipv4.ip_local_reserved_ports | grep -q '41750-41759'
+          grep -q '41750-41759' /etc/sysctl.d/60-sauri-ports.conf
+          # Where AppArmor restricts user namespaces (24.04), the package's profile must be in place so Chrome's
+          # sandbox works; 22.04 needs none and its AppArmor cannot read the profile.
+          if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]; then
+            test -f /etc/apparmor.d/sauri
+            sudo aa-status | grep -q sauri
+          fi
+      - name: Set up Node.js (test script only)
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - name: Process the synthetic recording end to end on the CPU
+        env:
+          SAURI_E2E_FIXTURE: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.opus
+          SAURI_E2E_SCRIPT: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.txt
+          SAURI_E2E_LABEL: ${{ matrix.os }}
+        run: |
+          export SAURI_E2E_HOME="$RUNNER_TEMP/e2e-home"
+          mkdir -p "$SAURI_E2E_HOME"
+          xvfb-run -a node desktop/scripts/e2e-linux.mjs
+      - name: Remove with apt and check the port block was taken back
+        run: |
+          sudo apt-get remove -y -q sauri
+          test ! -e /opt/Sauri/sauri
+          test ! -e /etc/sysctl.d/60-sauri-ports.conf
+          ! sysctl -n net.ipv4.ip_local_reserved_ports | grep -q '41750-41759'
+      - name: "Keep the report and the app's logs (synthetic audio only, no meeting content)"
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: e2e-report-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/e2e-home/e2e-report.json
+            ${{ runner.temp }}/e2e-home/app.log
+            ${{ runner.temp }}/e2e-home/.local/state/sauri/logs
+          retention-days: 7
+
+  appimage-desktop:
+    name: AppImage end to end from its FUSE mount on ubuntu-22.04
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - name: Check out repository (test script and fixture only)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Download the AppImage
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: sauri-linux-appimage
+          path: ${{ runner.temp }}/pkg
+      - name: Check the hash and make it executable, as a person would
+        working-directory: ${{ runner.temp }}/pkg
+        run: |
+          sha256sum -c Sauri-*-linux-x86_64.AppImage.sha256
+          chmod +x Sauri-*-linux-x86_64.AppImage
+          echo "APPIMAGE_FILE=$(ls "$RUNNER_TEMP"/pkg/Sauri-*-linux-x86_64.AppImage)" >> "$GITHUB_ENV"
+      - name: Install what an Ubuntu desktop already has (FUSE 3, a display)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q fuse3 xvfb squashfs-tools
+          test -e /dev/fuse
+      - name: Extract a copy for the engine evidence (the running app uses its own mount)
+        working-directory: ${{ runner.temp }}
+        run: |
+          "$APPIMAGE_FILE" --appimage-extract >/dev/null
+          test -x squashfs-root/resources/runtime/bin/secret-tool
+          linked="$(ldd squashfs-root/resources/runtime/bin/secret-tool | awk '/libsecret-1\.so\.0 =>/ {print $3}')"
+          test "$(readlink -f "$linked")" = "$(readlink -f squashfs-root/resources/runtime/lib/libsecret-1.so.0)"
+      - name: Set up Node.js (test script only)
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - name: "Another program holds the API port: the app names it and quits leaving nothing behind"
+        env:
+          SAURI_E2E_FIXTURE: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.opus
+          SAURI_E2E_SCRIPT: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.txt
+          SAURI_E2E_LABEL: AppImage on ubuntu-22.04, API port busy
+          SAURI_E2E_CASE: busy-port
+        run: |
+          export SAURI_E2E_HOME="$RUNNER_TEMP/busy-port-home" SAURI_E2E_APP="$APPIMAGE_FILE"
+          mkdir -p "$SAURI_E2E_HOME"
+          xvfb-run -a node desktop/scripts/e2e-linux.mjs
+      - name: "A logout or shutdown stops every process at once, the AppImage's FUSE server too: the database stops cleanly"
+        env:
+          SAURI_E2E_FIXTURE: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.opus
+          SAURI_E2E_SCRIPT: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.txt
+          SAURI_E2E_LABEL: AppImage on ubuntu-22.04, session stop
+          SAURI_E2E_CASE: session-stop
+          SAURI_E2E_APPIMAGE_MOUNT: "1"
+        run: |
+          export SAURI_E2E_HOME="$RUNNER_TEMP/session-stop-home" SAURI_E2E_APP="$APPIMAGE_FILE"
+          mkdir -p "$SAURI_E2E_HOME"
+          xvfb-run -a node desktop/scripts/e2e-linux.mjs
+      - name: "The AppImage updates itself: a newer one from a loopback release feed replaces its file and opens"
+        env:
+          SAURI_E2E_FIXTURE: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.opus
+          SAURI_E2E_SCRIPT: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.txt
+          SAURI_E2E_LABEL: AppImage on ubuntu-22.04, self-update
+          SAURI_E2E_CASE: update
+          SAURI_E2E_APPIMAGE_MOUNT: "1"
+        run: |
+          # The same app declaring a newer version, built from this run's AppImage (test only, never published).
+          cp -a "$RUNNER_TEMP/squashfs-root" "$RUNNER_TEMP/next-root"
+          next="$(node desktop/scripts/e2e-next-appimage.mjs "$APPIMAGE_FILE" "$RUNNER_TEMP/next-root" "$RUNNER_TEMP/next")"
+          rm -rf "$RUNNER_TEMP/next-root"
+          # The person's copy, in a folder they own; the run's file stays for the test below.
+          mkdir -p "$RUNNER_TEMP/Apps"
+          cp "$APPIMAGE_FILE" "$RUNNER_TEMP/Apps/"
+          export SAURI_E2E_APP="$RUNNER_TEMP/Apps/$(basename "$APPIMAGE_FILE")"
+          export SAURI_E2E_UPDATE="$RUNNER_TEMP/next/Sauri-$next-linux-x86_64.AppImage"
+          export SAURI_E2E_HOME="$RUNNER_TEMP/update-home"
+          mkdir -p "$SAURI_E2E_HOME"
+          xvfb-run -a node desktop/scripts/e2e-linux.mjs
+          ! grep -q '/.mount_Sauri' /proc/mounts
+          test ! -e "$RUNNER_TEMP/Apps/.$(basename "$APPIMAGE_FILE")-previous"
+      - name: Process the synthetic recording end to end on the CPU
+        env:
+          SAURI_E2E_FIXTURE: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.opus
+          SAURI_E2E_SCRIPT: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.txt
+          SAURI_E2E_LABEL: AppImage on ubuntu-22.04
+          SAURI_E2E_APPIMAGE_MOUNT: "1"
+        run: |
+          export SAURI_E2E_HOME="$RUNNER_TEMP/e2e-home" SAURI_E2E_APP="$APPIMAGE_FILE"
+          export SAURI_E2E_RUNTIME="$RUNNER_TEMP/squashfs-root/resources/runtime"
+          mkdir -p "$SAURI_E2E_HOME"
+          xvfb-run -a node desktop/scripts/e2e-linux.mjs
+          # Quitting unmounts the AppImage.
+          ! grep -q '/.mount_Sauri' /proc/mounts
+      - name: "Keep the report and the app's logs (synthetic audio only, no meeting content)"
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: e2e-report-appimage-ubuntu-22.04
+          path: |
+            ${{ runner.temp }}/e2e-home/e2e-report.json
+            ${{ runner.temp }}/e2e-home/app.log
+            ${{ runner.temp }}/e2e-home/.local/state/sauri/logs
+            ${{ runner.temp }}/busy-port-home/e2e-report.json
+            ${{ runner.temp }}/busy-port-home/app.log
+            ${{ runner.temp }}/busy-port-home/.local/state/sauri/logs
+            ${{ runner.temp }}/session-stop-home/e2e-report.json
+            ${{ runner.temp }}/session-stop-home/app.log
+            ${{ runner.temp }}/session-stop-home/.local/state/sauri/logs
+            ${{ runner.temp }}/update-home/e2e-report.json
+            ${{ runner.temp }}/update-home/app.log
+            ${{ runner.temp }}/update-home/.local/state/sauri/logs
+          retention-days: 7
+
+  appimage-distros:
+    name: AppImage end to end in a clean ${{ matrix.image }} container
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [fedora:latest, debian:12, archlinux:latest, opensuse/tumbleweed, ubuntu:24.04]
+    # A 22.04 host: its kernel lets unprivileged programs create user namespaces, as these distributions do.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    steps:
+      - name: Check out repository (test script and fixture only)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Download the AppImage
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: sauri-linux-appimage
+          path: ${{ runner.temp }}/pkg
+      - name: Check the hash and make it executable, as a person would
+        working-directory: ${{ runner.temp }}/pkg
+        run: |
+          sha256sum -c Sauri-*-linux-x86_64.AppImage.sha256
+          chmod +x Sauri-*-linux-x86_64.AppImage
+          echo "APPIMAGE_FILE=$(ls "$RUNNER_TEMP"/pkg/Sauri-*-linux-x86_64.AppImage)" >> "$GITHUB_ENV"
+          echo "REPORT_NAME=e2e-report-appimage-$(echo '${{ matrix.image }}' | tr ':/' '--')" >> "$GITHUB_ENV"
+      - name: Set up Node.js (test script only, mounted into the container)
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+      - name: Process the synthetic recording end to end on the CPU
+        env:
+          SAURI_E2E_FIXTURE: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.opus
+          SAURI_E2E_SCRIPT: ${{ github.workspace }}/backend/tests/diar_engine/fixtures/two-voices-es.txt
+          SAURI_E2E_LABEL: AppImage in ${{ matrix.image }}
+        run: desktop/scripts/e2e-linux-container.sh "${{ matrix.image }}" "$APPIMAGE_FILE"
+      - name: "Keep the report and the app's logs (synthetic audio only, no meeting content)"
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: ${{ env.REPORT_NAME }}
+          path: |
+            ${{ runner.temp }}/container-e2e/app-home/e2e-report.json
+            ${{ runner.temp }}/container-e2e/app-home/app.log
+            ${{ runner.temp }}/container-e2e/app-home/.local/state/sauri/logs
+          retention-days: 7
+
+  appimage-apparmor:
+    name: AppImage on ubuntu-24.04 stops with its message (AppArmor restricts user namespaces)
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Download the AppImage
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: sauri-linux-appimage
+          path: ${{ runner.temp }}/pkg
+      - name: Install what an Ubuntu desktop already has (FUSE 3, a display)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q fuse3 xvfb
+          test "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)" = 1
+      - name: Open it and expect the .deb message, never an unsandboxed Chrome
+        working-directory: ${{ runner.temp }}/pkg
+        run: |
+          chmod +x Sauri-*-linux-x86_64.AppImage
+          set +e
+          LANG=C.UTF-8 timeout 120 xvfb-run -a ./Sauri-*-linux-x86_64.AppImage >out.txt 2>&1
+          code=$?
+          set -e
+          cat out.txt
+          test "$code" = 1
+          grep -q "install Sauri with the .deb package" out.txt
+          ! pgrep -af 'mount_Sauri.*/sauri'

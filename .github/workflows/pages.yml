@@ -1,0 +1,47 @@
+# Publishes the landing page (`landing/`, static files, no build) to GitHub Pages at
+# https://lufermalgo.github.io/sauri/. Runs only when `landing/` changes on main, or by hand.
+# Needs Settings > Pages > Source = "GitHub Actions" (an owner setting).
+name: Landing
+
+on:
+  push:
+    branches: [main]
+    paths: ["landing/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  # Upload and deploy run as separate jobs: deploy-pages in the same job as the upload sometimes
+  # listed no artifact yet ("Found 0 artifact(s)").
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The Spanish and English pages each carry the release config; publishing two different versions is refused.
+      - name: Check that both pages offer the same release
+        run: |
+          block() { sed -n '/<script id="sauri-release"/,/<\/script>/p' "$1"; }
+          test -n "$(block landing/index.html)"
+          diff <(block landing/index.html) <(block landing/en/index.html)
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: landing
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

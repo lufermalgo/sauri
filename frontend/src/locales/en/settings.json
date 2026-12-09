@@ -1,0 +1,229 @@
+{
+  "title": "Settings",
+  "navLabel": "Settings categories",
+  "back": "Settings",
+  "backLabel": "Back to Settings",
+  "search": {
+    "label": "Search settings",
+    "placeholder": "Search",
+    "clear": "Clear search",
+    "noResultsFor": "No results for “{{query}}”",
+    "resultCount_one": "{{count}} result",
+    "resultCount_other": "{{count}} results"
+  },
+  "groups": {
+    "general": "General",
+    "models": "Models"
+  },
+  "categories": {
+    "account": {
+      "label": "Account",
+      "description": "Your session in Sauri",
+      "keywords": "session email name user profile log out sign out"
+    },
+    "appearance": {
+      "label": "Appearance",
+      "description": "Language and theme",
+      "keywords": "language english spanish idioma theme light dark system colors"
+    },
+    "storage": {
+      "label": "Storage",
+      "description": "Where your data is kept",
+      "keywords": "folders disk space recordings database move external path"
+    },
+    "engines": {
+      "label": "Engines and models",
+      "description": "Providers, keys and models",
+      "keywords": "providers keys api connection openai groq ollama lm studio external local privacy"
+    },
+    "transcription": {
+      "label": "Transcription",
+      "description": "Which engine turns audio into text",
+      "keywords": "whisper voice audio text engine model language privacy"
+    },
+    "speakers": {
+      "label": "Speakers",
+      "description": "Which engine tells who is speaking",
+      "keywords": "diarization voices participants who is speaking engine model privacy"
+    },
+    "summaries": {
+      "label": "Summaries",
+      "description": "Templates used to write them",
+      "keywords": "templates instructions categories write model"
+    }
+  },
+  "account": {
+    "fallbackName": "Account",
+    "note": "Your name and email come from your login and can't be changed here.",
+    "session": "Session",
+    "sessionHelp": "Logs out of this browser.",
+    "localNote": "This account belongs to your local installation. No sign-in or sign-out is needed."
+  },
+  "appearance": {
+    "themeTitle": "Theme",
+    "themeHelp": "“System” follows your device's setting. Your choice is remembered only in this browser.",
+    "themeLabel": "Interface theme",
+    "themes": {
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    }
+  },
+  "storage": {
+    "intro": "These are the folders where Sauri keeps your data. You can move them to another disk: Sauri copies everything, checks the copy and only then starts using the new folder.",
+    "browserOnly": "Open the Sauri app to change folders.",
+    "browserOnlyHelp": "This browser cannot reach your Mac's folders. In the Sauri app you can see how much space each one takes and move it.",
+    "browserOnlyHelp_windows": "This browser cannot reach your computer's folders. In the Sauri app you can see how much space each one takes and move it.",
+    "browserOnlyHelp_linux": "This browser cannot reach your computer's folders. In the Sauri app you can see how much space each one takes and move it.",
+    "loading": "Measuring the folders…",
+    "loadError": "I couldn't read the folders.",
+    "retry": "Try again",
+    "kinds": {
+      "recordings": {
+        "label": "Recordings",
+        "hint": "Audio, video and thumbnails of your meetings."
+      },
+      "database": {
+        "label": "Database",
+        "hint": "Transcripts, summaries and settings."
+      },
+      "models": {
+        "label": "Models",
+        "hint": "AI models installed on this Mac.",
+        "hint_windows": "AI models installed on this computer.",
+        "hint_linux": "AI models installed on this computer."
+      }
+    },
+    "used": "Uses {{size}}",
+    "free": "{{size}} free on this disk",
+    "missing": "I can't find this folder. If it is on an external disk, connect it.",
+    "change": "Change",
+    "changeLabel": "Change the {{kind}} folder",
+    "moving": "Copying and checking your data. Sauri pauses for a moment and comes back on its own when it finishes…",
+    "progress": {
+      "choosing": "Choose the new folder in the window that opened.",
+      "preparing": "Preparing…",
+      "copying": "Copying files…",
+      "verifying": "Checking that the copy is complete…",
+      "switching": "Switching to the new folder…",
+      "restarting": "Starting Sauri again…",
+      "restartingDatabase": "Restarting the database…",
+      "confirm_trash": "Answer in the window that opened: do you want to move the previous folder to the Trash?",
+      "confirm_trash_windows": "Answer in the window that opened: do you want to move the previous folder to the Recycle Bin?",
+      "trashing": "Moving the previous folder to the Trash…",
+      "trashing_windows": "Moving the previous folder to the Recycle Bin…",
+      "bytes": "{{done}} of {{total}}",
+      "label": "Progress of moving the {{kind}} folder",
+      "lessThanMinute": "Less than a minute left to finish the copy.",
+      "minutesLeft_one": "About {{count}} minute left to finish the copy.",
+      "minutesLeft_other": "About {{count}} minutes left to finish the copy.",
+      "keepOpen": "Do not quit Sauri until it finishes. If anything interrupts it, your data stays intact in the previous folder."
+    },
+    "moved": "Done: {{kind}} is now in {{path}}. The previous folder is still intact.",
+    "movedTrashed": "Done: {{kind}} is now in {{path}}. The previous folder was moved to the Trash.",
+    "movedTrashed_windows": "Done: {{kind}} is now in {{path}}. The previous folder was moved to the Recycle Bin.",
+    "errors": {
+      "processing_one": "{{count}} meeting is being processed. Wait for it to finish before changing folders.",
+      "processing_other": "{{count}} meetings are being processed. Wait for them to finish before changing folders.",
+      "status_unavailable": "I couldn't tell whether meetings are being processed. Try again in a moment.",
+      "busy": "A folder is already being moved. Wait for it to finish.",
+      "same": "That is already the folder Sauri uses.",
+      "nested": "Choose a folder that is not inside the current one and does not contain it.",
+      "not_empty": "That folder already has other files. Choose an empty one or create a new one.",
+      "no_space": "There isn't enough space on that disk: {{needed}} are needed and {{free}} are free.",
+      "not_writable": "Sauri can't write to that folder. Choose another one or check its permissions.",
+      "not_a_directory": "That path is a file, not a folder.",
+      "foreign": "That folder belongs to another Sauri installation.",
+      "duplicate": "Another kind of data already uses that folder. Use a different one for each.",
+      "unavailable": "I can't find that location.",
+      "unsupported_file": "The current folder has a shortcut or a special file that Sauri can't copy safely: {{detail}}",
+      "copy_failed": "The copy couldn't finish. Sauri keeps using the previous folder, which is intact. If you try again with the same folder, it continues where it stopped.",
+      "verify_failed": "The copy of {{detail}} does not match the original. Sauri keeps using the previous folder, which is intact.",
+      "generic": "I couldn't change the folder. Sauri keeps using the previous one."
+    }
+  },
+  "summaries": {
+    "help": "Templates tell Sauri how to write a meeting's summary. The default template is used for automatic summaries. Changes only affect future summaries: existing ones keep the version they were generated with.",
+    "newTemplate": "New template",
+    "newCategory": "New category",
+    "uncategorized": "Uncategorized",
+    "emptyCategory": "There are no templates in this category yet.",
+    "empty": "You don't have any templates yet.",
+    "loading": "Loading templates…",
+    "loadError": "We couldn't load the templates.",
+    "retry": "Try again",
+    "defaultBadge": "Default",
+    "useAsDefault": "Use as default",
+    "useAsDefaultLabel": "Use “{{name}}” as default",
+    "edit": "Edit",
+    "editLabel": "Edit “{{name}}”",
+    "defaultSaved": "“{{name}}” is now the default template.",
+    "defaultError": "We couldn't change the default template. The previous one stays.",
+    "templateSaved": "Saved “{{name}}”.",
+    "categorySaved": "Created the category “{{name}}”.",
+    "tabsLabel": "Summary sections",
+    "tabModels": "Models",
+    "tabTemplates": "Templates"
+  },
+  "templateDialog": {
+    "createTitle": "New template",
+    "editTitle": "Edit template",
+    "close": "Close",
+    "name": "Name",
+    "category": "Category",
+    "instructions": "Instructions",
+    "instructionsHelp": "How Sauri should write the summary: structure, tone and what to highlight.",
+    "cancel": "Cancel",
+    "create": "Create template",
+    "save": "Save changes",
+    "saving": "Saving…",
+    "nameRequired": "Type a name.",
+    "nameTooLong": "The name can be up to 128 characters.",
+    "instructionsRequired": "Type the instructions.",
+    "error": "We couldn't save the template. Check the details and try again."
+  },
+  "categoryDialog": {
+    "title": "New category",
+    "close": "Close",
+    "name": "Name",
+    "cancel": "Cancel",
+    "create": "Create category",
+    "saving": "Creating…",
+    "nameRequired": "Type a name.",
+    "nameTooLong": "The name can be up to 128 characters.",
+    "error": "We couldn't create the category. Try again."
+  },
+  "updates": {
+    "title": "Updates",
+    "loading": "Checking…",
+    "loadError": "I couldn't check the updates.",
+    "current": "Installed version: {{version}}",
+    "disabled": "Automatic updates aren't available for this installation yet.",
+    "auto": "Check for updates automatically (every 2 hours)",
+    "check": "Check now",
+    "checking": "Looking for a new version…",
+    "downloading": "Downloading Sauri {{version}}… {{percent}} %",
+    "progressLabel": "Update download",
+    "upToDate": "You have the latest version.",
+    "ready": "Sauri {{version}} is downloaded and checked. On restart, Sauri saves a copy of your database, prepares it for the new version and opens again. If anything fails, everything stays as it was.",
+    "ready_linux": "Sauri {{version}} is downloaded and checked. When you install it, Sauri will close and your system's installer will open and ask for your password. When it finishes, open Sauri again. Your meetings are kept.",
+    "ready_windows": "Sauri {{version}} is downloaded and checked. When you install it, Sauri will close and its installer will open. When it finishes, Sauri opens with the new version. Your meetings are kept.",
+    "apply": "Restart and update to {{version}}",
+    "apply_linux": "Install Sauri {{version}}",
+    "apply_windows": "Install Sauri {{version}}",
+    "applying": "Installing Sauri {{version}}. Sauri will close and open again by itself in a few seconds…",
+    "applying_linux": "Opening the installer for Sauri {{version}}. Sauri will close; when the installer finishes, open it again.",
+    "applying_windows": "Opening the installer for Sauri {{version}}. Sauri will close and open again when the installer finishes.",
+    "checkFailed": "We couldn't check for updates right now. We'll try again later.",
+    "errors": {
+      "processing_one": "{{count}} meeting is being processed. Try again when it finishes.",
+      "processing_other": "{{count}} meetings are being processed. Try again when they finish.",
+      "status_unavailable": "We couldn't check whether meetings are being processed, so we didn't update.",
+      "not_writable": "Sauri can't be replaced in the folder it's in. Open the file {{path}}, drag the Sauri that appears to Applications and open it again.",
+      "not_writable_linux": "Sauri can't replace itself in the folder it's in. The new version is at {{path}}: copy it to where you keep your apps, allow it to run as a program and open it.",
+      "migration_failed": "The database couldn't be prepared for the new version. We restored the copy: you keep the current version and your data didn't change.",
+      "installer_failed": "We couldn't open your system's installer, so Sauri keeps the current version. You can install the file {{path}} yourself and open Sauri again.",
+      "generic": "We couldn't install the update. You keep the current version and your data didn't change."
+    }
+  }
+}

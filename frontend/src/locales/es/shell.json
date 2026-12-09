@@ -1,0 +1,58 @@
+{
+  "brand": "Sauri",
+  "navLabel": "Navegación principal",
+  "library": "Biblioteca",
+  "libraryPane": {
+    "hide": "Ocultar biblioteca",
+    "show": "Mostrar biblioteca"
+  },
+  "settingsPane": {
+    "hide": "Ocultar categorías",
+    "show": "Mostrar categorías"
+  },
+  "upload": "Subir grabación",
+  "logout": "Cerrar sesión",
+  "sidebar": {
+    "region": "Panel lateral",
+    "toggle": "Panel lateral",
+    "open": "Abrir panel lateral",
+    "close": "Cerrar panel lateral"
+  },
+  "profile": {
+    "fallbackName": "Cuenta",
+    "menu": "Cuenta de {{account}}",
+    "settings": "Configuración"
+  },
+  "notFound": {
+    "title": "No encontramos esa página",
+    "description": "La dirección no existe o ya no está disponible.",
+    "backToLibrary": "Volver a la biblioteca"
+  },
+  "localSession": {
+    "loading": "Abriendo Sauri…",
+    "error": "No se pudo conectar con Sauri. Comprueba que la app esté abierta.",
+    "retry": "Reintentar"
+  },
+  "desktop": {
+    "update": "Sauri {{version}} · Reiniciar",
+    "update_linux": "Sauri {{version}} · Instalar",
+    "update_windows": "Sauri {{version}} · Instalar",
+    "updateLabel": "Instalar Sauri {{version}} y reiniciar",
+    "updateLabel_linux": "Instalar Sauri {{version}} con el instalador del sistema",
+    "updateLabel_windows": "Instalar Sauri {{version}} con su instalador",
+    "updating": "Actualizando a Sauri {{version}}…",
+    "starting": "Preparando motores…",
+    "startingHint": "Las reuniones nuevas empiezan a procesarse en cuanto terminen de arrancar.",
+    "problem": "Una parte de Sauri no arrancó",
+    "problemHint": "Las reuniones esperan hasta que se recupere; Sauri lo sigue intentando. Los detalles están en «Abrir registros», en el icono de Sauri de la barra de menús.",
+    "problemHint_windows": "Las reuniones esperan hasta que se recupere; Sauri lo sigue intentando. Los detalles están en «Abrir registros», en el icono de Sauri de la bandeja del sistema.",
+    "problemHint_linux": "Las reuniones esperan hasta que se recupere; Sauri lo sigue intentando. Los detalles están en «Abrir registros», en el icono de Sauri de la bandeja del sistema."
+  },
+  "sources": {
+    "label": "Fuentes de la biblioteca",
+    "processing": "En proceso",
+    "failed": "Con error",
+    "audio": "Solo audio",
+    "withCount": "{{label}}: {{count}}"
+  }
+}

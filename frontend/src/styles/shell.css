@@ -1,0 +1,824 @@
+/*
+ * Portal shell: a desktop-application frame. The root is pinned to the window (fixed, inset 0), so
+ * its size never depends on viewport units or on the document's height and the document itself
+ * never scrolls. Inside it: the side panel (flex: none) and ONE content region (flex: 1) that owns
+ * the vertical scroll. Pages fill that region; they never center themselves in a max-width column.
+ * Modes (data-mode on .shell-root): full (220px), rail (60px, icons only), drawer (under 640px, off-canvas).
+ * Each view fills the content region and owns its own panes and scroll (DESIGN.md 6).
+ * The side panel and the mobile top bar are the navigation panel: indigo in BOTH themes (nav-* tokens); the side
+ * panel is indigo glass (`glass-nav`, the functional layer). They pin color-scheme to dark so every token read inside
+ * them, the wordmark's light-dark() fill and the focus ring included, resolves to its dark value over the indigo;
+ * the volt spark marks the active item.
+ */
+.shell-root {
+  --shell-sidebar-width: var(--ds-sidebar-w);
+  --shell-rail-width: var(--ds-rail-w);
+  position: fixed;
+  inset: 0;
+  display: flex;
+  /* Indigo under the side panel's glass (the window's own backdrop); the content region paints its canvas. */
+  background: var(--ds-nav-bg);
+}
+
+.shell-root[data-mode="drawer"] {
+  flex-direction: column;
+}
+
+.shell-sidebar {
+  position: relative;
+  z-index: var(--ds-z-sticky);
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+  box-sizing: border-box;
+  min-height: 0;
+  width: var(--shell-sidebar-width);
+  padding: 10px var(--ds-space-2) var(--ds-space-2);
+  color-scheme: dark;
+  color: var(--ds-nav-fg);
+  background: var(--ds-glass-nav);
+  backdrop-filter: blur(var(--ds-glass-blur)) saturate(170%);
+  border-right: 1px solid var(--ds-nav-active-bg);
+  transition: width var(--ds-duration-spring) var(--ds-ease-spring);
+}
+
+.shell-root[data-mode="rail"] .shell-sidebar {
+  width: var(--shell-rail-width);
+  padding-inline: var(--ds-space-2);
+}
+
+/* The panel's head shares the 52px row of the panes' toolbars. */
+.shell-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+  min-height: calc(var(--ds-toolbar-h) - 10px);
+  padding-inline: 4px 0;
+}
+
+/* In the rail the isotype stays (alone, its name shows as a tooltip) above the collapse button. */
+.shell-root[data-mode="rail"] .shell-sidebar-head {
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--ds-space-2);
+  padding-inline: 0;
+}
+
+.shell-root[data-mode="rail"] .shell-sidebar-head .shell-brand {
+  position: relative;
+  justify-content: center;
+  width: var(--ds-icon-button-md);
+  height: var(--ds-icon-button-md);
+}
+
+.shell-brand {
+  display: inline-flex;
+  align-items: center;
+  /* Space between isotype and word as in the horizontal logo (22 of 100 of the isotype's size). */
+  gap: calc(var(--shell-brand-mark-size, 24px) * 0.22);
+  min-width: 0;
+  color: var(--ds-nav-fg-strong);
+  text-decoration: none;
+  border-radius: var(--ds-radius-sm);
+}
+
+.shell-brand-mark {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+}
+
+.shell-brand-name {
+  flex: 0 0 auto;
+}
+
+.shell-icon-button,
+.shell-gear,
+.shell-profile-trigger {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 0;
+  background: transparent;
+  color: var(--ds-nav-fg);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--ds-duration) var(--ds-ease), color var(--ds-duration) var(--ds-ease);
+}
+
+.shell-icon-button,
+.shell-gear {
+  flex: 0 0 auto;
+  width: var(--ds-icon-button-md);
+  height: var(--ds-icon-button-md);
+  border-radius: var(--ds-radius-sm);
+}
+
+.shell-icon-button:hover,
+.shell-gear:hover,
+.shell-profile-trigger:hover {
+  background: var(--ds-nav-active-bg);
+  color: var(--ds-nav-fg-strong);
+}
+
+/* The gear is a button while the settings categories can be hidden; its tooltip opens above the row. */
+.shell-gear-wrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.shell-gear-wrap .ui-tooltip {
+  top: auto;
+  bottom: calc(100% + var(--ds-space-1));
+  white-space: nowrap;
+}
+
+.shell-root[data-mode="rail"] .shell-gear-wrap .ui-tooltip {
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  left: calc(100% + var(--ds-space-2));
+  transform: translateY(-50%);
+}
+
+/* The active item: raised indigo, strong text and a 2px volt edge (inset, so nothing shifts). */
+.shell-gear[aria-current="page"] {
+  background: var(--ds-nav-active-bg);
+  color: var(--ds-nav-fg-strong);
+  box-shadow: inset 2px 0 0 var(--ds-spark);
+}
+
+.shell-nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  /* The only part of the side panel that scrolls, and only when its links overflow. The padding
+     leaves room for the focus ring, which this box would otherwise clip. */
+  padding: var(--ds-space-1);
+  margin: calc(var(--ds-space-1) * -1);
+  overflow-y: auto;
+}
+
+/* The rail shows labels as tooltips outside the panel, so it cannot clip them. */
+.shell-root[data-mode="rail"] .shell-nav {
+  overflow: visible;
+}
+
+.shell-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--ds-nav-row-h);
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-radius: var(--ds-radius-sm);
+  color: var(--ds-nav-fg);
+  font-size: var(--ds-text-sm);
+  font-weight: var(--ds-weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--ds-duration) var(--ds-ease), color var(--ds-duration) var(--ds-ease);
+}
+
+.shell-link svg {
+  flex: 0 0 auto;
+}
+
+.shell-link:hover {
+  background: color-mix(in srgb, var(--ds-nav-active-bg) 55%, transparent);
+  color: var(--ds-nav-fg-strong);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.shell-link, .shell-gear, .shell-icon-button, .shell-notice-update):not(:disabled):active {
+    scale: 0.97;
+    transition-duration: 0ms;
+  }
+}
+
+/* A source's count, right-aligned and quiet; 0 reads fainter. */
+.shell-link-count {
+  margin-left: auto;
+  color: var(--ds-nav-fg);
+  font-size: var(--ds-text-xs);
+  font-weight: var(--ds-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.shell-root[data-mode="rail"] .shell-link-count {
+  display: none;
+}
+
+/* Library sources: rows under «Biblioteca», each with its count. */
+.shell-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shell-link--source {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.shell-link--source[data-empty] {
+  color: color-mix(in srgb, var(--ds-nav-fg) 70%, transparent);
+}
+
+.shell-link--source[aria-pressed="true"] {
+  background: var(--ds-nav-active-bg);
+  color: var(--ds-nav-fg-strong);
+  box-shadow: inset 2px 0 0 var(--ds-spark);
+  font-weight: var(--ds-weight-semibold);
+}
+
+.shell-link--source[aria-pressed="true"] .shell-link-count,
+.shell-link[data-source-active] .shell-link-count {
+  color: var(--ds-nav-fg-strong);
+}
+
+/* The settings categories take the sources' place while Settings is open. */
+.shell-settings-slot {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.shell-link-wrap {
+  position: relative;
+  display: block;
+}
+
+/* The toggle is a button: it fills the row like the link beside it. */
+.shell-link--pane {
+  width: 100%;
+  box-sizing: border-box;
+  background: transparent;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* The rail shows no label; the toggle's own tooltip (hide / show) opens beside the icon. */
+.shell-root[data-mode="rail"] .shell-link-label {
+  display: none;
+}
+
+.shell-root[data-mode="rail"] .shell-link-wrap .ui-tooltip {
+  top: 50%;
+  right: auto;
+  left: calc(100% + var(--ds-space-2));
+  transform: translateY(-50%);
+}
+
+/* The library item is the selected row only while it lists every recording; a source row takes over otherwise. */
+.shell-link--pane[aria-expanded="true"][data-source-active],
+.shell-link[aria-current="page"][data-source-active],
+.shell-link[aria-current="page"] {
+  background: var(--ds-nav-active-bg);
+  color: var(--ds-nav-fg-strong);
+  box-shadow: inset 2px 0 0 var(--ds-spark);
+  font-weight: var(--ds-weight-semibold);
+}
+
+.shell-root[data-mode="rail"] .shell-link {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+/* Bottom of the side panel: the app's notices, then the settings row (and the account in a browser). */
+.shell-sidebar-foot {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+}
+
+/* In the app the gear is a full row with its name, like the navigation rows above it. */
+.shell-profile--app {
+  padding-top: var(--ds-space-1);
+}
+
+.shell-profile--app .shell-gear {
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  height: var(--ds-nav-row-h);
+  padding: 0 10px;
+  font-size: var(--ds-text-sm);
+  font-weight: var(--ds-weight-medium);
+}
+
+.shell-profile--app .shell-gear-wrap {
+  flex: 1 1 auto;
+}
+
+.shell-root[data-mode="rail"] .shell-profile--app .shell-gear {
+  justify-content: center;
+  width: var(--ds-icon-button-md);
+  padding: 0;
+}
+
+.shell-root[data-mode="rail"] .shell-gear-label:not(.shell-collapsible) {
+  display: none;
+}
+
+/* Profile row (browser session): avatar, name, email and the settings gear, flat on the side panel */
+.shell-profile {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-top: var(--ds-space-2);
+  border-top: 1px solid var(--ds-nav-active-bg);
+}
+
+.shell-root[data-mode="rail"] .shell-profile {
+  flex-direction: column;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+}
+
+.shell-profile .shell-profile-menu {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+.shell-profile .ui-menu-panel {
+  top: auto;
+  right: auto;
+  bottom: calc(100% + var(--ds-space-1));
+  left: 0;
+}
+
+.shell-profile-trigger {
+  justify-content: flex-start;
+  gap: var(--ds-space-3);
+  width: 100%;
+  min-height: 36px;
+  padding: 2px 6px;
+  border-radius: var(--ds-radius-sm);
+  text-align: left;
+}
+
+.shell-root[data-mode="rail"] .shell-profile-trigger {
+  justify-content: center;
+  width: var(--ds-icon-button-md);
+  min-height: var(--ds-icon-button-md);
+  padding: 0;
+}
+
+.shell-profile-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.shell-profile-name,
+.shell-profile-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shell-profile-name {
+  color: var(--ds-nav-fg-strong);
+  font-size: var(--ds-text-sm);
+  font-weight: var(--ds-weight-semibold);
+}
+
+.shell-profile-email {
+  color: var(--ds-nav-fg);
+  font-size: var(--ds-text-2xs);
+}
+
+/*
+ * Rail: labels stay in the accessibility tree but are visually hidden; on hover or keyboard focus
+ * they show as a tooltip beside the icon. .shell-tip-only exists for icon-only controls and is
+ * never shown outside the rail.
+ */
+.shell-tip-only {
+  display: none;
+}
+
+.shell-root[data-mode="rail"] :is(.shell-collapsible, .shell-tip-only) {
+  position: absolute;
+  display: block;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.shell-root[data-mode="rail"] :is(a, button):is(:hover, :focus-visible):not([aria-expanded="true"]) > :is(.shell-collapsible, .shell-tip-only) {
+  top: 50%;
+  left: calc(100% + var(--ds-space-2));
+  z-index: var(--ds-z-menu);
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  max-width: 20rem;
+  height: auto;
+  padding: 3px 10px;
+  overflow: visible;
+  clip-path: none;
+  transform: translateY(-50%);
+  background: var(--ds-surface-raised);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-sm);
+  box-shadow: var(--ds-shadow-sm);
+  color: var(--ds-fg);
+  font-size: var(--ds-text-xs);
+  font-weight: var(--ds-weight-medium);
+  pointer-events: none;
+}
+
+/*
+ * Content region: it fills the window beside the side panel and never scrolls itself. It is the
+ * containing block of absolutely positioned descendants (position: relative). Each view fills it
+ * and scrolls its own panes: master-detail screens use two or three panes, single-column screens
+ * (upload, settings) wrap their content in .app-view, which scrolls.
+ */
+.shell-content {
+  position: relative;
+  display: flex;
+  background: var(--ds-bg);
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.shell-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/*
+ * Desktop app notices (DesktopNotices): compact rows at the bottom of the side panel, only in the app and only while
+ * there is something to say (an update waiting for a restart, the engines starting, a service that did not start).
+ * In the rail only their symbols stay; the words remain for screen readers.
+ */
+.shell-notices {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--ds-space-1);
+}
+
+.shell-notice-badge {
+  gap: 6px;
+  justify-content: flex-start;
+  min-height: 26px;
+  padding-inline: 10px;
+  font-size: var(--ds-text-xs);
+  white-space: normal;
+}
+
+.shell-root[data-mode="rail"] .shell-notices {
+  align-items: center;
+}
+
+.shell-root[data-mode="rail"] :is(.shell-notice-badge, .shell-notice-update) {
+  justify-content: center;
+  width: var(--ds-icon-button-md);
+  padding: 0;
+}
+
+.shell-root[data-mode="rail"] .shell-notice-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.shell-notice-update {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  min-height: var(--ds-control-h-sm);
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-accent);
+  color: var(--ds-accent-fg);
+  font-size: var(--ds-text-xs);
+  font-weight: var(--ds-weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--ds-duration) var(--ds-ease);
+}
+
+.shell-notice-update:hover:not(:disabled) {
+  background: var(--ds-accent-hover);
+}
+
+.shell-notice-update:disabled {
+  background: var(--ds-fill);
+  color: var(--ds-fg-muted);
+  cursor: default;
+}
+
+.shell-notice-message {
+  margin: 0;
+  padding: 0 var(--ds-space-1);
+  color: var(--ds-danger-text);
+  font-size: var(--ds-text-xs);
+}
+
+/*
+ * Window frame (desktop app on a Mac, data-titlebar on .shell-root): the window has no title bar. The side panel
+ * runs edge to edge and its first 52px row holds the traffic lights (main.ts trafficLightPosition 20,19: lights
+ * centred on the row, ending near 78) and the panel toggle; each pane's window toolbar (`.ui-toolbar`, 52px) takes
+ * the same row in the content. Both move the window; their controls opt out, since a drag region swallows clicks.
+ * The room is in screen points, so it is divided by the page zoom; in native full screen macOS hides the lights.
+ */
+.shell-root[data-titlebar] {
+  --shell-titlebar-h: var(--ds-toolbar-h);
+  --shell-window-controls: 84px;
+}
+
+.shell-root[data-titlebar] .shell-sidebar {
+  padding-top: 0;
+}
+
+.shell-sidebar-head--window {
+  justify-content: flex-end;
+  min-height: var(--shell-titlebar-h);
+  margin-bottom: 2px;
+  padding-left: calc(var(--shell-window-controls) / var(--shell-zoom, 1));
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.shell-root[data-titlebar="full-screen"] .shell-sidebar-head--window {
+  padding-left: 0;
+}
+
+/* The rail is narrower than the lights: it widens to hold them and its toggle drops under them. */
+.shell-root[data-titlebar="inset"][data-mode="rail"] .shell-sidebar {
+  width: max(var(--shell-rail-width), calc(var(--shell-window-controls) / var(--shell-zoom, 1)));
+}
+
+.shell-root[data-titlebar][data-mode="rail"] .shell-sidebar-head--window {
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: calc(var(--shell-titlebar-h) + var(--ds-icon-button-md));
+  padding-left: 0;
+}
+
+.shell-root[data-titlebar="full-screen"][data-mode="rail"] .shell-sidebar-head--window {
+  min-height: var(--shell-titlebar-h);
+  justify-content: center;
+}
+
+.shell-root[data-titlebar] :is(.shell-sidebar-head--window, .ui-toolbar) {
+  -webkit-app-region: drag;
+}
+
+.shell-root[data-titlebar] :is(.shell-sidebar-head--window, .ui-toolbar) :is(a, button, input, select, textarea, label, h1, [role="button"], [tabindex]) {
+  -webkit-app-region: no-drag;
+}
+
+.shell-titlebar-tool {
+  position: relative;
+  flex: none;
+}
+
+.shell-titlebar-tool .ui-tooltip {
+  right: auto;
+  left: 0;
+  white-space: nowrap;
+}
+
+/*
+ * Native vibrancy (opt-in desktop flag): the page is transparent and macOS's sidebar material shows through the
+ * side panel, tinted indigo; the content keeps its opaque canvas.
+ */
+body:has(.shell-root[data-vibrancy]) {
+  background: transparent;
+}
+
+.shell-root[data-vibrancy] {
+  background: transparent;
+}
+
+.shell-root[data-vibrancy] .shell-sidebar {
+  background: var(--ds-glass-nav);
+  backdrop-filter: none;
+}
+
+.shell-root[data-vibrancy] .shell-content {
+  background: var(--ds-bg);
+}
+
+/* The same row on the screens outside the frame (WindowDragArea): invisible, it only moves the window. */
+.window-drag-area {
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--ds-toolbar-h);
+  -webkit-app-region: drag;
+}
+
+.shell-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .shell-notice-spin { animation: shell-notice-spin 1s linear infinite; }
+}
+
+@keyframes shell-notice-spin { to { transform: rotate(360deg); } }
+
+/* A single-column screen: pane header strip on top and a body that scrolls on its own. */
+.app-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--ds-surface);
+}
+
+.app-view-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--ds-space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Drawer (under 640px): slim top bar + off-canvas panel */
+.shell-topbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-1) var(--ds-space-3);
+  color-scheme: dark;
+  color: var(--ds-nav-fg);
+  background: var(--ds-nav-bg);
+  border-bottom: 1px solid var(--ds-nav-active-bg);
+}
+
+.shell-root[data-mode="drawer"] .shell-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: calc(var(--ds-z-menu) + 10);
+  width: min(var(--shell-sidebar-width), 85vw);
+  visibility: hidden;
+  transform: translateX(-100%);
+  transition: transform var(--ds-duration) var(--ds-ease), visibility 0s linear var(--ds-duration);
+}
+
+.shell-root[data-mode="drawer"] .shell-sidebar[data-open="true"] {
+  visibility: visible;
+  transform: none;
+  transition: transform var(--ds-duration) var(--ds-ease);
+}
+
+.shell-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--ds-z-menu) + 9);
+  background: var(--ds-scrim);
+}
+
+.shell-not-found {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-6) var(--ds-space-4);
+  overflow-y: auto;
+}
+
+.shell-not-found h1 {
+  margin: 0;
+  font-size: var(--ds-text-xl);
+}
+
+.shell-not-found p {
+  margin: 0;
+  color: var(--ds-fg-muted);
+}
+
+.shell-not-found a {
+  color: var(--ds-accent-text);
+  font-weight:var(--ds-weight-semibold);
+}
+
+.shell-login-stage {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  padding: var(--ds-space-6);
+  box-sizing: border-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell-link,
+  .shell-icon-button,
+  .shell-gear,
+  .shell-profile-trigger,
+  .shell-notice-update,
+  .shell-sidebar {
+    transition: none;
+  }
+}
+
+/* Glass fallbacks: the side panel turns solid indigo; more contrast adds a defined edge. */
+@supports not (backdrop-filter: blur(1px)) {
+  .shell-sidebar { background: var(--ds-nav-bg); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .shell-sidebar,
+  .shell-root[data-vibrancy] .shell-sidebar {
+    background: var(--ds-nav-bg);
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .shell-sidebar,
+  .shell-root[data-vibrancy] .shell-sidebar {
+    background: var(--ds-nav-bg);
+    backdrop-filter: none;
+    border-right-color: var(--ds-border-strong);
+  }
+}
+
+@media (forced-colors: active) {
+  .shell-sidebar {
+    background: Canvas;
+    color: CanvasText;
+    backdrop-filter: none;
+    border-right: 1px solid CanvasText;
+  }
+
+  :is(.shell-link--source[aria-pressed="true"], .shell-link[aria-current="page"], .shell-gear[aria-current="page"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* A file dragged over the window: a full-window glass veil that cross-fades in (WindowFileDrop). */
+.window-drop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--ds-z-menu) + 20);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.window-drop-label {
+  margin: 0;
+  padding: var(--ds-space-3) var(--ds-space-6);
+  color: var(--ds-accent-soft-fg);
+  background: var(--ds-accent-soft);
+  border: 1.5px dashed var(--ds-accent-line);
+  border-radius: var(--ds-radius-pill);
+  font-size: var(--ds-text-lg);
+  font-weight: var(--ds-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .window-drop { animation: ui-modal-in var(--ds-duration-spring) var(--ds-ease-spring); }
+}

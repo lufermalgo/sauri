@@ -1,0 +1,125 @@
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/sauri-logo-dark.svg">
+    <img src="brand/sauri-logo.svg" alt="Sauri" height="64">
+  </picture>
+</h1>
+
+<p align="center"><strong>Record your meetings, get transcripts with speakers and a draft summary, all on your own computer.</strong></p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/lufermalgo/sauri"></a>
+  <a href="https://github.com/lufermalgo/sauri/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/lufermalgo/sauri?sort=semver"></a>
+  <img alt="Platforms: macOS, Windows, Linux" src="https://img.shields.io/badge/platforms-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey">
+</p>
+
+<p align="center">
+  <img src="landing/assets/meeting-detail.png" alt="A demo meeting in Sauri: video, transcript with speakers, and the draft summary" width="860">
+</p>
+
+Sauri is an open-source, local-first meeting recorder. A Chrome extension records any browser tab (Google Meet or any other web meeting), and the Sauri app on your computer (Mac, Windows or Linux) transcribes it, tells the speakers apart and drafts a summary you review. There is no account and no cloud: nothing leaves your computer unless you connect an external provider yourself.
+
+The download page, with install help for each system, lives at [lufermalgo.github.io/sauri](https://lufermalgo.github.io/sauri/en/) (also [in Spanish](https://lufermalgo.github.io/sauri/)).
+
+## Download
+
+Everything is in the [latest release](https://github.com/lufermalgo/sauri/releases/latest), and each file ships with its `.sha256` checksum.
+
+| System | File | Requirements |
+| --- | --- | --- |
+| **macOS** | `Sauri-<version>-mac-arm64.dmg` | A Mac with Apple silicon (M1 or later), macOS 14 Sonoma or later, 8 GB of memory or more. |
+| **Windows** (trial) | `Sauri-<version>-win-x64.exe` | Windows 10 22H2 or Windows 11, 64-bit. Installs for your user, without administrator rights. |
+| **Linux** (trial) | `Sauri-<version>-linux-amd64.deb` | Ubuntu 22.04 or 24.04 and distributions based on them. |
+| | `Sauri-<version>-linux-x86_64.AppImage` | Other recent 64-bit distributions, such as Fedora, Debian 12, Arch or openSUSE. |
+
+On every system you also need about 10 GB of free disk space (the app plus the models) and Google Chrome with the [Sauri extension](https://chromewebstore.google.com/detail/sauri/inebachhkahcdepkbdkhchnpahladpnk) to record. On Windows and Linux a graphics card is optional: an NVIDIA card, or an AMD or Intel card with Vulkan, makes processing fast, and without one Sauri runs on the processor, more slowly (16 GB of memory recommended).
+
+> **The apps are not signed yet.** The first time you open Sauri, macOS or Windows asks you to confirm that you want to run it. You do it once. The [download page](https://lufermalgo.github.io/sauri/en/) shows each step.
+
+Windows and Linux are trial versions: they pass an end-to-end test on freshly installed machines, but have not yet been used day to day or checked on a real graphics card.
+
+On first launch Sauri checks your computer, lets you choose where recordings, the database and the models are stored, and installs the recommended models for your hardware. The extension then connects to the app on its own, without email or password. The app checks for new versions and asks before installing them.
+
+## Features
+
+- **Record any tab** from Chrome, or upload a recording you already have.
+- **Transcripts that follow the video**: the current phrase is highlighted and a click jumps to that moment.
+- **Speakers**: each turn is attributed to a voice. Name a voice once and Sauri recognizes it in later meetings.
+- **Draft summaries** with the main topic, key points and next steps, based on templates you can edit per meeting type.
+- **Notes** taken during the recording, kept next to the meeting and apart from the transcript.
+- **Library** with search and filters, and downloads of the video, audio, transcript or summary.
+- Interface in Spanish and English.
+
+## Privacy and local-first
+
+- Recordings, transcripts, summaries and speaker names stay in folders you choose on your computer.
+- Transcription, speaker identification and summaries run on your computer with local models.
+- The app's services listen only on `127.0.0.1`, and only the Sauri extension can pair with them.
+- External providers (for example an OpenAI-compatible API, Deepgram or AssemblyAI) are off by default. If you connect one for a task, Sauri shows what leaves your computer and where, and asks you to confirm.
+
+Read the full [privacy policy](https://lufermalgo.github.io/sauri/privacidad.html) (Spanish and English).
+
+## How it works
+
+```text
+Chrome extension ──(recording over localhost)──▶ Sauri app (Electron, menu bar or tray)
+                                                   ├─ API + portal   FastAPI serving the React portal
+                                                   ├─ worker         processing pipeline
+                                                   ├─ PostgreSQL     meetings, transcripts, speakers
+                                                   └─ native engines on 127.0.0.1
+                                                        ├─ asr-engine    Parakeet (FluidAudio, Mac) / whisper.cpp
+                                                        ├─ diar-engine   Senko (Core ML; ONNX on CPU elsewhere)
+                                                        ├─ llm-engine    llama.cpp
+                                                        └─ host-engine   models and provider keys
+```
+
+- `desktop/`: the Electron app. It starts and supervises PostgreSQL, the API, the worker and the engines from a bundled, relocatable runtime, and runs the first-run setup and updates.
+- `frontend/`: the web portal (React, TypeScript, Vite), served by the API.
+- `backend/`: the API and worker (Python, FastAPI) and the engine services (`asr-engine`, `diar-engine`, `llm-engine`, `host-engine`), each behind a stable contract so a local or external provider can be swapped by configuration.
+- `extension/`: the Chrome extension (Manifest V3).
+- `packages/`: shared TypeScript types.
+
+Models are downloaded on first run and checked against pinned SHA-256 hashes.
+
+## Build from source
+
+These steps build the Mac app. The Windows and Linux runtimes and installers are built by their GitHub Actions workflows (`package-windows.yml`, `package-linux.yml`); see [rules/RELEASE.md](rules/RELEASE.md).
+
+You need an Apple silicon Mac with macOS 14 or later, Node.js 20 or later, [uv](https://docs.astral.sh/uv/), `cmake`, `pkg-config`, and Swift 6 with the Xcode Command Line Tools.
+
+```bash
+npm ci                                  # JavaScript workspaces; also installs the git hooks
+
+# Build the bundled runtime once (Python, PostgreSQL, ffmpeg, whisper.cpp, llama.cpp, Parakeet). Slow.
+SAURI_RUNTIME_DIR="$HOME/Library/Caches/sauri-runtime-build/runtime-current" \
+  bash desktop/scripts/build-runtime.sh
+
+npm run desktop:dev                     # run the app against the repository sources
+```
+
+Development runs keep their data apart from a real installation (`~/Library/Application Support/Sauri-dev` and `~/Sauri-dev`).
+
+Other useful commands:
+
+```bash
+make package                            # build desktop/out/Sauri-<version>-mac-arm64.dmg (ad-hoc signed)
+npm run build -w extension              # build the extension into extension/dist (load it unpacked)
+npm run typecheck && npm run test       # TypeScript checks and tests in every workspace
+cd backend && uv run --extra dev pytest -q
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the full list of checks and how to pair an unpacked extension with a development build.
+
+## Project status
+
+Sauri is young and under active development. The Mac app is usable day to day; Windows and Linux are trial versions. Expect rough edges and breaking changes between versions.
+
+## Contributing
+
+Questions, problems and ideas are welcome in [Discussions](https://github.com/lufermalgo/sauri/discussions); confirmed bugs and pull requests too. Start with [CONTRIBUTING.md](CONTRIBUTING.md), then [AGENTS.md](AGENTS.md) for the project rules (written for people and AI coding agents) and follow the [Code of Conduct](CODE_OF_CONDUCT.md). Please do not attach real meeting recordings or transcripts to discussions or issues.
+
+Security problems go through private vulnerability reporting, not public issues: see [SECURITY.md](SECURITY.md).
+
+## License
+
+Sauri is licensed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution. Third-party components and models keep their own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

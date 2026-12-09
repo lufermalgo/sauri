@@ -1,0 +1,99 @@
+/*
+ * Master-detail workspace (library + open recording). Flat panes separated by 1px borders; each pane
+ * has its own header strip and scroll. The detail pane is a size container: its inner layout reacts
+ * to the room it really has (DESIGN.md 6), not only to the window width.
+ */
+.workspace {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+/*
+ * The list pane's slot. Hidden from the side panel it collapses to nothing (the detail takes the full
+ * width) while staying mounted: the list inside keeps its own width, so it is clipped, not reflowed.
+ */
+.workspace-list {
+  display: flex;
+  flex: 0 0 var(--ds-list-w);
+  width: var(--ds-list-w);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  transition: flex-basis var(--ds-duration) var(--ds-ease), width var(--ds-duration) var(--ds-ease),
+    opacity var(--ds-duration) var(--ds-ease), visibility 0s linear 0s;
+}
+
+.workspace[data-layout="single"] .workspace-list {
+  flex: 1;
+  width: auto;
+}
+
+.workspace-list[data-hidden] {
+  flex-basis: 0;
+  width: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition-delay: 0s, 0s, 0s, var(--ds-duration);
+}
+
+.workspace-detail {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--ds-surface);
+  container: meeting / inline-size;
+}
+
+.workspace-empty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  margin: 0;
+  padding: var(--ds-space-4);
+  color: var(--ds-fg-subtle);
+  font-size: var(--ds-text-sm);
+  text-align: center;
+}
+
+/* Empty state while the list pane is hidden and no recording is open: a title and the way back to the list. */
+/* Nothing open: a quiet symbol over one line, centred in the detail pane. */
+.workspace-empty--hint {
+  align-content: center;
+  justify-items: center;
+  gap: var(--ds-space-2);
+}
+
+.workspace-empty-symbol {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: var(--ds-accent-text);
+  background: var(--ds-accent-soft);
+  border-radius: var(--ds-radius-md);
+}
+
+.workspace-empty-text {
+  max-width: 22rem;
+  margin: 0;
+  color: var(--ds-fg-muted);
+  font-size: var(--ds-text-md);
+}
+
+.workspace-empty--action {
+  align-content: center;
+  justify-items: center;
+  gap: var(--ds-space-3);
+}
+
+.workspace-empty-title {
+  margin: 0;
+  color: var(--ds-fg);
+  font-size: var(--ds-text-lg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}

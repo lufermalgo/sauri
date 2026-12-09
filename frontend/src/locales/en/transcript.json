@@ -1,0 +1,15 @@
+{
+  "unknownSpeaker": "Speaker ?",
+  "legacyUnknownSpeaker": "Speaker N",
+  "ambiguous": "Uncertain speaker attribution",
+  "numberedSpeaker": "Speaker {{number}}",
+  "playAt": "Play from this turn ({{time}})",
+  "play": "Play turn",
+  "changeSpeaker": "Change paragraph speaker",
+  "whoSaidThis": "Who said this paragraph?",
+  "otherPerson": "Someone else",
+  "otherPersonPlaceholder": "Type their name",
+  "assignSpeaker": "Assign",
+  "speakerNameRequired": "Type a name to assign the paragraph.",
+  "corrected": "Corrected"
+}

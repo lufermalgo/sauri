@@ -1,0 +1,63 @@
+[project]
+name = "sauri-backend"
+version = "0.1.0"
+description = "Sauri backend: local API, worker and engines for an open-source meeting recorder"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "sqlalchemy[asyncio]>=2.0.0",
+    "asyncpg>=0.29.0",
+    "alembic>=1.13.0",
+    "pydantic>=2.0.0",
+    "PyJWT>=2.9.0",
+    "argon2-cffi>=23.1.0",
+    "python-multipart>=0.0.9",
+    "httpx>=0.27.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "hypothesis>=6.100.0",
+    "mypy>=1.10.0",
+    "ruff>=0.4.0",
+    "httpx>=0.27.0",
+    "pytest-asyncio>=0.23.0",
+    "aiosqlite>=0.20.0",
+]
+# Only scripts/migrate-from-docker reads the old Docker installation's object store; the app never imports it.
+migrate = [
+    "boto3==1.44.3",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+plugins = ["pydantic.mypy"]
+# The worker shares the route contract with the host gateways (``app/engines/routing.py`` adds it to the path).
+mypy_path = "engine-common"
+exclude = ["^asr-engine/", "^diar-engine/"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "A", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Shipped migrations are never edited (AGENTS.md rule 14), not even to sort imports.
+"alembic/versions/009_recording_media_sources.py" = ["I001"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

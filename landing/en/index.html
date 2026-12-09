@@ -1,0 +1,1048 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--
+    English landing. The release config below is a copy of the one in ../index.html (the Spanish page): edit both
+    when a version is published. The Landing workflow refuses to publish when the two copies differ.
+    Shared files (styles, scripts, images) live one folder up; bump their ?v= here together with ../index.html.
+  -->
+  <script id="sauri-release" type="application/json">
+    {
+      "version": "0.2.9",
+      "downloadUrl": "https://github.com/lufermalgo/sauri/releases/download/v0.2.9/Sauri-0.2.9-mac-arm64.dmg",
+      "fileSize": "235 MB",
+      "sha256": "6d16d4d8851b9a2558db014795d7311a193d0cf95c6f425b0d0861be0e7f416d",
+      "releasesUrl": "https://github.com/lufermalgo/sauri/releases",
+      "chromeWebStoreUrl": "https://chromewebstore.google.com/detail/sauri/inebachhkahcdepkbdkhchnpahladpnk",
+      "windows": {
+        "version": "0.2.9",
+        "downloadUrl": "https://github.com/lufermalgo/sauri/releases/download/v0.2.9/Sauri-0.2.9-win-x64.exe",
+        "fileSize": "226 MB",
+        "sha256": "4a9ad40ea2ef1a481d4a37f83c3bdd1c811d57945f4e4b634a733f31f1796e93"
+      },
+      "linux": {
+        "version": "0.2.9",
+        "downloadUrl": "https://github.com/lufermalgo/sauri/releases/download/v0.2.9/Sauri-0.2.9-linux-amd64.deb",
+        "fileSize": "221 MB",
+        "sha256": "f330728034d738e2c59d7ca5306d9d05a11a95c11fc32ed46e709f8ed26bcd6e",
+        "appImage": {
+          "version": "0.2.9",
+          "downloadUrl": "https://github.com/lufermalgo/sauri/releases/download/v0.2.9/Sauri-0.2.9-linux-x86_64.AppImage",
+          "fileSize": "251 MB",
+          "sha256": "5039461a165d337904d0bbe6a03a996537ab480d51cf1e171d6325901264b2a8"
+        }
+      }
+    }
+  </script>
+  <script>document.documentElement.classList.add("js");</script>
+  <title>Meetings transcribed and summarized locally · Sauri</title>
+  <meta name="description" content="Record meetings from Chrome, see who spoke and get a summary to review. Everything runs on your computer: Mac, Windows and Linux.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#faf9fe" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#161223" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://lufermalgo.github.io/sauri/en/">
+  <link rel="alternate" hreflang="es" href="https://lufermalgo.github.io/sauri/">
+  <link rel="alternate" hreflang="en" href="https://lufermalgo.github.io/sauri/en/">
+  <link rel="alternate" hreflang="x-default" href="https://lufermalgo.github.io/sauri/en/">
+  <meta property="og:title" content="Meetings transcribed and summarized locally · Sauri">
+  <meta property="og:description" content="Record from Chrome, check who spoke and get a draft summary. Everything is processed on your computer.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:locale:alternate" content="es_LA">
+  <meta property="og:url" content="https://lufermalgo.github.io/sauri/en/">
+  <meta property="og:site_name" content="Sauri">
+  <!-- Open Graph and Twitter need absolute URLs; they are the only absolute asset paths on the page. -->
+  <meta property="og:image" content="https://lufermalgo.github.io/sauri/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Sauri: a meeting with its video, who spoke at each moment, the transcript and the summary.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Meetings transcribed and summarized locally · Sauri">
+  <meta name="twitter:description" content="Record from Chrome, check who spoke and get a draft summary. Everything is processed on your computer. Free and open source.">
+  <meta name="twitter:image" content="https://lufermalgo.github.io/sauri/assets/og-image.png">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Sauri",
+      "description": "Records meetings from a Chrome tab, recognizes who spoke, transcribes and leaves a draft summary. Everything is processed on the user's computer.",
+      "url": "https://lufermalgo.github.io/sauri/en/",
+      "image": "https://lufermalgo.github.io/sauri/assets/og-image.png",
+      "screenshot": "https://lufermalgo.github.io/sauri/assets/meeting-detail.png",
+      "applicationCategory": "BusinessApplication",
+      "operatingSystem": "macOS (Apple silicon), Windows 10/11 (x64), Linux (x64)",
+      "inLanguage": ["en", "es"],
+      "isAccessibleForFree": true,
+      "license": "https://www.apache.org/licenses/LICENSE-2.0",
+      "downloadUrl": "https://github.com/lufermalgo/sauri/releases/latest",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+      "sameAs": ["https://github.com/lufermalgo/sauri", "https://chromewebstore.google.com/detail/sauri/inebachhkahcdepkbdkhchnpahladpnk"]
+    }
+  </script>
+  <link rel="icon" type="image/svg+xml" href="../assets/brand/sauri-isotype-small.svg">
+  <link rel="apple-touch-icon" href="../assets/brand/apple-touch-icon.png">
+  <link rel="preload" as="image" href="../assets/meeting-detail.webp" type="image/webp">
+  <link rel="stylesheet" href="../tokens.css?v=0.2.6-1">
+  <link rel="stylesheet" href="../styles.css?v=0.2.6-6">
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+
+  <!--
+    Icons: Lucide (ISC license, the icon set the portal already uses), inlined so the page loads nothing external.
+    Every <svg> that uses one carries width and height, so an icon keeps its size even if the stylesheet fails to load.
+  -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+      <symbol id="i-laptop" viewBox="0 0 24 24"><path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z"/><path d="M20.054 15.987H3.946"/></symbol>
+      <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z"/></symbol>
+      <symbol id="i-cpu" viewBox="0 0 24 24"><path d="M12 20v2"/><path d="M12 2v2"/><path d="M17 20v2"/><path d="M17 2v2"/><path d="M2 12h2"/><path d="M2 17h2"/><path d="M2 7h2"/><path d="M20 12h2"/><path d="M20 17h2"/><path d="M20 7h2"/><path d="M7 20v2"/><path d="M7 2v2"/><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></symbol>
+      <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
+      <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/></symbol>
+      <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+      <symbol id="i-hard-drive" viewBox="0 0 24 24"><path d="M10 16h.01"/><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M21.946 12.013H2.054"/><path d="M6 16h.01"/></symbol>
+      <symbol id="i-memory" viewBox="0 0 24 24"><path d="M12 12v-2"/><path d="M12 18v-2"/><path d="M16 12v-2"/><path d="M16 18v-2"/><path d="M2 11h1.5"/><path d="M20 18v-2"/><path d="M20.5 11H22"/><path d="M4 18v-2"/><path d="M8 12v-2"/><path d="M8 18v-2"/><rect x="2" y="6" width="20" height="10" rx="2"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></symbol>
+      <symbol id="i-shield-check" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+      <symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+      <symbol id="i-models" viewBox="0 0 24 24"><path d="M12 2v8"/><path d="m16 6-4 4-4-4"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 18h.01"/><path d="M10 18h.01"/></symbol>
+      <symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5"/><path d="M15 8V2"/><path d="M17 8a1 1 0 0 1 1 1v4a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1z"/><path d="M9 8V2"/></symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+      <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+      <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/></symbol>
+      <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
+      <symbol id="i-pointer" viewBox="0 0 24 24"><path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+      <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
+      <symbol id="i-layout-list" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/><path d="M14 4h7"/><path d="M14 9h7"/><path d="M14 15h7"/><path d="M14 20h7"/></symbol>
+      <symbol id="i-square-pen" viewBox="0 0 24 24"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+      <!-- GitHub mark (filled), used only to link to the project's repository. -->
+      <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.53-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.7 5.39-5.27 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></symbol>
+      <!-- System logos: Simple Icons (https://simpleicons.org, CC0 1.0), monochrome, drawn in currentColor. Apple and
+           Linux (Tux) from simple-icons 16.39.0; Windows from 12.0.0, the last release that ships it. Decorative only:
+           every use sits next to the system's name. -->
+      <symbol id="i-apple" viewBox="0 0 24 24"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+      <symbol id="i-linux" viewBox="0 0 24 24"><path d="M12.504 0c-.155 0-.315.008-.48.021-4.226.333-3.105 4.807-3.17 6.298-.076 1.092-.3 1.953-1.05 3.02-.885 1.051-2.127 2.75-2.716 4.521-.278.832-.41 1.684-.287 2.489a.424.424 0 00-.11.135c-.26.268-.45.6-.663.839-.199.199-.485.267-.797.4-.313.136-.658.269-.864.68-.09.189-.136.394-.132.602 0 .199.027.4.055.536.058.399.116.728.04.97-.249.68-.28 1.145-.106 1.484.174.334.535.47.94.601.81.2 1.91.135 2.774.6.926.466 1.866.67 2.616.47.526-.116.97-.464 1.208-.946.587-.003 1.23-.269 2.26-.334.699-.058 1.574.267 2.577.2.025.134.063.198.114.333l.003.003c.391.778 1.113 1.132 1.884 1.071.771-.06 1.592-.536 2.257-1.306.631-.765 1.683-1.084 2.378-1.503.348-.199.629-.469.649-.853.023-.4-.2-.811-.714-1.376v-.097l-.003-.003c-.17-.2-.25-.535-.338-.926-.085-.401-.182-.786-.492-1.046h-.003c-.059-.054-.123-.067-.188-.135a.357.357 0 00-.19-.064c.431-1.278.264-2.55-.173-3.694-.533-1.41-1.465-2.638-2.175-3.483-.796-1.005-1.576-1.957-1.56-3.368.026-2.152.236-6.133-3.544-6.139zm.529 3.405h.013c.213 0 .396.062.584.198.19.135.33.332.438.533.105.259.158.459.166.724 0-.02.006-.04.006-.06v.105a.086.086 0 01-.004-.021l-.004-.024a1.807 1.807 0 01-.15.706.953.953 0 01-.213.335.71.71 0 00-.088-.042c-.104-.045-.198-.064-.284-.133a1.312 1.312 0 00-.22-.066c.05-.06.146-.133.183-.198.053-.128.082-.264.088-.402v-.02a1.21 1.21 0 00-.061-.4c-.045-.134-.101-.2-.183-.333-.084-.066-.167-.132-.267-.132h-.016c-.093 0-.176.03-.262.132a.8.8 0 00-.205.334 1.18 1.18 0 00-.09.4v.019c.002.089.008.179.02.267-.193-.067-.438-.135-.607-.202a1.635 1.635 0 01-.018-.2v-.02a1.772 1.772 0 01.15-.768c.082-.22.232-.406.43-.533a.985.985 0 01.594-.2zm-2.962.059h.036c.142 0 .27.048.399.135.146.129.264.288.344.465.09.199.14.4.153.667v.004c.007.134.006.2-.002.266v.08c-.03.007-.056.018-.083.024-.152.055-.274.135-.393.2.012-.09.013-.18.003-.267v-.015c-.012-.133-.04-.2-.082-.333a.613.613 0 00-.166-.267.248.248 0 00-.183-.064h-.021c-.071.006-.13.04-.186.132a.552.552 0 00-.12.27.944.944 0 00-.023.33v.015c.012.135.037.2.08.334.046.134.098.2.166.268.01.009.02.018.034.024-.07.057-.117.07-.176.136a.304.304 0 01-.131.068 2.62 2.62 0 01-.275-.402 1.772 1.772 0 01-.155-.667 1.759 1.759 0 01.08-.668 1.43 1.43 0 01.283-.535c.128-.133.26-.2.418-.2zm1.37 1.706c.332 0 .733.065 1.216.399.293.2.523.269 1.052.468h.003c.255.136.405.266.478.399v-.131a.571.571 0 01.016.47c-.123.31-.516.643-1.063.842v.002c-.268.135-.501.333-.775.465-.276.135-.588.292-1.012.267a1.139 1.139 0 01-.448-.067 3.566 3.566 0 01-.322-.198c-.195-.135-.363-.332-.612-.465v-.005h-.005c-.4-.246-.616-.512-.686-.71-.07-.268-.005-.47.193-.6.224-.135.38-.271.483-.336.104-.074.143-.102.176-.131h.002v-.003c.169-.202.436-.47.839-.601.139-.036.294-.065.466-.065zm2.8 2.142c.358 1.417 1.196 3.475 1.735 4.473.286.534.855 1.659 1.102 3.024.156-.005.33.018.513.064.646-1.671-.546-3.467-1.089-3.966-.22-.2-.232-.335-.123-.335.59.534 1.365 1.572 1.646 2.757.13.535.16 1.104.021 1.67.067.028.135.06.205.067 1.032.534 1.413.938 1.23 1.537v-.043c-.06-.003-.12 0-.18 0h-.016c.151-.467-.182-.825-1.065-1.224-.915-.4-1.646-.336-1.77.465-.008.043-.013.066-.018.135-.068.023-.139.053-.209.064-.43.268-.662.669-.793 1.187-.13.533-.17 1.156-.205 1.869v.003c-.02.334-.17.838-.319 1.35-1.5 1.072-3.58 1.538-5.348.334a2.645 2.645 0 00-.402-.533 1.45 1.45 0 00-.275-.333c.182 0 .338-.03.465-.067a.615.615 0 00.314-.334c.108-.267 0-.697-.345-1.163-.345-.467-.931-.995-1.788-1.521-.63-.4-.986-.87-1.15-1.396-.165-.534-.143-1.085-.015-1.645.245-1.07.873-2.11 1.274-2.763.107-.065.037.135-.408.974-.396.751-1.14 2.497-.122 3.854a8.123 8.123 0 01.647-2.876c.564-1.278 1.743-3.504 1.836-5.268.048.036.217.135.289.202.218.133.38.333.59.465.21.201.477.335.876.335.039.003.075.006.11.006.412 0 .73-.134.997-.268.29-.134.52-.334.74-.4h.005c.467-.135.835-.402 1.044-.7zm2.185 8.958c.037.6.343 1.245.882 1.377.588.134 1.434-.333 1.791-.765l.211-.01c.315-.007.577.01.847.268l.003.003c.208.199.305.53.391.876.085.4.154.78.409 1.066.486.527.645.906.636 1.14l.003-.007v.018l-.003-.012c-.015.262-.185.396-.498.595-.63.401-1.746.712-2.457 1.57-.618.737-1.37 1.14-2.036 1.191-.664.053-1.237-.2-1.574-.898l-.005-.003c-.21-.4-.12-1.025.056-1.69.176-.668.428-1.344.463-1.897.037-.714.076-1.335.195-1.814.12-.465.308-.797.641-.984l.045-.022zm-10.814.049h.01c.053 0 .105.005.157.014.376.055.706.333 1.023.752l.91 1.664.003.003c.243.533.754 1.064 1.189 1.637.434.598.77 1.131.729 1.57v.006c-.057.744-.48 1.148-1.125 1.294-.645.135-1.52.002-2.395-.464-.968-.536-2.118-.469-2.857-.602-.369-.066-.61-.2-.723-.4-.11-.2-.113-.602.123-1.23v-.004l.002-.003c.117-.334.03-.752-.027-1.118-.055-.401-.083-.71.043-.94.16-.334.396-.4.69-.533.294-.135.64-.202.915-.47h.002v-.002c.256-.268.445-.601.668-.838.19-.201.38-.336.663-.336zm7.159-9.074c-.435.201-.945.535-1.488.535-.542 0-.97-.267-1.28-.466-.154-.134-.28-.268-.373-.335-.164-.134-.144-.333-.074-.333.109.016.129.134.199.2.096.066.215.2.36.333.292.2.68.467 1.167.467.485 0 1.053-.267 1.398-.466.195-.135.445-.334.648-.467.156-.136.149-.267.279-.267.128.016.034.134-.147.332a8.097 8.097 0 01-.69.468zm-1.082-1.583V5.64c-.006-.02.013-.042.029-.05.074-.043.18-.027.26.004.063 0 .16.067.15.135-.006.049-.085.066-.135.066-.055 0-.092-.043-.141-.068-.052-.018-.146-.008-.163-.065zm-.551 0c-.02.058-.113.049-.166.066-.047.025-.086.068-.14.068-.05 0-.13-.02-.136-.068-.01-.066.088-.133.15-.133.08-.031.184-.047.259-.005.019.009.036.03.03.05v.02h.003z"/></symbol>
+      <symbol id="i-windows" viewBox="-2 -2 28 28"><path d="M0,0H11.377V11.372H0ZM12.623,0H24V11.372H12.623ZM0,12.623H11.377V24H0Zm12.623,0H24V24H12.623"/></symbol>
+      <clipPath id="mark-clip"><rect width="100" height="100" rx="30"/></clipPath>
+      <symbol id="sauri-mark" viewBox="0 0 100 100">
+        <g clip-path="url(#mark-clip)">
+          <polygon fill="#9A8CE0" points="-10,-10 108.3,-10 54.4,43.9 50,39.5 39.5,50 43.9,54.4 -10,108.3"/>
+          <polygon fill="#6A5ACD" points="110,110 110,-8.3 56.1,45.6 60.5,50 50,60.5 45.6,56.1 -8.3,110"/>
+          <polygon fill="#C6FF24" points="50,39.5 60.5,50 50,60.5 39.5,50"/>
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="lang-hint" data-lang-hint hidden lang="es">
+    <p>Sauri también está en español. <a href="../" hreflang="es" data-lang-link>Leer en español</a></p>
+    <button class="lang-hint__close" type="button" data-lang-hint-close aria-label="Cerrar">
+      <svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-x"/></svg>
+    </button>
+  </div>
+
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="brand" href="#top" aria-label="Sauri, back to the top">
+        <picture>
+          <source srcset="../assets/brand/sauri-logo-dark.svg" media="(prefers-color-scheme: dark)">
+          <img src="../assets/brand/sauri-logo.svg" alt="" width="96" height="30">
+        </picture>
+      </a>
+      <nav class="site-nav" aria-label="Sections" data-spy>
+        <a href="#how-it-works">How it works</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#install">Install</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="site-header__actions">
+        <nav class="lang-switch" aria-label="Language">
+          <a href="../" hreflang="es" lang="es" title="Español" data-lang-link>ES</a>
+          <a href="./" hreflang="en" lang="en" title="English" aria-current="page" data-lang-link>EN</a>
+        </nav>
+        <a class="icon-link" href="https://github.com/lufermalgo/sauri" aria-label="Sauri's code on GitHub" title="Code on GitHub">
+          <svg class="icon icon--filled" width="20" height="20" aria-hidden="true"><use href="#i-github"/></svg>
+        </a>
+        <a class="button button--primary button--sm" href="#download">
+          <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-download"/></svg>Download
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="content">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="container hero__inner">
+        <p class="pill pill--systems">
+          <span class="pill__lead">Available on</span>
+          <span class="pill__os"><svg class="icon icon--filled" width="16" height="16" aria-hidden="true"><use href="#i-apple"/></svg>macOS<span class="pill__soon" data-os-soon="mac" hidden>soon</span></span>
+          <span class="pill__dot" aria-hidden="true">·</span>
+          <span class="pill__os"><svg class="icon icon--filled" width="16" height="16" aria-hidden="true"><use href="#i-linux"/></svg>Linux<span class="pill__soon" data-os-soon="linux" hidden>soon</span></span>
+          <span class="pill__dot" aria-hidden="true">·</span>
+          <span class="pill__os"><svg class="icon icon--filled" width="16" height="16" aria-hidden="true"><use href="#i-windows"/></svg>Windows<span class="pill__soon" data-os-soon="windows">soon</span></span>
+        </p>
+        <h1 id="hero-title">Your meetings, transcribed and summarized <em>on your computer</em></h1>
+        <p class="lead">Record from Chrome, see who spoke and get a summary to review. Everything is processed on your computer.</p>
+        <div class="hero__actions" data-download-group>
+          <div class="actions">
+          <div class="split split--primary" data-split>
+            <a class="button button--primary button--lg split__main" href="https://github.com/lufermalgo/sauri/releases/latest" data-split-main>
+              <svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-download"/></svg><span data-split-label>Download Sauri</span>
+            </a>
+            <button class="button button--primary button--lg split__toggle" type="button" id="hero-menu-button" aria-haspopup="menu" aria-expanded="false" aria-controls="hero-menu" aria-label="Choose another system" data-split-toggle hidden>
+              <svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+            </button>
+            <div class="split__menu" id="hero-menu" aria-labelledby="hero-menu-button" data-split-menu>
+              <a class="split__item" href="https://github.com/lufermalgo/sauri/releases/latest" data-split-item="mac">
+                <svg class="icon icon--filled" width="20" height="20" aria-hidden="true"><use href="#i-apple"/></svg><span class="split__name">macOS</span><span class="split__detail">Apple silicon · .dmg</span><span class="split__soon" data-os-soon="mac" hidden>Coming soon</span>
+              </a>
+              <a class="split__item" href="https://github.com/lufermalgo/sauri/releases/latest" data-split-item="linux">
+                <svg class="icon icon--filled" width="20" height="20" aria-hidden="true"><use href="#i-linux"/></svg><span class="split__name">Linux</span><span class="split__detail">Ubuntu/Debian · .deb</span><span class="split__soon" data-os-soon="linux" hidden>Coming soon</span>
+              </a>
+              <a class="split__item" aria-disabled="true" data-split-item="windows">
+                <svg class="icon icon--filled" width="20" height="20" aria-hidden="true"><use href="#i-windows"/></svg><span class="split__name">Windows</span><span class="split__detail">x64 · .exe</span><span class="split__soon" data-os-soon="windows">Coming soon</span>
+              </a>
+              <a class="split__item split__item--all" href="https://github.com/lufermalgo/sauri/releases" data-releases-url>All versions<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a>
+            </div>
+          </div>
+            <a class="button button--secondary button--lg" href="#install">How to install it</a>
+          </div>
+          <p class="hero__meta" data-release-meta hidden></p>
+          <p class="download-note" data-visitor-soon hidden></p>
+          <p class="download-note" data-download-note role="status" aria-live="polite"></p>
+        </div>
+      </div>
+      <div class="container hero__visual">
+        <figure class="window">
+          <div class="window__bar" aria-hidden="true"><span></span><span></span><span></span></div>
+          <picture>
+            <source srcset="../assets/meeting-detail.webp" type="image/webp">
+            <img src="../assets/meeting-detail.png" width="1746" height="1091" fetchpriority="high"
+              alt="A meeting open in Sauri: the video with three participants at the top, the transcript below with each speaker in a color and, on the right, the summary with the main topic and the key points.">
+          </picture>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="how-it-works" aria-labelledby="steps-title">
+      <div class="container">
+        <header class="section__header">
+          <h2 id="steps-title">From meeting to summary, in three steps</h2>
+          <p class="section__intro">You record, Sauri does the heavy lifting and you have the final say.</p>
+        </header>
+        <ol class="steps">
+          <li class="step step--record reveal">
+            <div class="step__text">
+              <span class="number" aria-hidden="true">1</span>
+              <h3>Record from Chrome</h3>
+              <p>Open the extension, pick the meeting tab and press record. It works with Google Meet and with any meeting open in the browser.</p>
+            </div>
+            <figure class="step__media">
+              <picture>
+                <source srcset="../assets/extension-panel.webp" type="image/webp">
+                <img src="../assets/extension-panel.png" width="800" height="580" loading="lazy"
+                  alt="The Sauri extension panel in Chrome, with the button to start recording a meeting.">
+              </picture>
+            </figure>
+          </li>
+          <li class="step step--speakers reveal">
+            <div class="step__text">
+              <span class="number" aria-hidden="true">2</span>
+              <h3>Check who spoke</h3>
+              <p>Sauri tells the voices apart and puts each part of the conversation under its speaker's name. If it does not know a voice, it shows it as «Speaker 2» until you name it, and it remembers that voice next time.</p>
+            </div>
+            <figure class="step__media">
+              <picture>
+                <source srcset="../assets/speakers.webp" type="image/webp">
+                <img src="../assets/speakers.png" width="1187" height="583" loading="lazy"
+                  alt="The speakers panel next to the video, with three named people: Laura Méndez, Andrés Ríos and Sofía Vargas.">
+              </picture>
+            </figure>
+          </li>
+          <li class="step step--summary reveal">
+            <div class="step__text">
+              <span class="number" aria-hidden="true">3</span>
+              <h3>Review the summary</h3>
+              <p>You get a draft with the main topic, the key points and the next steps. You read it, adjust it and decide what to share.</p>
+            </div>
+            <div class="step__media step__media--pair">
+              <figure class="step__crop">
+                <picture>
+                  <source srcset="../assets/summary.webp" type="image/webp">
+                  <img src="../assets/summary.png" width="486" height="987" loading="lazy"
+                    alt="A meeting summary: the main topic and the key points with timestamps.">
+                </picture>
+              </figure>
+              <figure>
+                <picture>
+                  <source srcset="../assets/summary-steps.webp" type="image/webp">
+                  <img src="../assets/summary-steps.png" width="486" height="426" loading="lazy"
+                    alt="The end of the summary: next steps with the people responsible and the meeting's conclusion.">
+                </picture>
+              </figure>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="section section--tinted" id="features" aria-labelledby="features-title">
+      <div class="container showcase">
+        <div class="showcase__media reveal">
+          <figure class="window window--flat">
+            <video class="motion" width="800" height="498" muted loop playsinline preload="none"
+              poster="../assets/follow-poster.webp" aria-label="The transcript highlights the sentence being spoken as the video plays.">
+              <source src="../assets/follow.webm" type="video/webm">
+              <img src="../assets/follow-poster.webp" width="800" height="498" alt="A meeting in Sauri with the sentence being spoken highlighted in the transcript.">
+            </video>
+          </figure>
+          <div class="showcase__caption">
+            <p><strong>The transcript follows the video.</strong> The sentence being spoken is highlighted, and one click takes you to that moment.</p>
+            <button class="motion-toggle" type="button" hidden aria-pressed="false">Pause animation</button>
+          </div>
+        </div>
+        <div class="showcase__text">
+          <h2 id="features-title">Everything from the meeting, in one place</h2>
+          <ul class="features">
+            <li>
+              <svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-search"/></svg>
+              <div><h3>Find any meeting</h3><p>Your library sorts recordings by date, with search and filters.</p></div>
+            </li>
+            <li>
+              <svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-upload"/></svg>
+              <div><h3>Upload recordings you already have</h3><p>Recorded with another tool? Upload the file and Sauri processes it the same way.</p></div>
+            </li>
+            <li>
+              <svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-layout-list"/></svg>
+              <div><h3>Summaries your way</h3><p>Create templates so each kind of meeting gets the summary it needs.</p></div>
+            </li>
+            <li>
+              <svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-square-pen"/></svg>
+              <div><h3>Separate notes</h3><p>Take notes while you record; they stay with the meeting, apart from the transcript.</p></div>
+            </li>
+            <li>
+              <svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-download"/></svg>
+              <div><h3>Take what you need</h3><p>Download the video, the transcript or the summary.</p></div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--ink" id="privacy" aria-labelledby="privacy-title">
+      <div class="container">
+        <header class="section__header section__header--center">
+          <h2 id="privacy-title">Your meetings stay with you</h2>
+          <p class="section__intro">Sauri transcribes, recognizes voices and summarizes on your computer. You don't need to upload your meetings to the cloud or create an account.</p>
+        </header>
+        <ul class="privacy">
+          <li class="reveal">
+            <svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-laptop"/></svg>
+            <h3>It stays on your computer</h3>
+            <p>Your recordings, transcripts, summaries and the names you give each voice.</p>
+          </li>
+          <li class="reveal">
+            <svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-cloud"/></svg>
+            <h3>It leaves only if you choose</h3>
+            <p>If you'd rather have an outside service do a task, such as the summary, you connect it yourself and only for that task. That service gets what it needs to do it.</p>
+          </li>
+          <li class="reveal">
+            <svg class="icon" width="24" height="24" aria-hidden="true"><use href="#i-bell"/></svg>
+            <h3>It tells you first</h3>
+            <p>When you turn on an outside service, Sauri shows you what leaves your computer and where it goes, and asks you to confirm.</p>
+          </li>
+        </ul>
+        <p class="privacy__more">
+          <a class="link-arrow" href="../privacidad.html#en">Read the full privacy policy<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+        </p>
+      </div>
+    </section>
+
+    <section class="section" id="download" aria-labelledby="download-title">
+      <div class="container">
+        <header class="section__header">
+          <h2 id="download-title">Download Sauri</h2>
+          <p class="section__intro">Install the app on your computer and add the extension to Chrome to record your meetings. After that, Sauri checks for new versions and asks you before installing them.</p>
+        </header>
+
+        <!-- One card per system, all visible and alike (macOS, Linux, Windows); release.js fills each from the
+             release config. -->
+        <div class="platforms">
+          <article class="platform-card reveal" data-download-group data-platform="mac" aria-labelledby="dl-mac-title">
+            <div class="platform-card__top">
+              <span class="icon-tile"><svg class="icon icon--filled" width="22" height="22" aria-hidden="true"><use href="#i-apple"/></svg></span>
+              <span class="platform-card__badges">
+                <span class="badge badge--ok" data-platform-ready>Available</span>
+                <span class="badge badge--wait" data-platform-soon hidden><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-hourglass"/></svg>Coming soon</span>
+              </span>
+            </div>
+            <div class="platform-card__heading">
+              <h3 id="dl-mac-title">macOS</h3>
+              <p class="platform-card__kind">Apple silicon · .dmg</p>
+            </div>
+            <p class="product__meta">For Macs with Apple silicon<span data-platform-file hidden></span>.</p>
+            <div class="product__actions" data-platform-ready>
+              <a class="button button--primary" href="https://github.com/lufermalgo/sauri/releases/latest" data-platform-download>
+                <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-download"/></svg>Download for Mac
+              </a>
+            </div>
+              <div class="notice" data-platform-soon hidden>
+                <p><strong>The Mac version is coming soon.</strong> Once we publish it, the button to download it will appear here, with its size and fingerprint.</p>
+              </div>
+              <p class="platform-card__note" data-platform-ready>Apple hasn't verified Sauri yet, so the first time macOS asks you to confirm that you want to open it. <a href="#install">See the steps</a>.</p>
+            <p class="download-note" data-download-note role="status" aria-live="polite"></p>
+            <details class="product__sha" data-platform-sha hidden>
+              <summary>Check that the file is the original<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+              <p>This is the file's SHA-256 fingerprint. If you know how to use Terminal, compare it with what <code>shasum -a 256</code> gives for the downloaded file.</p>
+              <code class="product__hash" data-platform-sha-value></code>
+            </details>
+            <div class="platform-card__needs" role="group" aria-labelledby="needs-mac-title">
+              <h4 id="needs-mac-title">What you need</h4>
+              <ul class="needs__list">
+                  <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-cpu"/></svg><p><strong>A Mac with Apple silicon,</strong> M1 or later. It does not work on Macs with an Intel processor.</p></li>
+                  <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-monitor"/></svg><p><strong>macOS 14 Sonoma</strong> or later.</p></li>
+                  <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-zap"/></svg><p><strong>No separate graphics card.</strong> Sauri uses the one built into the Apple chip.</p></li>
+                  <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-memory"/></svg><p><strong>8 GB of memory or more.</strong> With 16 GB or more, summaries are more complete.</p></li>
+                  <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-hard-drive"/></svg><p><strong>About 10 GB free.</strong> The app takes about 1.4 GB and the models up to 7 GB more.</p></li>
+                  <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-globe"/></svg><p><strong>Google Chrome</strong> to record with the extension.</p></li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="platform-card reveal" data-download-group data-platform="linux" aria-labelledby="dl-linux-title">
+            <div class="platform-card__top">
+              <span class="icon-tile"><svg class="icon icon--filled" width="22" height="22" aria-hidden="true"><use href="#i-linux"/></svg></span>
+              <span class="platform-card__badges">
+                <span class="badge badge--ok" data-platform-ready>Available</span>
+                <span class="badge badge--wait" data-platform-soon hidden><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-hourglass"/></svg>Coming soon</span>
+              </span>
+            </div>
+            <div class="platform-card__heading">
+              <h3 id="dl-linux-title">Linux</h3>
+              <p class="platform-card__kind">x64 · .deb</p>
+            </div>
+            <p class="product__meta">For 64-bit Ubuntu 22.04 and 24.04<span data-platform-file hidden></span>.</p>
+            <div class="product__actions" data-platform-ready>
+              <a class="button button--primary" href="https://github.com/lufermalgo/sauri/releases/latest" data-platform-download>
+                <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-download"/></svg><span data-appimage-swap="Download .deb">Download for Linux</span>
+              </a>
+            </div>
+            <div class="platform-option" data-appimage-ready hidden>
+              <p class="platform-option__choice">The .deb is for Ubuntu 22.04 and 24.04 and the distributions based on them. The AppImage is for other distributions, such as Fedora, Debian, Arch or openSUSE. On Ubuntu 24.04, use the .deb.</p>
+              <div class="product__actions">
+                <a class="button button--secondary" href="https://github.com/lufermalgo/sauri/releases/latest" data-appimage-download>
+                  <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-download"/></svg>Download AppImage
+                </a>
+              </div>
+              <p class="product__meta">AppImage for 64-bit Linux<span data-appimage-file hidden></span>.</p>
+            </div>
+              <div class="notice" data-platform-ready>
+                <p><strong>Trial version.</strong> We test it from start to finish on freshly installed computers, without a graphics card: the .deb on Ubuntu 22.04 and 24.04, and the AppImage on Fedora, Debian 12, Arch and openSUSE. We haven't yet tried it on an everyday desktop or with a graphics card. If something goes wrong, <a href="https://github.com/lufermalgo/sauri/discussions">let us know</a>.</p>
+              </div>
+              <div class="notice" data-platform-soon hidden>
+                <p><strong>The Linux version is coming soon.</strong> Once we publish it, the button to download it will appear here, with its size and fingerprint.</p>
+              </div>
+            <p class="download-note" data-download-note role="status" aria-live="polite"></p>
+            <details class="product__sha" data-platform-sha hidden>
+              <summary><span data-appimage-swap="Check that the .deb is the original">Check that the file is the original</span><svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+              <p>This is the file's SHA-256 fingerprint. Compare it with what <code>sha256sum &lt;file&gt;</code> gives in a terminal.</p>
+              <code class="product__hash" data-platform-sha-value></code>
+            </details>
+            <details class="product__sha" data-appimage-sha hidden>
+              <summary>Check that the AppImage is the original<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+              <p>This is the AppImage's SHA-256 fingerprint. Compare it with what <code>sha256sum &lt;file&gt;</code> gives in a terminal.</p>
+              <code class="product__hash" data-appimage-sha-value></code>
+            </details>
+            <div class="platform-card__needs" role="group" aria-labelledby="needs-linux-title">
+              <h4 id="needs-linux-title">What you need</h4>
+              <ul class="needs__list">
+                  <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-monitor"/></svg><p><strong>Ubuntu 22.04 or 24.04,</strong> 64-bit (x64).</p></li>
+                  <li data-appimage-ready hidden><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-monitor"/></svg><p><strong>Another 64-bit distribution</strong> with the AppImage: Fedora, Debian 12, Arch, openSUSE or another recent one.</p></li>
+                  <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-zap"/></svg><p><strong>Graphics card optional.</strong> With an NVIDIA card, or an AMD or Intel card that supports Vulkan, processing is fast. Without one, Sauri runs on the processor, more slowly.</p></li>
+                  <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-memory"/></svg><p><strong>16 GB of memory recommended.</strong> It works with 8 GB, but more slowly.</p></li>
+                  <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-hard-drive"/></svg><p><strong>About 10 GB free.</strong> The app takes about 0.9 GB, and the models and speaker recognition up to 7 GB more.</p></li>
+                  <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-globe"/></svg><p><strong>Google Chrome</strong> to record with the extension.</p></li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="platform-card reveal" data-download-group data-platform="windows" aria-labelledby="dl-windows-title">
+            <div class="platform-card__top">
+              <span class="icon-tile"><svg class="icon icon--filled" width="22" height="22" aria-hidden="true"><use href="#i-windows"/></svg></span>
+              <span class="platform-card__badges">
+                <span class="badge badge--ok" data-platform-ready hidden>Available</span>
+                <span class="badge badge--wait" data-platform-soon><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-hourglass"/></svg>Coming soon</span>
+              </span>
+            </div>
+            <div class="platform-card__heading">
+              <h3 id="dl-windows-title">Windows</h3>
+              <p class="platform-card__kind">x64 · .exe</p>
+            </div>
+            <p class="product__meta">For 64-bit Windows 10 and 11<span data-platform-file hidden></span>.</p>
+            <div class="product__actions" data-platform-ready hidden>
+              <a class="button button--primary" aria-disabled="true" data-platform-download>
+                <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-download"/></svg>Download for Windows
+              </a>
+            </div>
+              <div class="notice" data-platform-ready hidden>
+                <p><strong>This is a trial version.</strong> We have tested it from start to finish on a computer without a graphics card. The speed-up with NVIDIA, AMD or Intel graphics cards has not been checked on a real PC yet; we will check it soon. Without a graphics card, Sauri works on the processor.</p>
+              </div>
+              <div class="notice" data-platform-soon>
+                <p><strong>The Windows version is coming soon.</strong> Once we publish it, the button to download it will appear here, with its size and fingerprint.</p>
+              </div>
+              <p class="platform-card__note" data-platform-ready hidden>Sauri isn't signed yet, so the first time Windows asks you to confirm that you want to install it. With Windows 11's Smart App Control turned on, it cannot be installed for now. <a href="#install">See the steps</a>.</p>
+            <p class="download-note" data-download-note role="status" aria-live="polite"></p>
+            <details class="product__sha" data-platform-sha hidden>
+              <summary>Check that the file is the original<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+              <p>This is the file's SHA-256 fingerprint. Compare it with what <code>Get-FileHash &lt;file&gt; -Algorithm SHA256</code> gives in PowerShell, or <code>certutil -hashfile &lt;file&gt; SHA256</code> in Command Prompt.</p>
+              <code class="product__hash" data-platform-sha-value></code>
+            </details>
+            <div class="platform-card__needs" role="group" aria-labelledby="needs-windows-title">
+              <h4 id="needs-windows-title">What you need</h4>
+              <ul class="needs__list">
+                  <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-monitor"/></svg><p><strong>Windows 10 22H2 or Windows 11,</strong> 64-bit (x64).</p></li>
+                  <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-zap"/></svg><p><strong>Graphics card optional.</strong> With an NVIDIA card (with a driver that supports CUDA 12 or later), or an AMD or Intel card that supports Vulkan, processing is fast. Without one, Sauri runs on the processor, more slowly.</p></li>
+                  <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-memory"/></svg><p><strong>16 GB of memory recommended.</strong> It works with 8 GB, but more slowly.</p></li>
+                  <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-hard-drive"/></svg><p><strong>About 10 GB free.</strong> The app takes about 0.9 GB, and the models and speaker recognition up to 7 GB more.</p></li>
+                  <li><svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-globe"/></svg><p><strong>Google Chrome</strong> to record with the extension.</p></li>
+              </ul>
+            </div>
+          </article>
+        </div>
+        <p class="platforms__all">
+          <a class="link-arrow" href="https://github.com/lufermalgo/sauri/releases" data-releases-url>All versions<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a>
+        </p>
+
+        <article class="product product--wide reveal" aria-labelledby="ext-title">
+          <span class="icon-tile"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-puzzle"/></svg></span>
+          <div class="product__body">
+            <div class="product__heading">
+              <h3 id="ext-title">Chrome extension</h3>
+              <span class="badge badge--ok" data-store-ready hidden>Available</span>
+              <span class="badge badge--wait" data-store-pending>
+                <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-hourglass"/></svg>In review
+              </span>
+            </div>
+            <p class="product__meta">Records your meeting tab and sends it to Sauri on your computer. It connects by itself, with no email or password.</p>
+          </div>
+          <div class="product__actions" data-store-ready hidden>
+            <a class="button button--primary" data-store-url>
+              <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-puzzle"/></svg>Add to Chrome
+            </a>
+          </div>
+          <div class="notice" data-store-pending>
+            <p><strong>In review on the Chrome Web Store, coming soon.</strong> Once it is approved, the button to add it to Chrome will appear here.</p>
+            <p>In the meantime, you can install Sauri and use it with recordings you already have on your computer.</p>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section section--tinted" id="install" aria-labelledby="install-title">
+      <div class="container">
+        <header class="section__header">
+          <h2 id="install-title">How to open it the first time</h2>
+          <p class="section__intro">Sauri is not yet verified by Apple or signed for Windows, so the first time your system asks you to confirm that you want to open it. You only do this once.</p>
+        </header>
+
+        <div class="os-switch" role="tablist" aria-label="Operating system" data-os-switch hidden>
+          <button class="os-tab" type="button" role="tab" id="tab-inst-mac" aria-controls="inst-mac" aria-selected="true" data-os="mac">
+            <span class="os-tab__name"><svg class="icon icon--filled" width="18" height="18" aria-hidden="true"><use href="#i-apple"/></svg>Mac</span>
+            <span class="os-tab__status" data-os-status="mac">Available</span>
+          </button>
+          <button class="os-tab" type="button" role="tab" id="tab-inst-linux" aria-controls="inst-linux" aria-selected="false" tabindex="-1" data-os="linux">
+            <span class="os-tab__name"><svg class="icon icon--filled" width="18" height="18" aria-hidden="true"><use href="#i-linux"/></svg>Linux</span>
+            <span class="os-tab__status" data-os-status="linux">Coming soon</span>
+          </button>
+          <button class="os-tab" type="button" role="tab" id="tab-inst-windows" aria-controls="inst-windows" aria-selected="false" tabindex="-1" data-os="windows">
+            <span class="os-tab__name"><svg class="icon icon--filled" width="18" height="18" aria-hidden="true"><use href="#i-windows"/></svg>Windows</span>
+            <span class="os-tab__status" data-os-status="windows">Coming soon</span>
+          </button>
+        </div>
+
+        <div class="os-panel" id="inst-mac" role="tabpanel" aria-labelledby="tab-inst-mac" tabindex="0">
+          <h3 class="os-panel__title">On a Mac</h3>
+          <p class="os-panel__intro">Because Apple has not reviewed Sauri yet, macOS asks you to confirm that you want to open it. It takes five steps, and you only do them once.</p>
+          <ol class="install">
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art1">
+                <title id="art1">The downloaded file's window: the Sauri icon on the left, an arrow and the Applications folder on the right.</title>
+                <rect class="art-window" x="8" y="8" width="304" height="164" rx="12"/>
+                <circle class="art-dot" cx="26" cy="24" r="4"/><circle class="art-dot" cx="40" cy="24" r="4"/><circle class="art-dot" cx="54" cy="24" r="4"/>
+                <use href="#sauri-mark" x="54" y="62" width="64" height="64"/>
+                <text class="art-label" x="86" y="148" text-anchor="middle">Sauri</text>
+                <path class="art-arrow" d="M134 94h46m-10-10 10 10-10 10"/>
+                <path class="art-folder" d="M204 70h22l8 8h38a6 6 0 0 1 6 6v36a6 6 0 0 1-6 6h-68a6 6 0 0 1-6-6V76a6 6 0 0 1 6-6Z"/>
+                <text class="art-label" x="238" y="148" text-anchor="middle">Applications</text>
+                <use class="art-pointer" href="#i-pointer" x="100" y="100" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">1</span>
+                <h4>Drag Sauri to Applications</h4>
+                <p>Double-click the file you downloaded. In the window that opens, drag the Sauri icon to the Applications folder.</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art2">
+                <title id="art2">A macOS alert about Sauri, with two buttons at the bottom.</title>
+                <rect class="art-backdrop" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-window" x="80" y="20" width="160" height="140" rx="14"/>
+                <use href="#sauri-mark" x="140" y="32" width="40" height="40"/>
+                <circle class="art-warn" cx="176" cy="68" r="9"/>
+                <path class="art-warn-mark" d="M176 63v5m0 3.5v.5"/>
+                <rect class="art-line" x="100" y="84" width="120" height="8" rx="4"/>
+                <rect class="art-line art-line--soft" x="108" y="98" width="104" height="6" rx="3"/>
+                <rect class="art-line art-line--soft" x="116" y="110" width="88" height="6" rx="3"/>
+                <rect class="art-button" x="96" y="128" width="60" height="20" rx="6"/>
+                <rect class="art-button" x="164" y="128" width="60" height="20" rx="6"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">2</span>
+                <h4>Try to open it</h4>
+                <p>Open Sauri from the Applications folder. macOS tells you it cannot check the app and doesn't open it yet. Close the alert without moving Sauri to the Trash.</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art3">
+                <title id="art3">System Settings with Privacy &amp; Security selected in the sidebar.</title>
+                <rect class="art-window" x="8" y="8" width="304" height="164" rx="12"/>
+                <path class="art-sidebar" d="M20 8h96v164H20a12 12 0 0 1-12-12V20A12 12 0 0 1 20 8Z"/>
+                <circle class="art-dot" cx="26" cy="24" r="4"/><circle class="art-dot" cx="40" cy="24" r="4"/><circle class="art-dot" cx="54" cy="24" r="4"/>
+                <rect class="art-line art-line--soft" x="20" y="44" width="72" height="6" rx="3"/>
+                <rect class="art-line art-line--soft" x="20" y="62" width="60" height="6" rx="3"/>
+                <rect class="art-line art-line--soft" x="20" y="80" width="66" height="6" rx="3"/>
+                <rect class="art-pick" x="14" y="94" width="96" height="40" rx="8"/>
+                <text class="art-pick-label" x="22" y="110">Privacy</text>
+                <text class="art-pick-label" x="22" y="125">&amp; Security</text>
+                <rect class="art-line art-line--soft" x="20" y="146" width="56" height="6" rx="3"/>
+                <rect class="art-line" x="136" y="36" width="120" height="10" rx="5"/>
+                <rect class="art-panel" x="136" y="58" width="160" height="40" rx="8"/>
+                <rect class="art-panel" x="136" y="106" width="160" height="52" rx="8"/>
+                <use class="art-pointer" href="#i-pointer" x="88" y="118" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">3</span>
+                <h4>Go to Privacy &amp; Security</h4>
+                <p>Open the Apple menu (top left) and choose «System Settings». In the sidebar, click «Privacy &amp; Security» and scroll down to the «Security» section.</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art4">
+                <title id="art4">The Security section with the notice about Sauri and the Open Anyway button highlighted.</title>
+                <rect class="art-window" x="8" y="8" width="304" height="164" rx="12"/>
+                <text class="art-heading" x="28" y="42">Security</text>
+                <rect class="art-panel" x="24" y="56" width="272" height="100" rx="10"/>
+                <use href="#sauri-mark" x="40" y="72" width="28" height="28"/>
+                <rect class="art-line" x="80" y="76" width="150" height="8" rx="4"/>
+                <rect class="art-line art-line--soft" x="80" y="90" width="120" height="6" rx="3"/>
+                <rect class="art-focus" x="134" y="111" width="150" height="34" rx="10"/>
+                <rect class="art-cta" x="138" y="115" width="142" height="26" rx="7"/>
+                <text class="art-cta-label" x="209" y="132" text-anchor="middle">Open Anyway</text>
+                <use class="art-pointer" href="#i-pointer" x="262" y="134" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">4</span>
+                <h4>Click «Open Anyway»</h4>
+                <p>You'll see that button next to the notice about Sauri. If macOS asks you again, choose the same option. The button shows for about an hour after step 2; if it's gone, repeat that step.</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art5">
+                <title id="art5">A window to type your Mac password, with the OK button.</title>
+                <rect class="art-backdrop" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-window" x="70" y="20" width="180" height="140" rx="14"/>
+                <rect class="art-lock" x="148" y="44" width="24" height="20" rx="4"/>
+                <path class="art-lock-arc" d="M152 44v-6a8 8 0 0 1 16 0v6"/>
+                <rect class="art-line art-line--soft" x="100" y="76" width="120" height="6" rx="3"/>
+                <rect class="art-field" x="92" y="92" width="136" height="24" rx="6"/>
+                <text class="art-dots" x="104" y="110">••••••••</text>
+                <rect class="art-cta" x="172" y="126" width="56" height="22" rx="6"/>
+                <text class="art-cta-label" x="200" y="141" text-anchor="middle">OK</text>
+                <use class="art-pointer" href="#i-pointer" x="208" y="136" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">5</span>
+                <h4>Confirm with your password</h4>
+                <p>Type the password you use to log in to your Mac and click «OK». Sauri opens and, from now on, you open it with a double-click like any other app.</p>
+              </div>
+            </li>
+            <li class="install__safe reveal">
+              <span class="icon-tile icon-tile--spark"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-shield-check"/></svg></span>
+              <h4>Is it safe to open?</h4>
+              <p>Yes. The alert doesn't say Sauri has a problem: it says Apple hasn't reviewed it yet. If you downloaded it from this page, you can open it with peace of mind.</p>
+              <p>If you like, check that the file is the original with its fingerprint under <a href="#download">Download</a>.</p>
+            </li>
+          </ol>
+        </div>
+
+        <div class="os-panel" id="inst-windows" role="tabpanel" aria-labelledby="tab-inst-windows" tabindex="0">
+          <h3 class="os-panel__title">On Windows</h3>
+          <p class="os-panel__intro">Because Sauri is not signed yet, Windows may warn you before installing it. It takes four steps, and you only do them once.</p>
+          <ol class="install">
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art-w1">
+                <title id="art-w1">The Downloads folder with the Sauri installer selected.</title>
+                <rect class="art-window" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-line art-line--soft" x="24" y="22" width="64" height="8" rx="4"/>
+                <text class="art-heading" x="24" y="56">Downloads</text>
+                <rect class="art-pick" x="24" y="72" width="272" height="40" rx="8"/>
+                <use href="#sauri-mark" x="34" y="78" width="28" height="28"/>
+                <text class="art-pick-label" x="74" y="97">Sauri installer</text>
+                <rect class="art-line art-line--soft" x="34" y="126" width="180" height="6" rx="3"/>
+                <rect class="art-line art-line--soft" x="34" y="144" width="140" height="6" rx="3"/>
+                <use class="art-pointer" href="#i-pointer" x="196" y="96" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">1</span>
+                <h4>Open the installer</h4>
+                <p>Double-click the file you downloaded. It is in your Downloads folder and ends in <code>.exe</code>.</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art-w2">
+                <title id="art-w2">The Windows alert «Windows protected your PC», with the More info link highlighted.</title>
+                <rect class="art-backdrop" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-sheet" x="28" y="20" width="264" height="140" rx="10"/>
+                <text class="art-sheet-heading" x="44" y="50">Windows protected your PC</text>
+                <rect class="art-sheet-line" x="44" y="62" width="200" height="6" rx="3"/>
+                <rect class="art-sheet-line" x="44" y="74" width="168" height="6" rx="3"/>
+                <rect class="art-focus" x="38" y="88" width="128" height="24" rx="6"/>
+                <text class="art-sheet-link" x="48" y="104">More info</text>
+                <rect class="art-sheet-button" x="196" y="126" width="80" height="22" rx="4"/>
+                <text class="art-sheet-label" x="236" y="141" text-anchor="middle">Don't run</text>
+                <use class="art-pointer" href="#i-pointer" x="132" y="100" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">2</span>
+                <h4>If Windows warns you, choose «More info»</h4>
+                <p>A window may appear that says «Windows protected your PC». It doesn't mean Sauri has a problem: this is how Windows warns about apps it doesn't know yet. Click «More info».</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art-w3">
+                <title id="art-w3">The same alert with the Run anyway button highlighted.</title>
+                <rect class="art-backdrop" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-sheet" x="28" y="20" width="264" height="140" rx="10"/>
+                <text class="art-sheet-heading" x="44" y="50">Windows protected your PC</text>
+                <rect class="art-sheet-line" x="44" y="62" width="200" height="6" rx="3"/>
+                <rect class="art-sheet-line" x="44" y="74" width="120" height="6" rx="3"/>
+                <rect class="art-sheet-line" x="44" y="90" width="150" height="6" rx="3"/>
+                <rect class="art-focus" x="36" y="118" width="158" height="34" rx="8"/>
+                <rect class="art-sheet-cta" x="40" y="122" width="150" height="26" rx="4"/>
+                <text class="art-sheet-cta-label" x="115" y="139" text-anchor="middle">Run anyway</text>
+                <rect class="art-sheet-button" x="200" y="124" width="80" height="22" rx="4"/>
+                <text class="art-sheet-label" x="240" y="139" text-anchor="middle">Don't run</text>
+                <use class="art-pointer" href="#i-pointer" x="166" y="138" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">3</span>
+                <h4>Click «Run anyway»</h4>
+                <p>That button appears at the bottom, next to «Don't run». Click it and the installer opens.</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art-w4">
+                <title id="art-w4">The Sauri installer finished, with a done mark.</title>
+                <rect class="art-backdrop" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-window" x="60" y="20" width="200" height="140" rx="12"/>
+                <use href="#sauri-mark" x="140" y="34" width="40" height="40"/>
+                <rect class="art-line" x="100" y="86" width="120" height="8" rx="4"/>
+                <rect class="art-field" x="84" y="104" width="152" height="10" rx="5"/>
+                <rect class="art-cta" x="84" y="104" width="152" height="10" rx="5"/>
+                <circle class="art-cta" cx="160" cy="136" r="12"/>
+                <path class="art-check" d="m154 136 4 4 8-8"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">4</span>
+                <h4>Finish the installation</h4>
+                <p>Sauri installs just for your user and doesn't ask for administrator permission. When it finishes, open it from the Start menu; from now on you open it like any other app.</p>
+              </div>
+            </li>
+            <li class="install__safe install__safe--warn reveal">
+              <span class="icon-tile icon-tile--warn"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-shield-check"/></svg></span>
+              <h4>Windows 11 won't let you install it?</h4>
+              <p>If Smart App Control is turned on, Windows 11 doesn't let you install Sauri for now.</p>
+              <p>To find out, open Windows Security and go to App &amp; browser control → Smart App Control settings. If it says «On», you won't be able to install Sauri on that computer for now.</p>
+            </li>
+            <li class="install__safe reveal">
+              <span class="icon-tile icon-tile--spark"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-shield-check"/></svg></span>
+              <h4>Is it safe to install?</h4>
+              <p>Yes. The alert doesn't say Sauri has a problem: it says Windows doesn't know it yet. If you downloaded it from this page, you can install it with peace of mind.</p>
+              <p>If you like, check that the file is the original: in PowerShell, <code>Get-FileHash &lt;file&gt; -Algorithm SHA256</code>, or in Command Prompt, <code>certutil -hashfile &lt;file&gt; SHA256</code>. The result should match the fingerprint under <a href="#download">Download</a>.</p>
+            </li>
+          </ol>
+        </div>
+
+        <!-- Linux: first-use guide. -->
+        <div class="os-panel" id="inst-linux" role="tabpanel" aria-labelledby="tab-inst-linux" tabindex="0">
+          <h3 class="os-panel__title">On Linux</h3>
+          <p class="os-panel__intro">Sauri installs like any other Ubuntu package. There are four steps and you only do them once.</p>
+          <ol class="install">
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art-l1">
+                <title id="art-l1">The Downloads folder with the Sauri package selected.</title>
+                <rect class="art-window" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-line art-line--soft" x="24" y="22" width="64" height="8" rx="4"/>
+                <text class="art-heading" x="24" y="56">Downloads</text>
+                <rect class="art-pick" x="24" y="72" width="272" height="40" rx="8"/>
+                <use href="#sauri-mark" x="34" y="78" width="28" height="28"/>
+                <text class="art-pick-label" x="74" y="97">Sauri package</text>
+                <rect class="art-line art-line--soft" x="34" y="126" width="180" height="6" rx="3"/>
+                <rect class="art-line art-line--soft" x="34" y="144" width="140" height="6" rx="3"/>
+                <use class="art-pointer" href="#i-pointer" x="196" y="96" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">1</span>
+                <h4>Open the package</h4>
+                <p>Double-click the file you downloaded. It's in your Downloads folder and ends in <code>.deb</code>. Ubuntu's App Center opens.</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art-l2">
+                <title id="art-l2">Ubuntu's App Center showing Sauri, with the Install button.</title>
+                <rect class="art-backdrop" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-window" x="40" y="20" width="240" height="140" rx="12"/>
+                <use href="#sauri-mark" x="60" y="40" width="44" height="44"/>
+                <rect class="art-line" x="116" y="48" width="96" height="8" rx="4"/>
+                <rect class="art-line art-line--soft" x="116" y="66" width="128" height="6" rx="3"/>
+                <rect class="art-line art-line--soft" x="60" y="100" width="200" height="6" rx="3"/>
+                <rect class="art-cta" x="176" y="122" width="84" height="24" rx="6"/>
+                <text class="art-cta-label" x="218" y="138" text-anchor="middle">Install</text>
+                <use class="art-pointer" href="#i-pointer" x="236" y="132" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">2</span>
+                <h4>Click «Install»</h4>
+                <p>If you prefer the terminal, this command does the same: <code>sudo apt install ./Sauri-*-linux-amd64.deb</code>.</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art-l3">
+                <title id="art-l3">A window asking for the computer's password, with the Authenticate button.</title>
+                <rect class="art-backdrop" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-window" x="70" y="20" width="180" height="140" rx="14"/>
+                <rect class="art-lock" x="148" y="44" width="24" height="20" rx="4"/>
+                <path class="art-lock-arc" d="M152 44v-6a8 8 0 0 1 16 0v6"/>
+                <rect class="art-line art-line--soft" x="100" y="76" width="120" height="6" rx="3"/>
+                <rect class="art-field" x="92" y="92" width="136" height="24" rx="6"/>
+                <text class="art-dots" x="104" y="110">••••••••</text>
+                <rect class="art-cta" x="146" y="126" width="82" height="22" rx="6"/>
+                <text class="art-cta-label" x="187" y="141" text-anchor="middle">Authenticate</text>
+                <use class="art-pointer" href="#i-pointer" x="208" y="136" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">3</span>
+                <h4>Type your password</h4>
+                <p>Ubuntu asks for the password you sign in with to install any package. It's the only time Sauri needs it.</p>
+              </div>
+            </li>
+            <li class="install__step reveal">
+              <svg class="install__art" viewBox="0 0 320 180" role="img" aria-labelledby="art-l4">
+                <title id="art-l4">Ubuntu's applications with a search for Sauri and its icon.</title>
+                <rect class="art-backdrop" x="8" y="8" width="304" height="164" rx="12"/>
+                <rect class="art-field" x="80" y="24" width="160" height="26" rx="13"/>
+                <text class="art-dots" x="100" y="42">Sauri</text>
+                <rect class="art-pick" x="124" y="68" width="72" height="72" rx="14"/>
+                <use href="#sauri-mark" x="136" y="78" width="48" height="48"/>
+                <rect class="art-line art-line--soft" x="136" y="150" width="48" height="6" rx="3"/>
+                <use class="art-pointer" href="#i-pointer" x="172" y="112" width="26" height="26"/>
+              </svg>
+              <div class="install__text">
+                <span class="number" aria-hidden="true">4</span>
+                <h4>Open Sauri</h4>
+                <p>Find it in your applications and open it. While it's open, its icon appears in the top bar. If your desktop doesn't show those icons, you open and quit Sauri from its window.</p>
+              </div>
+            </li>
+            <li class="install__safe install__safe--warn reveal">
+              <span class="icon-tile icon-tile--warn"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-hourglass"/></svg></span>
+              <h4>Trial version</h4>
+              <p>We test it from start to finish on freshly installed computers, without a graphics card: the .deb on Ubuntu 22.04 and 24.04, and the AppImage on Fedora, Debian 12, Arch and openSUSE. We haven't yet tried it on an everyday desktop or with a graphics card. If something goes wrong on your computer, let us know: it helps us most.</p>
+            </li>
+            <li class="install__safe reveal">
+              <span class="icon-tile icon-tile--spark"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-shield-check"/></svg></span>
+              <h4>Your keys, in the keyring</h4>
+              <p>If you connect an outside service, Sauri keeps its key in your desktop's keyring, where Ubuntu keeps your passwords. If your computer has no keyring, Sauri doesn't save the key and tells you so.</p>
+            </li>
+            <li class="install__safe reveal" data-appimage-ready hidden>
+              <span class="icon-tile icon-tile--spark"><svg class="icon icon--filled" width="22" height="22" aria-hidden="true"><use href="#i-linux"/></svg></span>
+              <h4>If you downloaded the AppImage</h4>
+              <p>There is nothing to install: it is a single file. Keep it in a folder of yours, right-click it, choose Properties and turn on «Allow executing file as program». In a terminal, the same is <code>chmod +x Sauri-*.AppImage</code>. Then open it with a double click.</p>
+              <p>Sauri updates by replacing that file. On Ubuntu 24.04 use the .deb: the AppImage will ask you to when you open it.</p>
+            </li>
+            <li class="install__safe reveal">
+              <span class="icon-tile icon-tile--spark"><svg class="icon" width="22" height="22" aria-hidden="true"><use href="#i-check"/></svg></span>
+              <h4>How do I know the file is the original?</h4>
+              <p>In a terminal, <code>sha256sum &lt;file&gt;</code>. The result must match the fingerprint under <a href="#download">Download</a>.</p>
+              <p>To remove Sauri, use the App Center or <code>sudo apt remove sauri</code>. Your recordings are not deleted.</p>
+              <p>Something didn't work? <a href="https://github.com/lufermalgo/sauri/discussions">Tell us what happened</a>.</p>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="first-steps" aria-labelledby="setup-title">
+      <div class="container">
+        <header class="section__header">
+          <h2 id="setup-title">Your first minutes with Sauri</h2>
+          <p class="section__intro">The first time you open it, Sauri walks you through getting it ready. You don't need an email or a password.</p>
+        </header>
+        <ol class="setup">
+          <li class="setup__step reveal">
+            <span class="icon-tile" aria-hidden="true"><svg class="icon" width="22" height="22"><use href="#i-folder-open"/></svg></span>
+            <h3>Set up Sauri</h3>
+            <p>Sauri checks that your computer has what it needs, asks for your name and lets you choose where to keep your meetings. You can use the folders it suggests or pick others, including on an external drive.</p>
+          </li>
+          <li class="setup__step reveal">
+            <span class="icon-tile" aria-hidden="true"><svg class="icon" width="22" height="22"><use href="#i-models"/></svg></span>
+            <h3>Sauri installs the models</h3>
+            <p>Sauri picks and installs on its own the models that work best on your computer to transcribe, recognize voices and summarize; you don't have to choose anything. They take between 4 and 7 GB depending on your computer's memory, so the download may take a few minutes.</p>
+            <p class="setup__note"><svg class="icon" width="16" height="16" aria-hidden="true"><use href="#i-clock"/></svg>They download only once.</p>
+          </li>
+          <li class="setup__step reveal">
+            <span class="icon-tile" aria-hidden="true"><svg class="icon" width="22" height="22"><use href="#i-plug"/></svg></span>
+            <h3>Connect the extension</h3>
+            <p>Add the extension to Chrome and open it once: it connects by itself to Sauri on your computer, and the app tells you when it's connected. If you prefer, you can connect it later.</p>
+          </li>
+        </ol>
+
+        <details class="uninstall" id="uninstall">
+          <summary>If you want to remove Sauri<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+          <div class="uninstall__body">
+            <p>Open Sauri and, in its menu, choose «Uninstall Sauri…». It asks you separately what to do with your recording folders; if you choose nothing, they are kept.</p>
+            <p><strong>If Sauri no longer opens:</strong> drag it from the Applications folder to the Trash. Then, in the Finder, choose the «Go» menu and then «Go to Folder…», type <code>~/Library/Application Support/Sauri</code> and move that folder to the Trash. Do the same with <code>~/Library/Logs/Sauri</code>. Your recording folders stay where you chose them; delete them yourself if you no longer want them. To remove the extension, find it on Chrome's extensions page and remove it.</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section class="section section--tinted" id="faq" aria-labelledby="faq-title">
+      <div class="container faq">
+        <div class="faq__lead">
+          <h2 id="faq-title">Frequently asked questions</h2>
+          <p>Can't find your answer? <a href="https://github.com/lufermalgo/sauri/discussions">Write to us on the help page</a>.</p>
+        </div>
+        <div class="faq__list">
+          <details>
+            <summary>Are my meetings uploaded to the internet?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>No. Sauri processes them on your computer. Something leaves only if you connect an outside service for a task, and Sauri tells you first.</p>
+          </details>
+          <details>
+            <summary>Which meetings can I record?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>Any meeting you have open in a Chrome tab, such as Google Meet. You can also upload recordings you already have.</p>
+          </details>
+          <details>
+            <summary>Should I tell the participants?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>Yes. Ask for permission before recording, as you would with any recorder.</p>
+          </details>
+          <details>
+            <summary>What do I need to use it?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>It depends on your system. On a Mac, a Mac with Apple silicon (M1 or later) and macOS 14 Sonoma or later. On Windows, 64-bit Windows 10 22H2 or Windows 11, as a trial version. On Linux, 64-bit Ubuntu 22.04 or 24.04, or another recent 64-bit distribution with the AppImage, also as a trial version. On all of them, Google Chrome to record. The details for each system are under <a href="#download">Download</a>.</p>
+          </details>
+          <details>
+            <summary>Do I need a graphics card? How long does a meeting take to process?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>On a Mac you don't need anything extra: Sauri uses the graphics card in the Apple chip. On Windows and Linux it's optional: with an NVIDIA card, or an AMD or Intel card that supports Vulkan, a one-hour meeting should be ready in a few minutes. Without a graphics card, Sauri uses the processor and takes quite a bit longer. How long it takes depends on your computer: the first time you open Sauri, it checks your computer, tells you what to expect and, if it will be slow, offers to connect an outside service.</p>
+          </details>
+          <details>
+            <summary>Why does macOS warn me when I open Sauri?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>Because Sauri is not yet verified by Apple. You can still open it by following the <a href="#install">steps for the first time</a>; you only do this once.</p>
+          </details>
+          <details>
+            <summary>Where do I get the Chrome extension?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>You can <a href="https://chromewebstore.google.com/detail/sauri/inebachhkahcdepkbdkhchnpahladpnk">add Sauri from the Chrome Web Store</a>. Open Sauri on your computer before recording. You can also import recordings you already have.</p>
+          </details>
+          <details>
+            <summary>Which languages does it work in?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>The app is in English and Spanish, and it transcribes meetings in those languages.</p>
+          </details>
+          <details>
+            <summary>Can I fix the speakers' names?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>Yes. You can rename any speaker at any time, and Sauri uses your corrections in your next meetings.</p>
+          </details>
+          <details>
+            <summary>Is Sauri a final version?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>Not yet. We use it every day and improve it every week. When there's a new version, Sauri asks you before installing it.</p>
+          </details>
+          <details>
+            <summary>Is Sauri open source?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>Yes. Sauri is free and open source, under the Apache-2.0 license. The code is on <a href="https://github.com/lufermalgo/sauri">GitHub</a>: you can review it, use it and suggest improvements.</p>
+          </details>
+          <details>
+            <summary>What does the name Sauri mean?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>Sauri is a proper name, short and easy to say. Its meaning is in the logo: two different voices and, in the middle, what Sauri keeps from the conversation so you can find it and review it later.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="closing" id="get-sauri" aria-labelledby="cta-title">
+      <div class="container">
+        <div class="closing__card" data-download-group>
+          <svg class="closing__mark" width="56" height="56" viewBox="0 0 100 100" aria-hidden="true"><use href="#sauri-mark"/></svg>
+          <h2 id="cta-title">Your meetings, on your computer</h2>
+          <p>Download Sauri and let it do the heavy lifting.</p>
+          <div class="split split--spark" data-split>
+            <a class="button button--spark button--lg split__main" href="https://github.com/lufermalgo/sauri/releases/latest" data-split-main>
+              <svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-download"/></svg><span data-split-label>Download Sauri</span>
+            </a>
+            <button class="button button--spark button--lg split__toggle" type="button" id="closing-menu-button" aria-haspopup="menu" aria-expanded="false" aria-controls="closing-menu" aria-label="Choose another system" data-split-toggle hidden>
+              <svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+            </button>
+            <div class="split__menu" id="closing-menu" aria-labelledby="closing-menu-button" data-split-menu>
+              <a class="split__item" href="https://github.com/lufermalgo/sauri/releases/latest" data-split-item="mac">
+                <svg class="icon icon--filled" width="20" height="20" aria-hidden="true"><use href="#i-apple"/></svg><span class="split__name">macOS</span><span class="split__detail">Apple silicon · .dmg</span><span class="split__soon" data-os-soon="mac" hidden>Coming soon</span>
+              </a>
+              <a class="split__item" href="https://github.com/lufermalgo/sauri/releases/latest" data-split-item="linux">
+                <svg class="icon icon--filled" width="20" height="20" aria-hidden="true"><use href="#i-linux"/></svg><span class="split__name">Linux</span><span class="split__detail">Ubuntu/Debian · .deb</span><span class="split__soon" data-os-soon="linux" hidden>Coming soon</span>
+              </a>
+              <a class="split__item" aria-disabled="true" data-split-item="windows">
+                <svg class="icon icon--filled" width="20" height="20" aria-hidden="true"><use href="#i-windows"/></svg><span class="split__name">Windows</span><span class="split__detail">x64 · .exe</span><span class="split__soon" data-os-soon="windows">Coming soon</span>
+              </a>
+              <a class="split__item split__item--all" href="https://github.com/lufermalgo/sauri/releases" data-releases-url>All versions<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a>
+            </div>
+          </div>
+          <p class="download-note" data-visitor-soon hidden></p>
+          <p class="download-note" data-download-note role="status" aria-live="polite"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <div class="site-footer__brand">
+        <img src="../assets/brand/sauri-isotype.svg" alt="" width="32" height="32">
+        <p>Sauri is in development. Made for Macs with Apple silicon and Linux. Free and <a href="https://github.com/lufermalgo/sauri">open source</a> (Apache-2.0).</p>
+      </div>
+      <nav class="site-footer__nav" aria-label="Footer">
+        <ul>
+          <li><a href="#how-it-works">How it works</a></li>
+          <li><a href="#download">Download</a></li>
+          <li><a href="#install">How to install it</a></li>
+          <li><a href="#faq">FAQ</a></li>
+        </ul>
+        <ul>
+          <li><a href="../privacidad.html#en">Privacy policy</a></li>
+          <li><a href="https://github.com/lufermalgo/sauri/discussions">Help</a></li>
+          <li><a href="https://github.com/lufermalgo/sauri/releases">All versions</a></li>
+          <li><a href="https://github.com/lufermalgo/sauri">Code on GitHub</a></li>
+          <li><a href="../" hreflang="es" lang="es" data-lang-link>Español</a></li>
+        </ul>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="../release.js?v=0.2.6-6" defer></script>
+  <script src="../motion.js?v=0.2.5-1" defer></script>
+  <script src="../lang.js?v=0.2.5-1" defer></script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+{
+  "schema": 1,
+  "platform": "macos-arm64",
+  "minimum_macos": "14.0",
+  "built_by": "desktop/scripts/build-runtime.sh",
+  "base_size_mb": 298.2,
+  "downloadable_size_mb": 716.6,
+  "artifacts": [
+    {
+      "name": "cpython",
+      "version": "3.11.18+20261026",
+      "license": "PSF-2.0",
+      "source_url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261026/cpython-3.11.18%2B20261026-aarch64-apple-darwin-install_only.tar.gz",
+      "source_sha256": "cba3455e18516fbe8668cff2820c9b6a53447c552d612443c2b2fb60d390a908",
+      "path": "python",
+      "tree_sha256": "f9eb2aafa615637d41fecf7d8bcb41f52c65b3ca3f5f6959c3b062dc23a3cd7b",
+      "file_count": 2043,
+      "size_mb": 69.4
+    },
+    {
+      "name": "postgresql",
+      "version": "16.16",
+      "license": "PostgreSQL",
+      "source_url": "https://ftp.postgresql.org/pub/source/v16.16/postgresql-16.16.tar.bz2",
+      "source_sha256": "9d5cd8633043b75740d5d59749c6b7365e6aeb53c47098b1a5e80bb18f87881a",
+      "configure": "--without-icu --without-readline --disable-rpath; install names rewritten to @rpath",
+      "path": "pg",
+      "tree_sha256": "e9f08db0cbab54d17b4c3704c8c23108aae19f8400e843cc290d5c39732c4f20",
+      "file_count": 719,
+      "size_mb": 19.4
+    },
+    {
+      "name": "whisper.cpp",
+      "version": "v1.9.5",
+      "commit": "d1be6fde11ac6e0407606b4e42fe72d34add8037",
+      "source_url": "https://github.com/ggml-org/whisper.cpp.git",
+      "source_sha256": null,
+      "source_pin": "git commit",
+      "binaries": {
+        "whisper-cli": {
+          "sha256": "b3575ee62166b4184bf2d142cff2c1bbd6a7d54fff1231fed00665fa0052da39",
+          "size_mb": 8.0
+        },
+        "whisper-vad-speech-segments": {
+          "sha256": "5e49e031922714935ca992dab48df062e4737b3c3b28844f3443865417aa70a3",
+          "size_mb": 7.9
+        }
+      },
+      "size_mb": 15.9
+    },
+    {
+      "name": "llama.cpp",
+      "version": null,
+      "commit": "af76639f728c69c74c873cc45f038aaa17afd09e",
+      "source_url": "https://github.com/ggml-org/llama.cpp.git",
+      "source_sha256": null,
+      "source_pin": "git commit",
+      "binaries": {
+        "llama-server": {
+          "sha256": "bd35b733f21b13af0ccc32bbfc80b0ecb1ef03d7584bab01ca386cac56e11265",
+          "size_mb": 16.2
+        }
+      },
+      "size_mb": 16.2
+    },
+    {
+      "name": "fluidaudio",
+      "version": null,
+      "commit": "16780f04d2ece24f67d0fc00efccd0296491c1a8",
+      "source_url": "https://github.com/FluidInference/FluidAudio.git",
+      "source_sha256": null,
+      "source_pin": "git commit",
+      "binaries": {
+        "fluidaudiocli": {
+          "sha256": "08ccdfe6b34665b98e8eb18a66167f4d99b13f16e38bee7d0046a824aee2efca",
+          "size_mb": 26.9
+        }
+      },
+      "size_mb": 28.0,
+      "resource_bundles": [
+        "FluidAudio_FluidAudioCLI.bundle",
+        "FluidAudio_LuxTtsG2pResources.bundle"
+      ]
+    },
+    {
+      "name": "ffmpeg",
+      "version": "9.0.2",
+      "license": "LGPL-2.1-or-later (no GPL, no nonfree)",
+      "source_url": "https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz",
+      "source_sha256": "8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e",
+      "signature_key": "FCF986EA15E6E293A5644F10B4322F04D67658D8",
+      "static_libraries": [
+        {
+          "name": "libopus",
+          "version": "1.6.1",
+          "license": "BSD-3-Clause",
+          "source_url": "https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz",
+          "source_sha256": "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1"
+        }
+      ],
+      "binaries": {
+        "ffmpeg": {
+          "sha256": "55fce36ebc7e578a5433cf91d8fca3b16109c792dbe1925b04dd58f6c0dc6528",
+          "size_mb": 6.8
+        },
+        "ffprobe": {
+          "sha256": "adfd7420b95206a5a4c56f2a993b220d450b75eef90d1ffe5ce892cf78a4b9d0",
+          "size_mb": 6.6
+        }
+      },
+      "size_mb": 13.4
+    },
+    {
+      "name": "component-core",
+      "requirements": "desktop/requirements/core.txt",
+      "requirements_sha256": "0bfa221e5a5535231b8c3c9c0a11524bb5e3014b4c030d3390741591bc718e23",
+      "python": "3.11.18+20261026",
+      "distribution": "base",
+      "path": "components/core",
+      "tree_sha256": "60c6004d0ecab123f610da1e566daea583f341c579011f133452b88d1abefc19",
+      "file_count": 2524,
+      "size_mb": 56.4
+    },
+    {
+      "name": "component-host-engine",
+      "requirements": "desktop/requirements/host-engine.txt",
+      "requirements_sha256": "b5486df01df680ad569fd9f1a0cde6dbbba20a0c38e67d6e2a6bd0709cebc39b",
+      "python": "3.11.18+20261026",
+      "distribution": "base",
+      "path": "components/host-engine",
+      "tree_sha256": "48bff21744634a7329541164cb2b337c76adecbb6303d4c5735e5af397d2882d",
+      "file_count": 1309,
+      "size_mb": 26.5
+    },
+    {
+      "name": "component-asr-engine",
+      "requirements": "desktop/requirements/asr-engine.txt",
+      "requirements_sha256": "b2a23b0c40adfabf67a3c352d2e235e67f36f47e2fd780e77932a905d659a225",
+      "python": "3.11.18+20261026",
+      "distribution": "base",
+      "path": "components/asr-engine",
+      "tree_sha256": "6e9009dcd743048f6727a8d20a910da1981385b3fc68d907d856cb33bf004d92",
+      "file_count": 1309,
+      "size_mb": 26.5
+    },
+    {
+      "name": "component-llm-engine",
+      "requirements": "desktop/requirements/llm-engine.txt",
+      "requirements_sha256": "b77cddb0442dd30278bf859deb8adb00cbd6222b55209043102dba1c936cc3f2",
+      "python": "3.11.18+20261026",
+      "distribution": "base",
+      "path": "components/llm-engine",
+      "tree_sha256": "508386c023412494bf36970e0c6231a76c9354598d5b13736071284eaa245c2b",
+      "file_count": 1309,
+      "size_mb": 26.5
+    },
+    {
+      "name": "component-diar",
+      "requirements": "desktop/requirements/diar.txt",
+      "requirements_sha256": "3bb1213a9338a589e52ee800803f1b62b13f77bfee3ede95093dc9e7934d0f8f",
+      "python": "3.11.18+20261026",
+      "distribution": "downloadable",
+      "git_sources": [
+        "senko @ git+https://github.com/narcotic-sh/senko.git@1bcb09041bfa170b4a5a4b0af92f66eff76204d5"
+      ],
+      "path": "components/diar",
+      "tree_sha256": "5404be0c77b3b182edd005f0d3f6a4eaa5e2a343114c24b995748442f17a5e84",
+      "file_count": 18929,
+      "size_mb": 716.6
+    }
+  ]
+}
