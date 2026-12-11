@@ -1,7 +1,7 @@
 # Sauri
 
 ## Descripción breve
-Graba cualquier pestaña del navegador y envíala a Sauri en tu equipo para transcribirla y resumirla, sin iniciar sesión.
+Graba cualquier pestaña del navegador y envíala a Sauri en tu Mac para transcribirla y resumirla, sin iniciar sesión.
 
 ## Descripción detallada
 Graba el audio y el video de una pestaña de Chrome y revisa tus reuniones en Sauri en tu equipo.

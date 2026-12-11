@@ -1,7 +1,7 @@
 # Sauri
 
 ## Short description
-Record any browser tab and send it to Sauri on your computer for transcripts and summaries. No sign-in required.
+Record any browser tab and send it to Sauri on your Mac for transcripts and summaries. No sign-in required.
 
 ## Detailed description
 Record audio and video from a Chrome tab and review your meetings in Sauri on your computer.
