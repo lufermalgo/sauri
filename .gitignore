@@ -47,16 +47,17 @@ frontend/test-results/
 landing/.review/
 
 # Maintainer's private working files: agent rules and settings, specs and internal notes.
-# They live only on the maintainer's Mac; scripts/dev/new-worktree.sh links them into new worktrees.
-/.claude/
-/.agents/
-/.spectra/
+# They live only on the maintainer's Mac; scripts/dev/new-worktree.sh links them into new worktrees. No trailing
+# slash: in a worktree they are symlinks, which a `dir/` pattern does not match.
+/.claude
+/.agents
+/.spectra
 /MAINTAINERS.local.md
 /.private-terms.txt
 /CLAUDE.md
-/docs/product/
-/docs/history/
-/docs/operations/
-/docs/design/
+/docs/product
+/docs/history
+/docs/operations
+/docs/design
 /docs/architecture/overview.md
 /docs/architecture/project-structure.md

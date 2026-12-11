@@ -114,6 +114,20 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full list of checks and how to pa
 
 Sauri is young and under active development. The Mac app is usable day to day; Windows and Linux are trial versions. Expect rough edges and breaking changes between versions.
 
+## Built with Claude Code
+
+Sauri is developed with [Claude Code](https://claude.com/claude-code), Anthropic's coding agent. The maintainer sets the product direction and decides on anything that touches privacy, security or spending. Claude Code designs, writes, reviews, tests and releases the code. Commits made this way name Claude as co-author with a `Co-Authored-By: Claude` line.
+
+The development process:
+
+1. **Spec first.** A feature or bug starts as a written spec: requirements in [EARS](https://alistairmavin.com/ears/) notation, then a technical design, then a task list. The maintainer approves the product decisions in it.
+2. **One orchestrating session, many working sessions.** A main Claude Code session plans the work and splits it into independent units. Each unit runs in its own session, in its own git worktree and branch from `main`, so parallel work never touches the same files.
+3. **Every change is a pull request.** The session that wrote the change opens the pull request, following [rules/WORKFLOW.md](rules/WORKFLOW.md): a self-review, tests, and proof that it works in the real app, not only in unit tests.
+4. **Review and merge by the orchestrator.** The main session reviews the diff, runs its own checks and merges only after every CI check has passed: lint, type checks and the backend and frontend tests, plus, for changes to the app or its packaging, end-to-end runs of the packaged app on clean Windows and Linux machines.
+5. **Release per platform.** Each version is built for macOS, Windows and Linux from the same commit. Each platform is published as soon as its installer is ready and verified, with a SHA-256 checksum for every file ([rules/RELEASE.md](rules/RELEASE.md)).
+
+The project rules that people and agents follow are in [AGENTS.md](AGENTS.md) and [rules/](rules/). Lasting technical decisions are recorded in [rules/DECISIONS.md](rules/DECISIONS.md).
+
 ## Contributing
 
 Questions, problems and ideas are welcome in [Discussions](https://github.com/lufermalgo/sauri/discussions); confirmed bugs and pull requests too. Start with [CONTRIBUTING.md](CONTRIBUTING.md), then [AGENTS.md](AGENTS.md) for the project rules (written for people and AI coding agents) and follow the [Code of Conduct](CODE_OF_CONDUCT.md). Please do not attach real meeting recordings or transcripts to discussions or issues.

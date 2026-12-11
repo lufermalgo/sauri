@@ -919,7 +919,10 @@
           <summary>If you want to remove Sauri<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
           <div class="uninstall__body">
             <p>Open Sauri and, in its menu, choose «Uninstall Sauri…». It asks you separately what to do with your recording folders; if you choose nothing, they are kept.</p>
-            <p><strong>If Sauri no longer opens:</strong> drag it from the Applications folder to the Trash. Then, in the Finder, choose the «Go» menu and then «Go to Folder…», type <code>~/Library/Application Support/Sauri</code> and move that folder to the Trash. Do the same with <code>~/Library/Logs/Sauri</code>. Your recording folders stay where you chose them; delete them yourself if you no longer want them. To remove the extension, find it on Chrome's extensions page and remove it.</p>
+            <p><strong>If Sauri no longer opens on a Mac:</strong> drag it from the Applications folder to the Trash. Then, in the Finder, choose the «Go» menu and then «Go to Folder…», type <code>~/Library/Application Support/Sauri</code> and move that folder to the Trash. Do the same with <code>~/Library/Logs/Sauri</code>.</p>
+            <p><strong>On Windows:</strong> remove it from Settings › Apps and delete the <code>%LOCALAPPDATA%\Sauri</code> folder.</p>
+            <p><strong>On Linux:</strong> remove the package with <code>sudo apt remove sauri</code>, or delete the AppImage file. Then delete <code>~/.config/sauri</code>, <code>~/.local/share/sauri</code>, <code>~/.local/state/sauri</code> and <code>~/.cache/sauri</code>.</p>
+            <p>Your recording folders stay where you chose them; delete them yourself if you no longer want them. To remove the extension, find it on Chrome's extensions page and remove it.</p>
           </div>
         </details>
       </div>
@@ -1021,7 +1024,7 @@
     <div class="container site-footer__inner">
       <div class="site-footer__brand">
         <img src="../assets/brand/sauri-isotype.svg" alt="" width="32" height="32">
-        <p>Sauri is in development. Made for Macs with Apple silicon and Linux. Free and <a href="https://github.com/lufermalgo/sauri">open source</a> (Apache-2.0).</p>
+        <p>Sauri is in development. For Mac, Windows and Linux. Free and <a href="https://github.com/lufermalgo/sauri">open source</a> (Apache-2.0).</p>
       </div>
       <nav class="site-footer__nav" aria-label="Footer">
         <ul>
