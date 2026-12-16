@@ -70,7 +70,7 @@ CAM++ statistics pooling than the Mac model).
 ## D-010
 
 **Linux keeps the port block 41750–41755 and reserves it in the kernel.** The `.deb` installs
-`/etc/sysctl.d/60-sauri.conf` with `net.ipv4.ip_local_reserved_ports = 41750-41759`, so outgoing connections never
+`/etc/sysctl.d/60-sauri-ports.conf`, adding 41750-41759 to `net.ipv4.ip_local_reserved_ports`, so outgoing connections never
 take those ports from Linux's ephemeral range (32768–60999). *Why:* moving the block below 32768 would need an
 extension version that searches two blocks while Mac 0.2.x is still in use. *Consequence:* on a Linux machine that
 runs Sauri without the package (development), a port can still be taken by chance; the app then names the port and

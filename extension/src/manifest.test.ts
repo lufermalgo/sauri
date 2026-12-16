@@ -52,7 +52,7 @@ describe("manifest.json — recording any browser tab with least privilege", () 
     }
   });
 
-  it("adds no host permission: only Meet (static script) and the local app (its port and the transition one)", () => {
+  it("adds no host permission: only Meet (static script) and the local app (its own port)", () => {
     expect(manifest.host_permissions).toEqual(["https://meet.google.com/*", "http://localhost:41750/*"]);
     expect(manifest.optional_host_permissions).toBeUndefined();
     expect(manifest.permissions).not.toContain("<all_urls>");

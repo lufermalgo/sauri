@@ -1,10 +1,10 @@
 # Marca de Sauri
 
-El isotipo es un cuadrado de esquinas redondeadas partido por una diagonal en dos mitades lavanda (índigo y lavanda claro), con un rombo verde volt sólido en el centro.
+El isotipo es un cuadrado de esquinas redondeadas partido por una diagonal en dos mitades lavanda (lavanda eléctrico y lavanda claro), con un rombo verde volt sólido en el centro.
 
 ## Qué significa
 
-- Las dos mitades (índigo y lavanda claro) son dos voces distintas en una conversación.
+- Las dos mitades (lavanda eléctrico y lavanda claro) son dos voces distintas en una conversación.
 - El rombo volt del centro es la chispa: lo que Sauri conserva de esa conversación para que puedas encontrarlo y revisarlo después.
 
 ## Archivos
@@ -16,16 +16,17 @@ El isotipo es un cuadrado de esquinas redondeadas partido por una diagonal en do
 | `sauri-logo.svg` | Logo horizontal (isotipo + «Sauri» convertido a trazos, DM Sans Bold) para fondos claros. |
 | `sauri-logo-dark.svg` | Logo horizontal para fondos oscuros. |
 | `isotype-source.png` | Ilustración original del dueño. Solo referencia; no se usa en el producto. |
+| `social-preview.png` | Imagen de vista previa para enlaces compartidos (1280 × 640 px). |
 
 El isotipo ocupa todo su lienzo, sin margen: los íconos de la extensión y el favicon van de borde a borde. Solo el `apple-touch-icon` del portal (180 px) lleva fondo `#FAF9FE` con margen de 32 px por lado (isotipo de 116 px). Los PNG de la extensión (`extension/public/icons/`) y del portal (`frontend/public/`) se generan desde estos SVG con `rsvg-convert`, por ejemplo `rsvg-convert -w 128 -h 128 brand/sauri-isotype.svg -o icon-128.png`. En 16 y 32 px se usa la variante pequeña.
 
 ## Logo horizontal
 
-Úsalo donde haya espacio para el nombre (cabecera del README, documentos, presentaciones): `sauri-logo.svg` sobre fondos claros y `sauri-logo-dark.svg` sobre fondos oscuros. El texto es vectorial, no necesita tipografía instalada (DM Sans, licencia SIL OFL). Altura mínima: 24 px; por debajo de eso se usa solo el isotipo. En la interfaz (barra lateral y encabezado de inicio de sesión del portal, cabecera del panel y de las opciones de la extensión) se dibuja con los componentes `BrandLogo` y `BrandWordmark` (portal: `frontend/src/components/ui/BrandLogo.tsx`; extensión: `extension/src/core/design/BrandLogo.tsx`), que repiten estos trazos tal cual. La palabra «Sauri» como marca nunca es texto vivo en otra fuente.
+Úsalo donde haya espacio para el nombre (cabecera del README, documentos, presentaciones): `sauri-logo.svg` sobre fondos claros y `sauri-logo-dark.svg` sobre fondos oscuros. El texto es vectorial, no necesita tipografía instalada (DM Sans, licencia SIL OFL). Altura mínima: 22 px, la de la cabecera del panel y de las opciones de la extensión; por debajo de eso se usa solo el isotipo. En la interfaz (barra lateral y encabezado de inicio de sesión del portal, cabecera del panel y de las opciones de la extensión) se dibuja con los componentes `BrandLogo` y `BrandWordmark` (portal: `frontend/src/components/ui/BrandLogo.tsx`; extensión: `extension/src/core/design/BrandLogo.tsx`), que repiten estos trazos tal cual. La palabra «Sauri» como marca nunca es texto vivo en otra fuente.
 
 ## Colores
 
-- Mitad principal (índigo, abajo a la derecha): `#6A5ACD`
+- Mitad principal (lavanda eléctrico, abajo a la derecha): `#6A5ACD`
 - Segunda mitad (lavanda claro, arriba a la izquierda): `#9A8CE0`
 - Rombo central (volt): `#C6FF24`. Es un acento diminuto dentro de la lavanda: nunca va solo sobre blanco (siempre rodeado por las mitades).
 - Nombre en el logo horizontal: `#161223` (casi negro índigo) sobre fondo claro y `#EEEAF8` (lavanda muy claro) sobre fondo oscuro (ya incluidos en los archivos; no se cambian).

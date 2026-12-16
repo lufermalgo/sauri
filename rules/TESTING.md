@@ -9,21 +9,24 @@ Run what your change touches, from the repository root unless noted.
 | Any TypeScript (`desktop/`, `frontend/`, `extension/`, `packages/`) | `npm run typecheck` and `npm run test` |
 | Portal or extension text | `npm run i18n:check -w frontend`, `npm run i18n:check -w extension` |
 | Portal or extension build setup | `npm run build -w frontend`, `npm run build -w extension` |
-| Python (`backend/`) | `cd backend && uv run --extra dev pytest -q`, `uv run --extra dev ruff check .` (no new errors), `uv run --extra dev mypy app` (clean) |
+| Python (`backend/`) | `cd backend && uv run --extra dev pytest -q`, `uv run --extra dev ruff check .` (clean), `uv run --extra dev mypy app alembic engine-common`, `uv run --extra dev mypy host-engine`, `uv run --extra dev mypy llm-engine` (clean) |
 | PostgreSQL queue or locking | `make test-pg` (a disposable PostgreSQL 16 cluster; set `PG_BIN` if needed) |
 | `scripts/` | `make test-scripts` |
 | Packaging, runtime, updater | `make package` (builds and runs `verify-package`) |
 | Always | `make check-private` and `make check-english` (the pre-commit hook runs both on staged files) |
 
-Python always runs through `uv` from `backend/`; the system `python3` is not the project's interpreter.
+Python always runs through `uv` from `backend/`; the system `python3` is not the project's interpreter. The one
+exception is the standard-library gates in `scripts/dev/` (`make check-private`, `make check-english` and the
+pre-commit hook), which run with `python3`.
 
 CI runs the backend tests, the portal and extension tests, type checks and builds, `check_private_terms.py`, and the
 portable checks on `windows-latest` and `ubuntu-22.04` (the desktop, portal and extension tests and the portable backend
 suites on real Windows and Linux). Tests that pin macOS behaviour fix the platform to `mac`, so they hold on every
 runner. A test that needs a POSIX host (file modes, signals, process groups, `/bin/sh`, macOS or Linux paths on disk)
 runs with `it.runIf(process.platform !== "win32")` and a one-line comment saying why; everything else runs on
-Windows too. Some backend steps are still marked non-blocking in `.github/workflows/ci.yml` while old debt is paid; a pull request must not
-add failures to them.
+Windows too. Some steps are still marked non-blocking in `.github/workflows/ci.yml` while old debt is paid: the script
+tests, the portal tests (vitest) and, on Windows and Linux, the full backend suite. A non-blocking step that fails still
+shows as passed, so read its log; a pull request must not add failures to them.
 
 ## Runtime proof
 

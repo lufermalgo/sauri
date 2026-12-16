@@ -1,4 +1,4 @@
-# Windows x64 runtime and package (Windows/Linux spec #1272, units W3–W5).
+# Windows x64 runtime and package (Windows/Linux spec, units W3–W5).
 #
 # Standard GitHub-hosted runners only (free for this public repository); nothing here is published: every result
 # stays an artifact of the run. The build machines use Visual Studio 2022 (windows-2022), which the pinned CUDA

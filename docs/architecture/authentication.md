@@ -5,7 +5,7 @@
 > [`../../rules/HUMAN_MODEL.md`](../../rules/HUMAN_MODEL.md#4-pairing-the-extension-with-the-app)). In that mode the
 > routes below answer 404. This page describes the older password mode, whose code is still in `backend/app/auth/`.
 
-Scope: `backend/app/auth/`. Hardening delivered in #1069. Cookie or storage changes for the session token are a separate unit.
+Scope: `backend/app/auth/`.
 
 ## Login
 
@@ -19,6 +19,7 @@ Counters live in the `login_attempts` table (migration `025_auth_hardening`), ke
 | --- | --- | --- |
 | `ip_email` | client address + lower-cased email | 5 failures |
 | `email` | lower-cased email | 20 failures |
+| `refresh_ip` | client address (failed refreshes) | 10 failures |
 
 The failure that reaches the threshold locks the key for 60 s. Each further failure doubles the lock up to 15 min. A key forgets its failures after 30 min without a new failure, and a successful login clears both keys. While a key is locked the password is not checked, and the answer is `429` with `Retry-After`; the body is the same whether the account exists or not.
 
@@ -42,6 +43,15 @@ Claims: `sub`, `email`, `name`, `is_sales` (informational), `tv`, `jti`, `iat`, 
 - `tv` is compared with `users.token_version` on every request. `POST /api/v1/auth/logout` (204) increments it, which revokes every session of that user. A token without `tv` (issued before this change) counts as version 0, so existing sessions keep working until they expire or the user logs out.
 - Role and profile are read from the `users` row on every request; the `is_sales` claim is never trusted. A role change applies to existing tokens on the next request, and a deleted account stops authenticating.
 - Test environment only (`APP_ENV=test`): a token whose user has no row is accepted on its claims, so route tests can mint synthetic users. Any other environment answers 401.
+
+## Refresh tokens (extension)
+
+`POST /api/v1/auth/login` with `client="extension"` also returns a refresh token (`backend/app/auth/refresh.py`, migration `028_auth_refresh_tokens`); the portal never gets one. A refresh token is 256 random bits shown once; only its SHA-256 digest is stored.
+
+- `POST /api/v1/auth/refresh` retires the presented token and returns a new access token and a new refresh token in the same family. Presenting a token that was already rotated revokes the whole family.
+- A token stays usable 30 days after it was issued; a family never outlives 90 days from the login that started it.
+- `POST /api/v1/auth/refresh/revoke` (204) ends the session of a refresh token; logout revokes it too.
+- Failed refreshes count against the `refresh_ip` counter above.
 
 ## Deployment notes
 

@@ -11,8 +11,8 @@ A feature or fix is not done for users until it reaches every platform. For each
 
 1. **Same commit, same version.** Bump the version once (step 1 below) and build every platform from that merged
    commit of `main`. Never publish one platform from a different commit.
-2. **Each platform ships when it is green.** The CI on that commit passes on macOS behaviour, `windows-latest` and
-   `ubuntu-22.04`. Each platform also needs its own clean-machine end-to-end test: the Windows and Linux package
+2. **Each platform ships when it is green.** The CI on that commit is green: the Linux jobs and the portable checks on
+   `windows-latest` and `ubuntu-22.04` (there is no macOS runner; tests pinned to `mac` cover macOS behaviour). Each platform also needs its own clean-machine end-to-end test: the Windows and Linux package
    workflows, and the Mac smoke test below. A platform ships as soon as its own test passes. It does not wait for the
    others. A platform that fails waits for the next version, and the notes say so.
 3. **Components first.** A downloadable component that changed (the speaker runtime, one per platform) is published as
@@ -49,6 +49,9 @@ visible note on the landing for what has not been tested on a real machine (for 
 | **Linux app** `Sauri-<v>-linux-amd64.deb` and its `.sha256` | workflow "Linux package" (`package-linux.yml`) | release `v<v>` | First install with the App Center or `apt`; the app finds newer `.deb`s and hands them to the system installer. |
 | **Linux AppImage** `Sauri-<v>-linux-x86_64.AppImage` and its `.sha256` | the same "Linux package" run (artifact `sauri-linux-appimage`) | release `v<v>` | For other distributions (Fedora, Debian, Arch, openSUSE); the AppImage finds newer AppImages and replaces its own file. |
 | **Speaker component** `diar-<x>-linux-x64.tar.gz` and its `.sha256` | the same "Linux package" run | release `diar-<x>` | Downloaded by the Linux app (`diar-runtime-linux-x64` in `model-catalog.json`). |
+| **Windows app** `Sauri-<v>-win-x64.exe` and its `.sha256` | workflow "Windows package" (`package-windows.yml`, artifact `sauri-windows-x64`) | release `v<v>` | First install, per user; installed apps download the same `.exe` as their update. |
+| **Speaker component** `diar-<x>-windows-x64.tar.gz` and its `.sha256` | the same "Windows package" run | release `diar-<x>` | Downloaded by the Windows app (`diar-runtime-windows-x64` in `model-catalog.json`). |
+| **CUDA backend** `gpu-cuda-<version>-windows-x64.tar.gz` and its `.sha256` | the same "Windows package" run (artifact `gpu-cuda-windows-x64`) | release `gpu-cuda-<version>` (not published yet) | For Windows with an NVIDIA card, once published and in the catalog. |
 | **Models** | upstream projects | Hugging Face, pinned by revision and SHA-256 | Downloaded by the app; nothing to publish. |
 | **Chrome extension** | `npm run build -w extension` | Chrome Web Store | Separate cycle (below). |
 | **Landing** | static files in `landing/` | GitHub Pages (`.github/workflows/pages.yml`) | `https://lufermalgo.github.io/sauri/` |
@@ -127,10 +130,11 @@ SAURI_DESKTOP_HOME="$(mktemp -d)" SAURI_API_PORT=42750 /Applications/Sauri.app/C
 Before replacing your own installed copy, make sure nothing is processing: the updater refuses then, and a manual
 swap would interrupt the work.
 
-### Windows (built in CI, not published yet)
+### Windows: the "Windows package" workflow
 
 The Windows package is made only on GitHub runners, by `.github/workflows/package-windows.yml` (run it by hand with
-`gh workflow run "Windows package" --ref <branch>`).
+`gh workflow run "Windows package" --repo lufermalgo/sauri --ref main`). As for Linux, publish only from a run with
+every job green and take every file from that one run.
 
 - **Inputs.** The speaker models are exported once on Linux. The runtime (CPU and Vulkan) is built on `windows-2022`
   (`build-runtime-windows.sh`, checked by `verify-runtime-windows.sh`), and the CUDA backends next to it.
@@ -138,9 +142,12 @@ The Windows package is made only on GitHub runners, by `.github/workflows/packag
   installer, no elevation) and its `.sha256`. It checks the packaged runtime, that there is no torch and the
   200-character path budget. Installed apps download that same `.exe` as their update, check it, and start it once
   Sauri has quit.
-- **Components.** `diar-0.1.0-windows-x64.tar.gz` (speakers) and `gpu-cuda-<version>-windows-x64.tar.gz` (the CUDA
-  backend, catalog kind `accelerator`, release tag `gpu-cuda-<version>`) are built beside the installer, each with its
-  `.sha256` and the catalog entry to add once the asset is published (DECISIONS.md#d-012).
+- **Components.** `diar-<x>-windows-x64.tar.gz` (speakers) is built beside the installer and lands in the
+  `sauri-windows-x64` artifact with its `.sha256` and its catalog entry (`diar-windows-x64.catalog.json`); 0.1.0 is
+  published in `diar-0.1.0` and catalogued as `diar-runtime-windows-x64`. The CUDA backend is built by the "CUDA
+  backend" jobs and packed by "CUDA component" into `gpu-cuda-<version>-windows-x64.tar.gz` and its `.sha256` (artifact
+  `gpu-cuda-windows-x64`, catalog kind `accelerator`, release tag `gpu-cuda-<version>`). It is not published yet; its
+  catalog entry is added only once the asset is (DECISIONS.md#d-012).
 - **End to end.** The `e2e` job runs on a clean `windows-2025`, once as the runner's administrator and once as a new
   standard account. It installs with `/S`, checks the PostgreSQL watcher on real PostgreSQL, and runs
   `desktop/scripts/e2e-windows.mjs`. That script works on the CPU only: first run, models (the speaker component
@@ -162,13 +169,18 @@ gh release upload "v$v" --repo lufermalgo/sauri "$(find out-linux -name "Sauri-$
   "$(find out-linux -name "Sauri-$v-linux-amd64.deb.sha256")" \
   "$(find out-linux -name "Sauri-$v-linux-x86_64.AppImage")" \
   "$(find out-linux -name "Sauri-$v-linux-x86_64.AppImage.sha256")"
+# Windows, from the "Windows package" run of the same commit:
+gh run download <run-id> --repo lufermalgo/sauri -n sauri-windows-x64 -D out-windows
+gh release upload "v$v" --repo lufermalgo/sauri "$(find out-windows -name "Sauri-$v-win-x64.exe")" \
+  "$(find out-windows -name "Sauri-$v-win-x64.exe.sha256")"
 ```
 
 - Tag `v<version>`, the same version as `desktop/package.json`. Published, not a draft or pre-release: the updater
   skips those.
 - File names must be exactly `Sauri-<v>-mac-arm64.zip` and `Sauri-<v>-mac-arm64.zip.sha256`; a release without
   both is invisible to installed apps. Linux apps look for exactly `Sauri-<v>-linux-amd64.deb` (installed from the
-  `.deb`) or `Sauri-<v>-linux-x86_64.AppImage` (run as an AppImage), each with its `.sha256`.
+  `.deb`) or `Sauri-<v>-linux-x86_64.AppImage` (run as an AppImage), and Windows apps for exactly `Sauri-<v>-win-x64.exe`,
+  each with its `.sha256`.
 - It must be the repository's "Latest": the README links to `releases/latest`.
 - **Notes** are for users, in plain language: what changed for them, what to do if anything. Spanish is fine (it is
   the app's default language); English is welcome too. No internal references, no paths from your Mac, nothing from
@@ -181,12 +193,13 @@ gh release upload "v$v" --repo lufermalgo/sauri "$(find out-linux -name "Sauri-$
 - Every 2 hours, after the computer wakes, again 15 minutes after a failed check (doubling, or when GitHub says
   to after a rate limit), and from the menu, the app reads
   `https://api.github.com/repos/lufermalgo/sauri/releases?per_page=20`. It takes the newest published `x.y.z` tag
-  above its own version that carries the `.zip` and its `.sha256`. Tags such as `diar-0.1.0` are ignored.
-- It downloads the `.zip` and checks it against the `.sha256`. **Every request and every redirect hop** must stay on the
+  above its own version that carries its own platform's file and its `.sha256` (the Mac `.zip`, the Linux `.deb` or
+  AppImage, the Windows `.exe`). Tags such as `diar-0.1.0` are ignored.
+- It downloads that file and checks it against the `.sha256`. **Every request and every redirect hop** must stay on the
   allow-list (`allowedUrl`): `api.github.com/repos/lufermalgo/sauri/releases`,
   `github.com/lufermalgo/sauri/releases/download/…` and `release-assets.githubusercontent.com`, HTTPS only, no
   credentials. If GitHub ever redirects downloads to another host, updates stop: fix `RELEASE_ASSET_HOSTS` and
-  tell users to install that version from the `.dmg` by hand.
+  tell users to install that version by hand from the release page.
 - It applies the update only when nothing is processing: back up the database, migrate with the new version, swap the
   app, relaunch; on failure it restores and keeps the old version.
 
@@ -194,7 +207,8 @@ Check after publishing:
 
 ```bash
 curl -s "https://api.github.com/repos/lufermalgo/sauri/releases?per_page=20" | jq -r '.[0] | .tag_name, (.assets[].name)'
-curl -sIL -o /dev/null -w '%{http_code}\n' "https://github.com/lufermalgo/sauri/releases/download/v$v/Sauri-$v-mac-arm64.zip"
+for f in mac-arm64.zip linux-amd64.deb linux-x86_64.AppImage win-x64.exe; do   # the platforms published so far
+  curl -sIL -o /dev/null -w "%{http_code} $f\n" "https://github.com/lufermalgo/sauri/releases/download/v$v/Sauri-$v-$f"; done
 ```
 
 A loopback rehearsal of the updater is possible with `SAURI_ALLOW_LOOPBACK_DOWNLOADS=1`, `SAURI_UPDATE_FEED_URL`
@@ -210,7 +224,8 @@ The speaker runtime (Senko and its Python dependencies) is too large for the app
    of `scripts/engines/model-catalog.json`. Leave `catalog_version` alone; it is the file's schema version.
    On Linux the same script runs inside the "Linux package" workflow and writes `diar-<x>-linux-x64.tar.gz`, its
    `.sha256` and the whole `diar-runtime-linux-x64` entry (`platforms: ["linux-x64"]`) to `diar-pkg/` in the run's
-   artifact.
+   artifact. On Windows the "Windows package" run writes `diar-<x>-windows-x64.tar.gz`, its `.sha256` and
+   `diar-windows-x64.catalog.json` to the `sauri-windows-x64` artifact.
 2. Publish the component **first**, without taking "Latest" from the app:
 
    ```bash
@@ -218,8 +233,8 @@ The speaker runtime (Senko and its Python dependencies) is too large for the app
      --notes "Speaker runtime for Sauri." desktop/out/diar-0.1.1-mac-arm64.tar.gz desktop/out/diar-0.1.1-mac-arm64.tar.gz.sha256
    ```
 
-   The Linux archive and its `.sha256` from the "Linux package" run go to the same `diar-<x>` release
-   (`gh release upload diar-0.1.1 …`); it stays not-Latest.
+   The Linux and Windows archives and their `.sha256`, from the "Linux package" and "Windows package" runs, go to the
+   same `diar-<x>` release (`gh release upload diar-0.1.1 …`); it stays not-Latest.
 
 3. Merge the catalog change, then cut an app release. The catalog ships inside each app version, so installed apps
    only see a new component after they update. The host-engine downloads it under the same GitHub allow-list and
@@ -285,8 +300,8 @@ extension version users already have; store review can take days.
 - [ ] `make package` passed, including `verify-package`; `desktop/out/` has the `.dmg`, `.zip` and both `.sha256`.
 - [ ] Smoke test on an isolated home: setup, a short recording, transcript, speakers, summary.
 - [ ] Any new component released first (`diar-<x>`, `--latest=false`, one asset per platform) and its catalog entry merged with the published numbers.
-- [ ] Release `v<v>` published (not draft, not pre-release, marked Latest) with the four files and plain notes.
-- [ ] Releases API lists it; the `.zip` URL answers 200.
+- [ ] Release `v<v>` published (not draft, not pre-release, marked Latest) with each published platform's files, each with its `.sha256`, and plain notes.
+- [ ] Releases API lists it; each published platform's file URL answers 200.
 - [ ] Landing release config updated for every published platform (`version`, `downloadUrl`, `fileSize`, `sha256`, `?v=` if assets changed), in both `index.html` and `en/index.html`.
 - [ ] After the Pages deploy, every landing link answers 200.
 - [ ] An installed older version finds the update and applies it.

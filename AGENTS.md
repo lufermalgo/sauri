@@ -18,7 +18,7 @@ below. Before opening a pull request, follow [`rules/WORKFLOW.md`](rules/WORKFLO
 | **engine** | A native service behind a stable HTTP contract: `asr-engine` (transcription), `diar-engine` (speakers), `llm-engine` (summaries), `host-engine` (models and provider keys). | A provider. |
 | **provider** | Who does a task: the local engine, or an external service the user connects (an OpenAI-compatible API, Deepgram, AssemblyAI…). | An engine. |
 | **runtime** | The relocatable bundle the app ships, one per platform: Python, PostgreSQL, ffmpeg and the engine binaries. | Node/Electron. |
-| **platform** | One of the three systems Sauri ships for: macOS on Apple silicon, Windows x64, Linux x64 (Ubuntu). What differs between them lives in `desktop/src/main/platform/` and `backend/engine-common/sauri_engine_common/portable.py`. | A provider. |
+| **platform** | One of the three systems Sauri ships for: macOS on Apple silicon, Windows x64, Linux x64 (glibc; `.deb` for Ubuntu and Debian, AppImage elsewhere). What differs between them lives in `desktop/src/main/platform/` and `backend/engine-common/sauri_engine_common/portable.py`. | A provider. |
 | **component** | A large download installed on first run or later (models, the speaker runtime), pinned by SHA-256. | An npm package. |
 | **meeting / recording** | A meeting is what the user sees; its recording is the audio/video file behind it. | A session. |
 | **transcript** | Word-level text with timestamps and a speaker per word. | A summary. |
@@ -33,6 +33,8 @@ npm ci                                   # JavaScript workspaces; also installs 
 SAURI_RUNTIME_DIR="$HOME/Library/Caches/sauri-runtime-build/runtime-current" \
   bash desktop/scripts/build-runtime.sh  # once, on macOS: the bundled runtime (slow; Windows/Linux: build-runtime-*.sh)
 npm run desktop:dev                      # the app against your sources; data in ~/Sauri-dev, never a real install
+# Windows/Linux: export the same SAURI_RUNTIME_DIR for build-runtime-{windows,linux}.sh and desktop:dev; without it
+# the build writes into desktop/ and desktop:dev looks in ~/Library/Caches/sauri-runtime-build/runtime-current.
 npm run build -w extension               # extension/dist, load it unpacked in chrome://extensions
 npm run typecheck && npm run test        # every TypeScript workspace
 cd backend && uv run --extra dev pytest -q   # backend tests (Python always through uv, from backend/)
@@ -82,7 +84,9 @@ Each rule says how it is enforced: `[gate]` = a command or CI fails; `[review]` 
    secret scanning with push protection.
 10. **English in code; people's language on screen.** Identifiers, comments and commits are English without accents.
     Text a person reads lives only in `frontend/src/locales/`, `extension/src/locales/` and `desktop/src/locales/`;
-    Spanish is the source language and English stays in step. `[gate]` `make check-english`, `npm run i18n:check`.
+    Spanish is the source language and English stays in step. `[gate]` `make check-english` (also in the pre-commit
+    hook, on staged files), `npm run i18n:check -w frontend` and `-w extension`; `desktop/src/locales/` has no key
+    check yet.
 11. **Screens talk to the person.** UI text says what the person can do and what happens, in plain words: no internal
     names, stack traces or engine jargon. Colours, type and spacing come from [`DESIGN.md`](DESIGN.md). `[review]`
 12. **Fixes leave regression protection.** Reproduce the failure, add or strengthen a test that catches it, then fix
@@ -120,8 +124,11 @@ go to [`rules/DECISIONS.md`](rules/DECISIONS.md), and the comment can point at t
 
 ## Workflow
 
-Non-trivial changes follow [`rules/WORKFLOW.md`](rules/WORKFLOW.md): open an issue → plan → implement with tests →
-self-review → checks and runtime proof → pull request with verification and docs impact → review → merge.
+Non-trivial changes follow [`rules/WORKFLOW.md`](rules/WORKFLOW.md): issue and spec → plan → a worktree of their own
+(`make worktree BRANCH=…`) → implement with tests → self-review → checks and runtime proof → pull request with
+verification and docs impact → review → merge only when every check passed → remove the worktree. Agent sessions open
+their pull requests but never merge them. Using Claude Code: keep your `CLAUDE.md` local and start it with
+`@AGENTS.md`.
 
 ## Deep dives
 

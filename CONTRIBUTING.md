@@ -21,7 +21,7 @@ written for people and AI coding agents alike, so point your agent at `AGENTS.md
 
 ## Development setup
 
-The setup below is for macOS: an Apple silicon Mac with macOS 14 or later, Node.js 20
+The setup below is for macOS: an Apple silicon Mac with macOS 14 or later, Node.js 22
 or later, [uv](https://docs.astral.sh/uv/), `cmake`, `pkg-config`, and Swift 6 with the
 Xcode Command Line Tools. The Windows and Linux builds are made in CI
 (`.github/workflows/package-windows.yml`, `package-linux.yml`) with
