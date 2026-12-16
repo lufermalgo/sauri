@@ -23,4 +23,4 @@ Las grabaciones se guardan temporalmente en tu navegador y se envían a la app l
 - Propósito único: grabar reuniones de una pestaña de Chrome y enviarlas a Sauri en el mismo equipo para revisarlas.
 
 ## Pendiente del dueño antes de publicar
-Confirmar el nombre del editor, el correo de contacto, la URL de soporte y una URL pública de política de privacidad. Adjuntar capturas actuales del panel y de una grabación. La entrega no publica la extensión.
+Confirmar el nombre del editor, el correo de contacto y la URL de soporte. La política de privacidad ya está publicada en https://lufermalgo.github.io/sauri/privacidad.html. Las capturas del panel y de una grabación están preparadas en local; falta subirlas. La entrega no publica la extensión.

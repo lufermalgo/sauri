@@ -1,6 +1,6 @@
 // What runs, in which order, and with which environment (design component 1 table and startup diagram):
 // PostgreSQL (a private socket, or loopback TCP where the platform needs it), migrations, the API (with the portal),
-// the worker, then the engines.
+// the engines, then the worker last.
 import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { EventEmitter } from "node:events";

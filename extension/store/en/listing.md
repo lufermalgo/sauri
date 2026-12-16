@@ -23,4 +23,4 @@ Recordings are temporarily stored in your browser and sent to the local app, not
 - Single purpose: record meetings in a Chrome tab and send them to Sauri on the same computer for review.
 
 ## Owner actions before publication
-Confirm publisher name, contact email, support URL, and a public privacy policy URL. Attach current screenshots of the panel and a recording. This delivery does not publish the extension.
+Confirm publisher name, contact email, and support URL. The privacy policy is already published at https://lufermalgo.github.io/sauri/privacidad.html. Screenshots of the panel and a recording are prepared locally; they still need to be uploaded. This delivery does not publish the extension.

@@ -17,7 +17,7 @@
 #     removal, main gave 3739 passed and 12 failed: tests that expected macOS's Core ML speaker engine
 #     (`senko-coreml`) on the Linux runner. They now pin macOS (AGENTS.md rule 19) -> blocking.
 #   - portable backend pytest: Windows about 157 failed (mostly the engines' ffmpeg and audio paths); stays
-#     non-blocking (issue #1272).
+#     non-blocking.
 #   - frontend tsc: clean on every run whose log was read -> blocking.
 #   - frontend vitest: green on most runs, but timing-sensitive tests (LibrarySources, App.last-meeting) fail now
 #     and then under load; stays non-blocking until they wait for state instead of time (AGENTS.md rule 13).
@@ -117,7 +117,7 @@ jobs:
       - name: "Extension build (vite)"
         run: npm run build --workspace=sauri-extension
 
-  # Windows and Linux (Windows/Linux spec #1272, design D13). The portable primitives, the service imports and the
+  # Windows and Linux (Windows/Linux spec, design D13). The portable primitives, the service imports and the
   # desktop and extension suites must pass on both; the full backend suite is measured here before it can block.
   portable:
     name: Portable checks (${{ matrix.os }})
@@ -178,10 +178,10 @@ jobs:
         run: npm run test --workspace=sauri-extension
       - name: "Extension type check (tsc)"
         run: npm run typecheck --workspace=sauri-extension
-      - name: "Frontend tests (vitest) - non-blocking until measured on this system, issue #1272"
+      - name: "Frontend tests (vitest) - non-blocking until measured on this system"
         continue-on-error: true
         run: npm run test --workspace=sauri-frontend
-      - name: "Backend tests (pytest) - non-blocking until measured on this system, issue #1272"
+      - name: "Backend tests (pytest) - non-blocking until measured on this system"
         working-directory: backend
         continue-on-error: true
         timeout-minutes: 25

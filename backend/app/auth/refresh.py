@@ -1,4 +1,4 @@
-"""Rotating refresh tokens for the Chrome extension session (#1123).
+"""Rotating refresh tokens for the Chrome extension session.
 
 A refresh token is 256 random bits, shown once to the client; only its SHA-256 digest is stored. Each
 login of the extension starts a *family*. Every refresh retires the presented token (``rotated_at``) and

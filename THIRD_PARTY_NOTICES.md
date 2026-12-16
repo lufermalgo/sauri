@@ -9,6 +9,9 @@ Sauri ships for three platforms, and each package redistributes the components b
   `desktop/scripts/package-linux.sh` and `desktop/scripts/package-appimage.mjs` from the runtime of
   `desktop/scripts/build-runtime-linux.sh`.
 
+The Chrome extension is published separately on the Chrome Web Store as `sauri-extension.zip`, built by
+`npm run build -w extension`; its bundled JavaScript is listed under "Chrome extension" below.
+
 Some parts are not inside any package and are downloaded later, each pinned by SHA-256: see "Downloadable
 components" and "Models" below.
 
@@ -29,7 +32,7 @@ Sauri's own code is not covered by this file.
 |---|---|---|---|---|
 | Electron | 44.10.2 | MIT | https://github.com/electron/electron | App shell (`Sauri.app/Contents/Frameworks`). Chromium and its bundled libraries (FFmpeg among them) are listed in `LICENSES.chromium.html`. |
 | CPython (python-build-standalone) | 3.11.18+20261026 | PSF-2.0 (plus the third-party licenses listed in CPython's `LICENSE.txt`) | https://github.com/astral-sh/python-build-standalone/releases/tag/20261026 | `runtime/python`. Built against libedit, not GNU readline; `_gdbm` is not built (python-build-standalone documentation), so no GPL code. |
-| PostgreSQL | 16.16 | PostgreSQL License | https://ftp.postgresql.org/pub/source/v16.16/postgresql-16.16.tar.bz2 | `runtime/pg`, built from source (`--without-icu --without-readline`). |
+| PostgreSQL | 16.16 | PostgreSQL License | https://ftp.postgresql.org/pub/source/v16.16/postgresql-16.16.tar.bz2 | `runtime/pg`, built from source (`--without-icu --without-readline --disable-rpath`). |
 | FFmpeg (`ffmpeg`, `ffprobe`) | 9.0.2 | LGPL-2.1-or-later (built without `--enable-gpl` and without `--enable-nonfree`) | https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz | `runtime/bin`, separate executables. See "FFmpeg source" below. |
 | libopus | 1.6.1 | BSD-3-Clause | https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz | Linked statically into `ffmpeg`. |
 | whisper.cpp (`whisper-cli`, `whisper-vad-speech-segments`) | v1.9.5 (commit d1be6fde11ac6e0407606b4e42fe72d34add8037) | MIT | https://github.com/ggml-org/whisper.cpp | `runtime/bin`. |
@@ -184,7 +187,7 @@ component differs per platform; see "Downloadable components".
 ## Downloadable components
 
 Not inside any package. Each is published separately as a release asset, listed in `scripts/engines/model-catalog.json`
-with its SHA-256, and downloaded by the app when needed (design D9).
+with its SHA-256, and downloaded by the app when needed (decision D-006 in `rules/DECISIONS.md`).
 
 ### macOS speaker runtime (`diar-runtime`, `components/diar`)
 
@@ -295,6 +298,23 @@ and Linux:
 | react-i18next | 17.1.13 | MIT | https://github.com/i18next/react-i18next |
 | html-parse-stringify | 4.0.1 | MIT | https://github.com/i18next/html-parse-stringify |
 | @babel/runtime | 7.29.7 | MIT | https://github.com/babel/babel |
+| lucide-react | 1.66.0 | ISC | https://github.com/lucide-icons/lucide |
+
+## Chrome extension (JavaScript bundled into `sauri-extension.zip`)
+
+The packages the extension's runtime code imports (`extension/package.json` dependencies and what they pull in), as
+found in the built bundle. Licenses from each package's `package.json`.
+
+| Package | Version | License | Source |
+|---|---|---|---|
+| react | 18.3.1 | MIT | https://github.com/facebook/react |
+| react-dom | 18.3.1 | MIT | https://github.com/facebook/react |
+| scheduler | 0.23.2 | MIT | https://github.com/facebook/react |
+| use-sync-external-store | 1.7.0 | MIT | https://github.com/facebook/react |
+| i18next | 26.7.2 | MIT | https://github.com/i18next/i18next |
+| react-i18next | 17.1.13 | MIT | https://github.com/i18next/react-i18next |
+| html-parse-stringify | 4.0.1 | MIT | https://github.com/i18next/html-parse-stringify |
+| lucide | 1.66.0 | ISC | https://github.com/lucide-icons/lucide |
 | lucide-react | 1.66.0 | ISC | https://github.com/lucide-icons/lucide |
 
 ## Models: downloaded by the user, not redistributed

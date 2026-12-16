@@ -85,7 +85,7 @@ Models are downloaded on first run and checked against pinned SHA-256 hashes.
 
 These steps build the Mac app. The Windows and Linux runtimes and installers are built by their GitHub Actions workflows (`package-windows.yml`, `package-linux.yml`); see [rules/RELEASE.md](rules/RELEASE.md).
 
-You need an Apple silicon Mac with macOS 14 or later, Node.js 20 or later, [uv](https://docs.astral.sh/uv/), `cmake`, `pkg-config`, and Swift 6 with the Xcode Command Line Tools.
+You need an Apple silicon Mac with macOS 14 or later, Node.js 22 or later, [uv](https://docs.astral.sh/uv/), `cmake`, `pkg-config`, and Swift 6 with the Xcode Command Line Tools.
 
 ```bash
 npm ci                                  # JavaScript workspaces; also installs the git hooks
@@ -123,7 +123,7 @@ The development process:
 1. **Spec first.** A feature or bug starts as a written spec: requirements in [EARS](https://alistairmavin.com/ears/) notation, then a technical design, then a task list. The maintainer approves the product decisions in it.
 2. **One orchestrating session, many working sessions.** A main Claude Code session plans the work and splits it into independent units. Each unit runs in its own session, in its own git worktree and branch from `main`, so parallel work never touches the same files.
 3. **Every change is a pull request.** The session that wrote the change opens the pull request, following [rules/WORKFLOW.md](rules/WORKFLOW.md): a self-review, tests, and proof that it works in the real app, not only in unit tests.
-4. **Review and merge by the orchestrator.** The main session reviews the diff, runs its own checks and merges only after every CI check has passed: lint, type checks and the backend and frontend tests, plus, for changes to the app or its packaging, end-to-end runs of the packaged app on clean Windows and Linux machines.
+4. **Review and merge by the orchestrator.** The main session reviews the diff, runs its own checks and merges only after every blocking CI check has passed: lint, type checks and the backend and frontend tests, plus, for changes to the packaging, end-to-end runs of the packaged app on clean Windows and Linux machines.
 5. **Release per platform.** Each version is built for macOS, Windows and Linux from the same commit. Each platform is published as soon as its installer is ready and verified, with a SHA-256 checksum for every file ([rules/RELEASE.md](rules/RELEASE.md)).
 
 The project rules that people and agents follow are in [AGENTS.md](AGENTS.md) and [rules/](rules/). Lasting technical decisions are recorded in [rules/DECISIONS.md](rules/DECISIONS.md).

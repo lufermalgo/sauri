@@ -1,14 +1,20 @@
 # Change workflow
 
-For any change bigger than a typo. A one-line fix can jump to step 5.
+The same flow for people and AI coding agents. Sauri itself is built this way: the maintainer directs the work and
+Claude Code sessions do most of the design, coding, review and release ([README](../README.md#built-with-claude-code)).
+For any change bigger than a typo; a one-line fix can jump to step 6.
 
-ISSUE → PLAN → IMPLEMENT → SELF-REVIEW → CHECKS + RUNTIME PROOF → PULL REQUEST → REVIEW → MERGE
+ISSUE AND SPEC → PLAN → WORKTREE → IMPLEMENT → SELF-REVIEW → CHECKS + RUNTIME PROOF → PULL REQUEST → REVIEW → MERGE →
+CLEAN UP
 
-## 1. Issue
+## 1. Issue and spec
 
 - Search the open issues first. Bugs and ideas use the issue forms.
 - For anything that changes behaviour, a screen or a contract, say what you want to change in the issue and wait for
   a maintainer's go-ahead before writing a lot of code. Product direction is the maintainer's call.
+- A feature or a bug that is more than a few lines starts as a spec: requirements in
+  [EARS](https://alistairmavin.com/ears/) notation, then a technical design, then a task list. The maintainer approves
+  the product decisions in it before code is written; the issue links or summarizes it.
 
 ## 2. Plan
 
@@ -20,9 +26,16 @@ Do not edit yet.
 - List side effects: database writes, files on disk, queue jobs, engine calls, anything that leaves the computer.
 - Say how you will prove it works ([`TESTING.md`](TESTING.md)).
 
-## 3. Implement
+## 3. Worktree
 
-- Work on a branch from `main`, named like the commit type: `fix/upload-progress`, `feat/export-srt`.
+- Each unit of work gets its own branch and its own git worktree, fresh from `origin/main`:
+  `make worktree BRANCH=fix/upload-progress` creates `.worktrees/fix-upload-progress` and prints the path.
+- Name the branch like the commit type: `fix/…`, `feat/…`, `docs/…`.
+- Parallel work (several people or agent sessions at once) never shares a worktree, and two units never edit the same
+  files. Nobody works in the main checkout, and the git hooks refuse commits and pushes to `main`.
+
+## 4. Implement
+
 - Keep the diff to the change: no unrelated refactors, formatting sweeps or renames.
 - Match the neighbouring code. Rules: [`../AGENTS.md`](../AGENTS.md#project-rules).
 - Add or update tests; a bug fix starts with a test that fails ([fix regression contract](TESTING.md#fix-regression-contract)).
@@ -30,7 +43,7 @@ Do not edit yet.
 - Schema changes are new Alembic migrations.
 - A new dependency needs a reason in the pull request.
 
-## 4. Self-review
+## 5. Self-review
 
 Read your own diff as a reviewer would, before anyone else does:
 
@@ -40,15 +53,16 @@ Read your own diff as a reviewer would, before anyone else does:
 - Any real names, recordings, paths, secrets or debug leftovers? (`make check-private` catches some, not all.)
 - Comments: only the non-obvious *why*, one or two lines.
 
-## 5. Checks and runtime proof
+## 6. Checks and runtime proof
 
 Run the checks for what you touched ([`TESTING.md`](TESTING.md#which-checks)). Then exercise the change for real in
 `npm run desktop:dev` or the built extension, with synthetic audio. For a screen, take screenshots in light and dark
 mode, and at a narrow width if the screen can be narrow. Whatever you could not exercise, write it down as `UNVERIFIED`.
 
-## 6. Pull request
+## 7. Pull request
 
-Open it against `main` and fill in the template:
+Whoever wrote the change, a person or an agent session, opens the pull request against `main` and fills in the
+template:
 
 - **What and why**, with `Closes #N`.
 - **Verification:** the exact commands and their results, what you checked by hand, what is `UNVERIFIED`.
@@ -57,15 +71,33 @@ Open it against `main` and fill in the template:
 - Screenshots for UI changes. Never of a real meeting.
 
 CI runs the backend tests, the portal and extension tests and builds, the public-safe check, and the portable checks on
-`windows-latest` and `ubuntu-22.04`. A red CI on any platform is fixed in the branch; do not ask for review on red.
-Before merge, the branch must include the current `main`: two changes that are green alone can break together.
+`windows-latest` and `ubuntu-22.04`; packaging changes also run the clean-machine end-to-end tests of the Windows and
+Linux packages. A red check on any platform is fixed in the branch; do not ask for review on red. If `main` has since
+changed files the branch touches, or something they depend on, bring the branch up to date and let CI run again: two
+changes that are green alone can break together.
 
-## 7. Review and merge
+## 8. Review and merge
 
-- A maintainer reviews. Findings are concrete: what is wrong, where, and why it matters.
+- A maintainer reviews, or the maintainer's orchestrating Claude Code session. The reviewer reads the diff, runs its
+  own checks and exercises the change; findings are concrete: what is wrong, where, and why it matters.
 - Address each finding or answer it; push new commits instead of force-pushing during review.
-- The maintainer merges with a squash; the commit title follows the conventional-commit form.
-- Delete your branch after the merge.
+- The merge waits until every check has finished, and the reviewer reads that each one passed: a finished run is not
+  a green one. The merge is a squash, with a conventional-commit title.
+- A working agent session never merges its own pull request.
+
+## 9. Clean up
+
+Delete the branch and the worktree after the merge: `make worktree-rm BRANCH=fix/upload-progress`.
+
+## Working with AI coding agents
+
+- [`AGENTS.md`](../AGENTS.md) and this folder are the instructions every agent follows. Claude Code reads
+  `CLAUDE.md`: keep your own one local (it is ignored by git) and start it with the line `@AGENTS.md` so it loads the
+  project rules.
+- An agent reports what it really did: what it ran, the results, and what stayed `UNVERIFIED`. Check its claims
+  against the files and the test output before building on them.
+- A blocked hook, a refused permission or a failing gate stops the work and is reported; it is never worked around.
+- Commits written with an agent name it as co-author, for example `Co-Authored-By: Claude <noreply@anthropic.com>`.
 
 ## Changes that need extra care
 

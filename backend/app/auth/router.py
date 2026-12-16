@@ -3,11 +3,11 @@
 Validates the Sales_User's credentials against the minimal `User` store and issues the User_Session
 (JWT) with `create_token`. Not an integration with an external identity provider.
 
-Hardening (#1069): failed attempts are rate limited (`app.auth.rate_limit`), an unknown account costs
+Hardening: failed attempts are rate limited (`app.auth.rate_limit`), an unknown account costs
 the same hashing work as a known one, hashes are upgraded to Argon2id on success, and logout revokes
 every session of the user by bumping `users.token_version`.
 
-The Chrome extension may also ask for a refresh token (#1123): `POST /login` with `client="extension"`
+The Chrome extension may also ask for a refresh token: `POST /login` with `client="extension"`
 returns one, `POST /refresh` rotates it into a new access token, and logout revokes it. The portal never
 receives one.
 
@@ -211,7 +211,7 @@ async def _reject_refresh(session: AsyncSession, client_ip: str) -> HTTPExceptio
 
 @router.post("/refresh", response_model=LoginResponse)
 async def refresh(refresh_request: RefreshRequest, request: Request) -> LoginResponse:
-    """Exchanges a refresh token for a new access token and a new refresh token (#1123).
+    """Exchanges a refresh token for a new access token and a new refresh token.
 
     The presented token is retired. A token that was already retired revokes its whole family.
     Every rejection (unknown, expired, revoked, reused, account gone, version changed) is the same 401;
