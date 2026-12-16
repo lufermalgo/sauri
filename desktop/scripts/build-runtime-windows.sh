@@ -118,6 +118,11 @@ pin() {  # pin <section> <field> from scripts/engines/engine-hashes.json
 
 fresh_dir() { rm -rf "$1"; mkdir -p "$1"; }
 
+# The runner image's Git Bash has no unzip; Python's zipfile is on every runner (pin uses it too).
+unzip_to() {  # unzip_to <zip> <dir>
+  python -I -B -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$(win "$1")" "$(win "$2")"
+}
+
 # ---- Pieces -------------------------------------------------------------------------------------------
 build_python() {
   local tarball; tarball="$(fetch "$CPYTHON_URL" "$CPYTHON_SHA256")" || exit 1
@@ -135,7 +140,7 @@ build_python() {
 build_pg() {
   local zip; zip="$(fetch "$PG_URL" "$PG_SHA256")" || exit 1
   local tmp="$WORK/pg-unpack"; fresh_dir "$tmp"
-  unzip -q "$zip" -d "$tmp"
+  unzip_to "$zip" "$tmp"
   local src="$tmp/pgsql"
   [[ -f "$src/bin/postgres.exe" ]] || die "unexpected PostgreSQL archive layout"
   rm -rf "$OUT/pg"; mkdir -p "$OUT/pg/bin" "$OUT/licenses/postgresql"
@@ -211,7 +216,7 @@ install_cuda_toolkit() {  # prints the toolkit folder
   for entry in "${CUDA_ARCHIVES[@]}"; do
     local rel="${entry%% *}" sha="${entry##* }" zip tmp="$WORK/cuda-unpack"
     zip="$(fetch "$CUDA_REDIST/$rel" "$sha")" || exit 1
-    fresh_dir "$tmp"; unzip -q "$zip" -d "$tmp"
+    fresh_dir "$tmp"; unzip_to "$zip" "$tmp" || exit 1
     cp -R "$tmp"/*/. "$cuda/"
   done
   rm -rf "$WORK/cuda-unpack"
