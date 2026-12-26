@@ -12,6 +12,7 @@ El isotipo es un cuadrado de esquinas redondeadas partido por una diagonal en do
 | Archivo | Uso |
 | --- | --- |
 | `sauri-isotype.svg` | Isotipo maestro. Para tamaños de 33 px en adelante (portal, README, documentos, 48 y 128 px de la extensión). |
+| `sauri-isotype.png` | Isotipo maestro en PNG de 512 px con fondo transparente, generado desde `sauri-isotype.svg`. Para herramientas que no aceptan SVG. |
 | `sauri-isotype-small.svg` | Misma figura con la separación más ancha y el rombo más grande (también volt). Para tamaños de 32 px o menos (favicon, íconos de 16 y 32 px). |
 | `sauri-logo.svg` | Logo horizontal (isotipo + «Sauri» convertido a trazos, DM Sans Bold) para fondos claros. |
 | `sauri-logo-dark.svg` | Logo horizontal para fondos oscuros. |
