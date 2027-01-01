@@ -201,10 +201,10 @@
           <span class="pill__dot" aria-hidden="true">·</span>
           <span class="pill__os"><svg class="icon icon--filled" width="16" height="16" aria-hidden="true"><use href="#i-linux"/></svg>Linux<span class="pill__soon" data-os-soon="linux" hidden>pronto</span></span>
           <span class="pill__dot" aria-hidden="true">·</span>
-          <span class="pill__os"><svg class="icon icon--filled" width="16" height="16" aria-hidden="true"><use href="#i-windows"/></svg>Windows<span class="pill__soon" data-os-soon="windows">pronto</span></span>
+          <span class="pill__os"><svg class="icon icon--filled" width="16" height="16" aria-hidden="true"><use href="#i-windows"/></svg>Windows<span class="pill__soon" data-os-soon="windows" hidden>pronto</span></span>
         </p>
-        <h1 id="hero-title">Tus reuniones, transcritas y resumidas <em>en tu equipo</em></h1>
-        <p class="lead">Graba desde Chrome, mira quién habló y recibe un resumen para revisar. Todo se procesa en tu equipo.</p>
+        <h1 id="hero-title">Haz clic en una frase y vuelve a <em>ese momento de la reunión</em></h1>
+        <p class="lead">Sauri graba tus reuniones desde Chrome, te muestra quién dijo qué y une cada frase con su video. Todo se procesa en tu equipo, sin cuenta y sin un bot en la llamada.</p>
         <div class="hero__actions" data-download-group>
           <div class="actions">
           <div class="split split--primary" data-split>
@@ -221,8 +221,8 @@
               <a class="split__item" href="https://github.com/lufermalgo/sauri/releases/latest" data-split-item="linux">
                 <svg class="icon icon--filled" width="20" height="20" aria-hidden="true"><use href="#i-linux"/></svg><span class="split__name">Linux</span><span class="split__detail">Ubuntu/Debian · .deb</span><span class="split__soon" data-os-soon="linux" hidden>Próximamente</span>
               </a>
-              <a class="split__item" aria-disabled="true" data-split-item="windows">
-                <svg class="icon icon--filled" width="20" height="20" aria-hidden="true"><use href="#i-windows"/></svg><span class="split__name">Windows</span><span class="split__detail">x64 · .exe</span><span class="split__soon" data-os-soon="windows">Próximamente</span>
+              <a class="split__item" href="https://github.com/lufermalgo/sauri/releases/latest" data-split-item="windows">
+                <svg class="icon icon--filled" width="20" height="20" aria-hidden="true"><use href="#i-windows"/></svg><span class="split__name">Windows</span><span class="split__detail">x64 · .exe</span><span class="split__soon" data-os-soon="windows" hidden>Próximamente</span>
               </a>
               <a class="split__item split__item--all" href="https://github.com/lufermalgo/sauri/releases" data-releases-url>Todas las versiones<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a>
             </div>
@@ -492,8 +492,8 @@
             <div class="platform-card__top">
               <span class="icon-tile"><svg class="icon icon--filled" width="22" height="22" aria-hidden="true"><use href="#i-windows"/></svg></span>
               <span class="platform-card__badges">
-                <span class="badge badge--ok" data-platform-ready hidden>Disponible</span>
-                <span class="badge badge--wait" data-platform-soon><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-hourglass"/></svg>Próximamente</span>
+                <span class="badge badge--ok" data-platform-ready>Disponible</span>
+                <span class="badge badge--wait" data-platform-soon hidden><svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-hourglass"/></svg>Próximamente</span>
               </span>
             </div>
             <div class="platform-card__heading">
@@ -501,18 +501,18 @@
               <p class="platform-card__kind">x64 · .exe</p>
             </div>
             <p class="product__meta">Para Windows 10 y 11 de 64 bits<span data-platform-file hidden></span>.</p>
-            <div class="product__actions" data-platform-ready hidden>
-              <a class="button button--primary" aria-disabled="true" data-platform-download>
+            <div class="product__actions" data-platform-ready>
+              <a class="button button--primary" href="https://github.com/lufermalgo/sauri/releases/latest" data-platform-download>
                 <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-download"/></svg>Descargar para Windows
               </a>
             </div>
-              <div class="notice" data-platform-ready hidden>
+              <div class="notice" data-platform-ready>
                 <p><strong>Es una versión de prueba.</strong> Ya la probamos de principio a fin en un equipo sin tarjeta gráfica. La aceleración con tarjetas NVIDIA, AMD o Intel todavía no la hemos comprobado en un PC real; lo haremos pronto. Sin tarjeta gráfica, Sauri funciona con el procesador.</p>
               </div>
-              <div class="notice" data-platform-soon>
+              <div class="notice" data-platform-soon hidden>
                 <p><strong>La versión para Windows llega pronto.</strong> Cuando la publiquemos, aquí aparecerá el botón para descargarla, con su tamaño y su huella.</p>
               </div>
-              <p class="platform-card__note" data-platform-ready hidden>Sauri aún no está firmada: la primera vez Windows te pide confirmar que quieres instalarla. Con el Control inteligente de aplicaciones de Windows 11 encendido, por ahora no se puede instalar. <a href="#instalar">Ver los pasos</a>.</p>
+              <p class="platform-card__note" data-platform-ready>Sauri aún no está firmada: la primera vez Windows te pide confirmar que quieres instalarla. Con el Control inteligente de aplicaciones de Windows 11 encendido, por ahora no se puede instalar. <a href="#instalar">Ver los pasos</a>.</p>
             <p class="download-note" data-download-note role="status" aria-live="polite"></p>
             <details class="product__sha" data-platform-sha hidden>
               <summary>Comprobar que el archivo es el original<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
@@ -540,19 +540,19 @@
           <div class="product__body">
             <div class="product__heading">
               <h3 id="ext-title">Extensión para Chrome</h3>
-              <span class="badge badge--ok" data-store-ready hidden>Disponible</span>
-              <span class="badge badge--wait" data-store-pending>
+              <span class="badge badge--ok" data-store-ready>Disponible</span>
+              <span class="badge badge--wait" data-store-pending hidden>
                 <svg class="icon" width="14" height="14" aria-hidden="true"><use href="#i-hourglass"/></svg>En revisión
               </span>
             </div>
             <p class="product__meta">Graba la pestaña de tu reunión y la envía a Sauri en tu equipo. Se conecta sola, sin correo ni contraseña.</p>
           </div>
-          <div class="product__actions" data-store-ready hidden>
-            <a class="button button--primary" data-store-url>
+          <div class="product__actions" data-store-ready>
+            <a class="button button--primary" href="https://chromewebstore.google.com/detail/sauri/inebachhkahcdepkbdkhchnpahladpnk" rel="noopener" data-store-url>
               <svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-puzzle"/></svg>Agregar a Chrome
             </a>
           </div>
-          <div class="notice" data-store-pending>
+          <div class="notice" data-store-pending hidden>
             <p><strong>En revisión en Chrome Web Store, disponible pronto.</strong> Cuando la aprueben, aquí aparecerá el botón para agregarla a Chrome.</p>
             <p>Mientras tanto, ya puedes instalar Sauri y usarla con grabaciones que tengas en tu equipo.</p>
           </div>
@@ -574,11 +574,11 @@
           </button>
           <button class="os-tab" type="button" role="tab" id="tab-inst-linux" aria-controls="inst-linux" aria-selected="false" tabindex="-1" data-os="linux">
             <span class="os-tab__name"><svg class="icon icon--filled" width="18" height="18" aria-hidden="true"><use href="#i-linux"/></svg>Linux</span>
-            <span class="os-tab__status" data-os-status="linux">Próximamente</span>
+            <span class="os-tab__status" data-os-status="linux">Disponible</span>
           </button>
           <button class="os-tab" type="button" role="tab" id="tab-inst-windows" aria-controls="inst-windows" aria-selected="false" tabindex="-1" data-os="windows">
             <span class="os-tab__name"><svg class="icon icon--filled" width="18" height="18" aria-hidden="true"><use href="#i-windows"/></svg>Windows</span>
-            <span class="os-tab__status" data-os-status="windows">Próximamente</span>
+            <span class="os-tab__status" data-os-status="windows">Disponible</span>
           </button>
         </div>
 
@@ -993,6 +993,10 @@
             <p>Sí. Sauri es gratis y de código abierto, con licencia Apache-2.0. El código está en <a href="https://github.com/lufermalgo/sauri">GitHub</a>: puedes revisarlo, usarlo y proponer mejoras.</p>
           </details>
           <details>
+            <summary>¿Cómo puedo ayudar a mejorar Sauri?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
+            <p>De dos formas. Si la probaste y algo te confundió, te faltó o te gustó, <a href="https://github.com/lufermalgo/sauri/discussions">déjanos una nota</a>, en español o en inglés; solo necesitas una cuenta de GitHub. Si programas, puedes proponer un cambio con un pull request: la <a href="https://github.com/lufermalgo/sauri/blob/main/CONTRIBUTING.md">guía para colaborar</a> explica los pasos, y revisamos cada uno antes de incluirlo.</p>
+          </details>
+          <details>
             <summary>¿Qué significa el nombre Sauri?<svg class="icon" width="20" height="20" aria-hidden="true"><use href="#i-chevron-down"/></svg></summary>
             <p>Sauri es un nombre propio, corto y fácil de decir. Su significado está en el logo: dos voces distintas y, en el centro, lo que Sauri conserva de la conversación para que puedas encontrarlo y revisarlo después.</p>
           </details>
@@ -1020,8 +1024,8 @@
               <a class="split__item" href="https://github.com/lufermalgo/sauri/releases/latest" data-split-item="linux">
                 <svg class="icon icon--filled" width="20" height="20" aria-hidden="true"><use href="#i-linux"/></svg><span class="split__name">Linux</span><span class="split__detail">Ubuntu/Debian · .deb</span><span class="split__soon" data-os-soon="linux" hidden>Próximamente</span>
               </a>
-              <a class="split__item" aria-disabled="true" data-split-item="windows">
-                <svg class="icon icon--filled" width="20" height="20" aria-hidden="true"><use href="#i-windows"/></svg><span class="split__name">Windows</span><span class="split__detail">x64 · .exe</span><span class="split__soon" data-os-soon="windows">Próximamente</span>
+              <a class="split__item" href="https://github.com/lufermalgo/sauri/releases/latest" data-split-item="windows">
+                <svg class="icon icon--filled" width="20" height="20" aria-hidden="true"><use href="#i-windows"/></svg><span class="split__name">Windows</span><span class="split__detail">x64 · .exe</span><span class="split__soon" data-os-soon="windows" hidden>Próximamente</span>
               </a>
               <a class="split__item split__item--all" href="https://github.com/lufermalgo/sauri/releases" data-releases-url>Todas las versiones<svg class="icon" width="18" height="18" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></a>
             </div>
@@ -1048,7 +1052,8 @@
         </ul>
         <ul>
           <li><a href="privacidad.html">Política de privacidad</a></li>
-          <li><a href="https://github.com/lufermalgo/sauri/discussions">Ayuda</a></li>
+          <li><a href="https://github.com/lufermalgo/sauri/discussions">Ayuda y comentarios</a></li>
+          <li><a href="https://github.com/lufermalgo/sauri/blob/main/CONTRIBUTING.md">Cómo colaborar</a></li>
           <li><a href="https://github.com/lufermalgo/sauri/releases">Todas las versiones</a></li>
           <li><a href="https://github.com/lufermalgo/sauri">Código en GitHub</a></li>
           <li><a href="en/" hreflang="en" lang="en" data-lang-link>English</a></li>

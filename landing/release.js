@@ -1,6 +1,6 @@
 // Fills the download blocks from the release config (#sauri-release) at the top of index.html.
-// The HTML works on its own: every download links to the latest release on GitHub, Windows reads «Próximamente»
-// and the extension «En revisión». Each system's entry ("mac" keeps the top-level keys, then "windows" and "linux")
+// The HTML works on its own, in its published state: every download links to the latest release on GitHub and the
+// extension to the Chrome Web Store. Each system's entry ("mac" keeps the top-level keys, then "windows" and "linux")
 // turns its downloads on only with a real https downloadUrl; without one that system reads «Próximamente», with no
 // link. The split buttons (hero and closing) download the visitor's system and list every system in a menu; the
 // download cards stay alike; the first-use guide switch starts on the visitor's system. The checksum, version and
