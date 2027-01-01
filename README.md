@@ -5,7 +5,7 @@
   </picture>
 </h1>
 
-<p align="center"><strong>Record your meetings, get transcripts with speakers and a draft summary, all on your own computer.</strong></p>
+<p align="center"><strong>Record a meeting from Chrome, see who said what, and click any sentence to jump to that moment in the video. All on your own computer.</strong></p>
 
 <p align="center">
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/lufermalgo/sauri"></a>
@@ -14,12 +14,26 @@
 </p>
 
 <p align="center">
-  <img src="landing/assets/meeting-detail.png" alt="A demo meeting in Sauri: video, transcript with speakers, and the draft summary" width="860">
+  <img src="docs/media/follow.gif" alt="Sauri playing a demo meeting: the transcript highlights each sentence as it is spoken and the speaker lights up in the video" width="800">
 </p>
 
-Sauri is an open-source, local-first meeting recorder. A Chrome extension records any browser tab (Google Meet or any other web meeting), and the Sauri app on your computer (Mac, Windows or Linux) transcribes it, tells the speakers apart and drafts a summary you review. There is no account and no cloud: nothing leaves your computer unless you connect an external provider yourself.
+Sauri is an open-source, local-first meeting recorder. A Chrome extension records any browser tab (Google Meet or any other web meeting), and the Sauri app on your computer transcribes it, tells the speakers apart and drafts a summary you review. No bot joins the call, there is no account, and nothing leaves your computer unless you connect an external provider yourself.
 
-The download page, with install help for each system, lives at [lufermalgo.github.io/sauri](https://lufermalgo.github.io/sauri/en/) (also [in Spanish](https://lufermalgo.github.io/sauri/)).
+**[Download for Mac, Windows or Linux](#download)** · [Website](https://lufermalgo.github.io/sauri/en/) · [Sitio en español](https://lufermalgo.github.io/sauri/) · [Leave a note](https://github.com/lufermalgo/sauri/discussions) · [Help improve it](#contributing)
+
+### Is it for you?
+
+It fits if your meetings run in a browser tab, in Spanish or English, and you want to go back to what was said, not only read a summary.
+
+It does not fit yet if you need:
+
+- **Meetings in a desktop app**, such as the Zoom or Teams programs. Sauri records Chrome tabs; you can upload a recording made elsewhere.
+- **A live transcript.** Sauri processes the meeting after you stop recording.
+- **An Intel Mac.** The Mac app needs Apple silicon.
+
+<p align="center">
+  <img src="landing/assets/meeting-detail.png" alt="A demo meeting in Sauri: video, transcript with speakers, and the draft summary" width="860">
+</p>
 
 ## Download
 
@@ -130,7 +144,12 @@ The project rules that people and agents follow are in [AGENTS.md](AGENTS.md) an
 
 ## Contributing
 
-Questions, problems and ideas are welcome in [Discussions](https://github.com/lufermalgo/sauri/discussions); confirmed bugs and pull requests too. Start with [CONTRIBUTING.md](CONTRIBUTING.md), then [AGENTS.md](AGENTS.md) for the project rules (written for people and AI coding agents) and follow the [Code of Conduct](CODE_OF_CONDUCT.md). Please do not attach real meeting recordings or transcripts to discussions or issues.
+There are two ways to help, in English or Spanish:
+
+- **Leave a note.** Tried Sauri and something was confusing, missing or just worked? Write it in [Discussions](https://github.com/lufermalgo/sauri/discussions): questions and problems in [Q&A](https://github.com/lufermalgo/sauri/discussions/categories/q-a), suggestions in [Ideas](https://github.com/lufermalgo/sauri/discussions/categories/ideas). You only need a GitHub account. Something you can reproduce goes in a [bug report](https://github.com/lufermalgo/sauri/issues/new/choose).
+- **Send a pull request.** Open or pick an [issue](https://github.com/lufermalgo/sauri/issues), agree on the approach there for anything beyond a small fix, and open the pull request from your fork against `main`. Each one is reviewed before it is merged. [CONTRIBUTING.md](CONTRIBUTING.md) has the setup and the steps, and [AGENTS.md](AGENTS.md) the project rules, written for people and AI coding agents.
+
+Please follow the [Code of Conduct](CODE_OF_CONDUCT.md), and do not attach real meeting recordings or transcripts anywhere.
 
 Security problems go through private vulnerability reporting, not public issues: see [SECURITY.md](SECURITY.md).
 

@@ -1,7 +1,7 @@
 # Sauri
 
 ## Descripción breve
-Graba cualquier pestaña del navegador y envíala a Sauri en tu Mac para transcribirla y resumirla, sin iniciar sesión.
+Graba cualquier pestaña del navegador y envíala a Sauri en tu equipo para transcribirla y resumirla, sin iniciar sesión.
 
 ## Descripción detallada
 Graba el audio y el video de una pestaña de Chrome y revisa tus reuniones en Sauri en tu equipo.
@@ -15,6 +15,8 @@ Si la app no está abierta, el panel te pide abrirla. Las grabaciones pendientes
 Para empezar, abre Sauri en tu equipo, pulsa el icono de la extensión y elige qué pestaña grabar. Autoriza el micrófono si quieres incluir tu voz. Detén la grabación cuando termines y revisa el resultado en Sauri.
 
 Las grabaciones se guardan temporalmente en tu navegador y se envían a la app local, no a un servidor externo. La extensión no incluye analítica ni solicita una cuenta. Informa a los participantes y obtén los permisos necesarios antes de grabar.
+
+<!-- Do not paste below this line into the store. -->
 
 ## Campos de la tienda
 - Nombre: Sauri

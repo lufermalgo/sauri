@@ -1,7 +1,7 @@
 # Sauri
 
 ## Short description
-Record any browser tab and send it to Sauri on your Mac for transcripts and summaries. No sign-in required.
+Record any browser tab and send it to Sauri on your computer for transcripts and summaries. No sign-in required.
 
 ## Detailed description
 Record audio and video from a Chrome tab and review your meetings in Sauri on your computer.
@@ -15,6 +15,8 @@ If the app is closed, the panel asks you to open it. Pending recordings remain i
 To start, open Sauri on your computer, click the extension icon, and choose a tab to record. Allow microphone access to include your voice. Stop recording when finished and review the result in Sauri.
 
 Recordings are temporarily stored in your browser and sent to the local app, not to an external server. The extension contains no analytics and requires no account. Inform participants and obtain any required permission before recording.
+
+<!-- Do not paste below this line into the store. -->
 
 ## Store fields
 - Name: Sauri
